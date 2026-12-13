@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { hasMarks, topFix, verdictChips } from "../../utils/feedbackView.js";
+import { hasMarks, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
 import { MarkedText } from "../TranscriptSheet.jsx";
 import { Chip, Icon, Modal } from "../ui.jsx";
+import { speakableText } from "../../utils/sessionView.js";
 import { Clara, CoachActions, Listen, Recording, Ribbons, useReviewAudio } from "../CoachLayout.jsx";
 
 export function FixCard({ fix, onListen }) {
@@ -27,11 +28,15 @@ export function ReviewBody({ turn, audio, clip, children }) {
   const { feedback, answer, source } = turn;
   const marks = hasMarks(feedback);
   const natural = feedback?.natural_version?.trim();
+  const player = audio?.listening;
+  const playing = player?.text && player.text === speakableText(natural) && player.status !== "pending";
   const [tab, setTab] = useState(marks ? "Changes" : "Original");
   const tabs = ["Original", ...(marks ? ["Changes"] : []), ...(natural ? ["Natural"] : [])];
   const chips = verdictChips(feedback);
   const fix = topFix(feedback);
-  const tip = feedback?.tip;
+  const tip = feedback?.content_tip || feedback?.tip;
+  const segments = tab === "Changes" ? transcriptSegments(answer, feedback) : [];
+  const categories = new Set(segments.map(segment => segment.category));
   return (
     <div className="reviewgrid">
       <section className="panel transcript" data-testid="transcript-sheet">
@@ -49,15 +54,29 @@ export function ReviewBody({ turn, audio, clip, children }) {
           </div>
         )}
         <p className="answer-copy">
-          {tab === "Changes" ? <MarkedText answer={answer} feedback={feedback} /> : tab === "Natural" ? natural : answer}
+          {tab === "Changes" ? <MarkedText segments={segments} /> : tab === "Natural" ? natural : answer}
         </p>
         {tab === "Changes" && (
-          <div className="mark-key"><span>Original</span><span>Suggested</span><span>Filler</span></div>
+          <div className="mark-key">
+            {categories.has("correction") && <span>Correction</span>}
+            {categories.has("suggestion") && <span className="optional">Optional wording</span>}
+            {categories.has("fluency") && <span className="fluency">Fluency</span>}
+          </div>
         )}
         {audio && (tab === "Natural" ? (
           <div className="player flex">
-            <small>Natural version</small>
-            <Listen text={natural} onListen={audio.listen} label="the natural version" />
+            {playing ? <>
+              <span className="hint" role="status">
+                {player.status === "waiting" ? "Waiting to continue…" : player.status === "loading" ? "Loading…" : "Playing"}
+                {player.total > 1 && " · " + player.part + " / " + player.total}
+              </span>
+              <button className="sound round" onClick={audio.stop} aria-label="Stop the natural version">
+                <Icon name="close" />
+              </button>
+            </> : <>
+              <small>Natural version</small>
+              <Listen text={natural} onListen={audio.listen} label="the natural version" />
+            </>}
           </div>
         ) : clip && (
           <div className="player">
@@ -74,11 +93,13 @@ export function ReviewBody({ turn, audio, clip, children }) {
         )}
         {!feedback?.available ? (
           <p className="notice">Feedback isn’t available for this answer. Your answer was saved.</p>
-        ) : !fix && !marks && !natural && <p className="notice">No specific correction was suggested for this answer.</p>}
+        ) : !fix && !marks && !natural && !tip && <p className="notice">No specific correction was suggested for this answer.</p>}
         <FixCard fix={fix} onListen={audio?.listen} />
         {tip && (
-          <section className={fix?.label === "Top fix" ? "suggestion" : "suggestion priority"}>
-            <div className="byline"><Icon name="light" /> Next step</div>
+          <section className={feedback.content_tip || fix?.label !== "Top fix" ? "suggestion priority" : "suggestion"}>
+            <div className="byline"><Icon name="light" /> {feedback.content_tip
+              ? feedback.coverage === "partial" ? "What’s missing" : "Develop your answer"
+              : "Next step"}</div>
             <p>{tip}</p>
           </section>
         )}
@@ -98,8 +119,10 @@ export function ReviewScreen({ turn, controller, actions, continuation }) {
         <h1>{turn.question}</h1>
         <Listen text={turn.question} onListen={audio.listen} label="the question" />
       </section>
-      <ReviewBody turn={turn} audio={audio} clip={controller.recordings.first}>
-        <CoachActions {...actions} />
+      <ReviewBody turn={turn} audio={audio} clip={actions.preparing ? null : controller.recordings.first}>
+        {actions.preparing
+          ? <footer className="dock byline" role="status" data-testid="preparing-next">Clara is preparing your next question…</footer>
+          : <CoachActions {...actions} />}
       </ReviewBody>
     </>
   );

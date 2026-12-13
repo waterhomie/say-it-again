@@ -9,12 +9,16 @@ export function SessionWorkspace({
   state, desktop, voiceNotice, exam, editor, history, complete, retakeTurn, controller, reviewDisabled, onEnd,
 }) {
   const comparing = state.screen === SCREENS.RETAKE;
-  const reviewing = state.screen === SCREENS.REVIEW;
-  const turn = comparing ? retakeTurn : state.turns.find(item => item.id === state.activeTurnId);
+  // A completed review can be read while the next Part 3 prompt is still being prepared.
+  // Keep it outside turn history until the server commits the whole answer.
+  const marking = state.screen === SCREENS.MARKING && state.marking;
+  const preview = marking && state.busy === "sending" && marking.turn;
+  const reviewing = state.screen === SCREENS.REVIEW || Boolean(preview);
+  const turn = preview || (comparing ? retakeTurn : state.turns.find(item => item.id === state.activeTurnId));
   if ((reviewing || comparing) && state.trainingMode === "practice" && turn?.feedback?.coaching) {
-    const question = questionsFor(state.turns).find(item => item.turns.includes(turn));
+    const question = questionsFor(preview ? [...state.turns, turn] : state.turns).find(item => item.turns.includes(turn));
     const actions = {
-      complete, disabled: Boolean(state.busy) || (reviewing && reviewDisabled),
+      complete, preparing: Boolean(preview), disabled: Boolean(state.busy) || (reviewing && reviewDisabled),
       onRetake: () => controller.startRetake(turn.id), onNext: controller.goNext,
     };
     return (
@@ -29,7 +33,6 @@ export function SessionWorkspace({
       </CoachLayout>
     );
   }
-  const marking = state.screen === SCREENS.MARKING && state.marking;
   const panel = marking ? <MarkingScreen marking={marking} /> : editor || history;
   if (!desktop) return marking ? panel : <>{exam}{editor}</>;
   return (

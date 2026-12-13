@@ -79,6 +79,7 @@ export function ExamScreen({
     if (showCueCard && state.prepPending) onCueCardShown();
   }, [showCueCard, state.prepPending, onCueCardShown]);
   const fix = retakeTurn ? topFix(retakeTurn.feedback) : null;
+  const missing = retakeTurn?.feedback?.coverage === "partial" && retakeTurn.feedback.content_tip;
   const question = retakeTurn ? retakeTurn.question : displayQuestion(session);
   const showCaptions = captionsOn && recorder.recording;
   const captionsSupported = browserSpeechTranscriptionIsSupported();
@@ -124,7 +125,7 @@ export function ExamScreen({
           <p className="exam-nudge">{state.nextSpeech}</p>
         ) : null}
 
-        {fix ? (
+        {missing ? <p className="retake-hint">{missing}</p> : fix ? (
           <p className="retake-hint">
             {fix.to ? <>Try to use <b>“{fix.to}”</b></> : fix.sentence}
           </p>

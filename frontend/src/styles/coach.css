@@ -92,8 +92,10 @@
 .coach .answer-copy i { color: #906013; background: #fff2d8; }
 .coach .mark-key { gap: 18px; font-size: 13px; color: var(--text); margin: 19px 0 26px; }
 .coach .mark-key span:before { display: inline-block; content: ''; width: 9px; height: 9px; background: #e98e81; border-radius: 3px; margin-right: 7px; }
-.coach .mark-key span:nth-child(2):before { background: #63bc9c; }
-.coach .mark-key span:last-child:before { background: #eac070; }
+.coach .mark-key span.optional:before { background: #63bc9c; }
+.coach .mark-key span.fluency:before { background: #eac070; }
+.coach .mark-del[data-kind="suggestion"] { color: var(--text); background: transparent; text-decoration: line-through 1px #94a3ad; }
+.coach .mark-ins[data-kind="correction"] { color: var(--ink); background: #fcebe7; border-color: #ac4038; font-weight: 700; }
 .coach .player { margin-top: auto; border-top: 1px solid var(--line); padding-top: 18px; }
 .coach .player small { font-size: 11px; }
 .coach .with-wave { width: 100%; gap: 16px; margin-top: 12px; display: flex; }
@@ -352,6 +354,21 @@
 .coach .neutral-result { background: #eaeaf9; }
 .coach .neutral-result .seal { background: var(--indigo); box-shadow: 0 0 0 7px #dcdbfa; }
 .coach .neutral-result .eyebrow { color: var(--indigo); }
+.coach .comparison-body { min-width: 0; max-width: 52em; }
+.coach .comparison .chip-row { margin: 10px 0; align-items: center; }
+.coach .comparison p { max-width: 64ch; }
+.coach .comparison p + p { margin-top: 8px; }
+.coach .comparison .link { min-height: 36px; text-decoration: underline; color: var(--indigo); }
+.coach .comparison.neutral-result p { color: #384361; }
+.coach .comparison.neutral-result strong { color: #3f408b; }
+.coach .comparison .comparing::before { content: ""; display: inline-block; margin-right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--indigo); }
+.coach .comparison .new-fix strong { margin-right: 6px; }
+.coach .attempt mark.evidence { background: #eeedf9; color: #393a82; }
+.coach .comparison .ribbons { opacity: .24; }
+@media (max-width: 760px) {
+  .coach .comparison h1 { max-width: 94%; text-wrap: balance; }
+  .coach .comparison .chip-row { gap: 6px; flex-wrap: wrap; }
+}
 .coach .neutral-result .ribbons { color: #ada9ed; }
 .coach.history-coach { min-height: 0; background: transparent; }
 .history-coach .reviewgrid { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }

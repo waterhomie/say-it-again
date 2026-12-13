@@ -1,5 +1,21 @@
 import { SCREENS } from "../state/initialState.js";
 
+export function hasSavedWork(snapshot) {
+  return Boolean(snapshot?.report || snapshot?.draftText?.trim() || snapshot?.pendingAnswer
+    || snapshot?.turns?.some(turn => turn.phase !== "identity")
+    || snapshot?.session?.candidate_answers?.some(answer => answer.phase !== "identity"));
+}
+
+// A tentative new call must not erase the last practice. Keep at most one
+// previous snapshot while saving a new draft or an interrupted first answer.
+export function snapshotForStorage(state, previous) {
+  const current = buildSessionSnapshot(state);
+  if (!hasSavedWork(previous) || previous.session?.session_id === state.session?.session_id
+    || state.session?.candidate_answers?.some(answer => answer.phase !== "identity")) return current;
+  const saved = previous.previous || previous;
+  return hasSavedWork(current) ? { ...current, previous: saved } : saved;
+}
+
 export function buildSessionSnapshot({
   session, turns, trainingMode, practiceType, report, screen, activeTurnId,
   marking, busy, pendingAnswer, draftText, retake, sheet, nextSpeech, prepEndsAt, part2Started, prepPending,

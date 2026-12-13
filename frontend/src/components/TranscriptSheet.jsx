@@ -1,10 +1,9 @@
 import { transcriptSegments } from "../utils/feedbackView.js";
 
-export function MarkedText({ answer, feedback }) {
-  const segments = transcriptSegments(answer, feedback);
+export function MarkedText({ answer, feedback, segments = transcriptSegments(answer, feedback) }) {
   return segments.map((segment, index) => {
-    if (segment.type === "del") return <del key={index} className="mark-del">{segment.text}</del>;
-    if (segment.type === "ins") return <ins key={index} className="mark-ins">{segment.text}</ins>;
+    if (segment.type === "del") return <del key={index} className="mark-del" data-kind={segment.category}>{segment.text}</del>;
+    if (segment.type === "ins") return <ins key={index} className="mark-ins" data-kind={segment.category}>{segment.text}</ins>;
     if (segment.type === "filler") return <em key={index} className="mark-filler">{segment.text}</em>;
     return <span key={index}>{segment.text}</span>;
   });

@@ -10,6 +10,13 @@ import { countWords } from "./sessionView.js";
 
 const FILLERS = new Set(["um", "umm", "uh", "uhh", "er", "erm", "hmm", "ah", "eh"]);
 
+export const COVERAGE_CHIPS = {
+  direct: { tone: "mint", text: "Direct answer", icon: "✓" },
+  partial: { tone: "amber", text: "Partially answered" },
+  off_topic: { tone: "rose", text: "Off topic" },
+  insufficient: { tone: "neutral", text: "Too short to judge" },
+};
+
 const KIND_CHIPS = {
   relevant: { tone: "mint", text: "On topic" },
   off_topic: { tone: "rose", text: "Off topic" },
@@ -34,8 +41,13 @@ export function shouldReview(mode, turn) {
 export function verdictChips(feedback) {
   if (!feedback) return [];
   const chips = [];
-  const kindChip = feedback.coaching ? KIND_CHIPS[feedback.kind] : null;
-  if (kindChip) chips.push({ ...kindChip, icon: feedback.kind === "relevant" ? "✓" : "" });
+  // Older saved reviews only know relevance. Don't upgrade them to "Direct answer".
+  if (feedback.coaching) {
+    const coverage = COVERAGE_CHIPS[feedback.coverage];
+    const kind = KIND_CHIPS[feedback.kind];
+    if (coverage) chips.push(coverage);
+    else if (kind) chips.push({ ...kind, icon: feedback.kind === "relevant" ? "✓" : "" });
+  }
   if (feedback.pace) {
     const wpm = feedback.words_per_minute ? ` · ${Math.round(feedback.words_per_minute)} wpm` : "";
     chips.push({ tone: "neutral", text: `${PACE_TEXT[feedback.pace]}${wpm}` });
@@ -47,58 +59,64 @@ export function verdictChips(feedback) {
   return chips;
 }
 
-function splitWords(text) {
-  return String(text || "").split(/(\s+)/).filter((part) => part.length > 0);
-}
-
-function fillerAware(text) {
-  return splitWords(text).map((part) => {
-    const bare = part.toLowerCase().replace(/[^a-z']/g, "");
-    if (bare && FILLERS.has(bare)) return { type: "filler", text: part };
-    return { type: "text", text: part };
-  });
-}
-
 function cleanEditText(text) {
   // Older saved edits added spaces between every token, including punctuation.
   return text.replace(/\s+([,.!?;:])/g, "$1")
     .replace(/(\p{L})\s+(['’])\s+(?=(?:t|s|m|d|re|ve|ll)\b)/giu, "$1$2");
 }
 
-// Returns a flat list of segments: text | filler | del | ins | quote | fix.
+// Track source words only. Insertions never shift audio hesitation offsets.
 export function transcriptSegments(answer, feedback) {
+  const segments = [];
+  const hesitations = new Map(feedback?.hesitations?.map(h => [h.word_index, h.text.toLowerCase()]));
+  let word = 0;
+  function original(text, category) {
+    const type = category ? "del" : "text";
+    let start = 0;
+    function append(part) {
+      const punctuation = !/[\p{L}\p{N}]/u.test(part);
+      segments.push(punctuation ? { type: "text", text: part } : { type, category, text: part });
+    }
+    for (const match of text.matchAll(/[A-Za-z']+/g)) {
+      if (hesitations.get(word++) !== match[0].toLowerCase()) continue;
+      if (match.index > start) append(text.slice(start, match.index));
+      segments.push({ type: "filler", category: "fluency", text: match[0] });
+      start = match.index + match[0].length;
+    }
+    if (start < text.length) append(text.slice(start));
+  }
   const edits = feedback?.edits || [];
   if (edits.length) {
-    const segments = [];
-    edits.forEach((edit, index) => {
-      const spacer = index > 0 ? [{ type: "text", text: " " }] : [];
-      const text = cleanEditText(edit.text);
-      if (edit.op === "equal") segments.push(...spacer, ...fillerAware(text));
-      if (edit.op === "delete") segments.push(...spacer, { type: "del", text });
-      if (edit.op === "insert") segments.push(...spacer, { type: "ins", text });
-      if (edit.op === "replace") {
-        segments.push(...spacer, { type: "del", text }, { type: "text", text: " " }, { type: "ins", text: cleanEditText(edit.replacement || "") });
+    for (const edit of edits) {
+      const category = edit.category || "suggestion";
+      // The Natural tab keeps formatting edits. Don't grade a comma as a language change.
+      if (edit.op !== "equal" && !/[\p{L}\p{N}]/u.test(edit.text + (edit.replacement || ""))) {
+        if (edit.op !== "delete") segments.push({ type: "text", text: edit.replacement || edit.text });
+        continue;
       }
-    });
+      if (segments.length) segments.push({ type: "text", text: " " });
+      if (edit.op !== "insert") original(cleanEditText(edit.text), edit.op === "equal" ? null : category);
+      if (edit.op === "replace") segments.push({ type: "text", text: " " });
+      if (edit.op === "insert" || edit.op === "replace") {
+        segments.push({ type: "ins", category, text: cleanEditText(edit.replacement || edit.text) });
+      }
+    }
     return tidyPunctuation(segments);
   }
   const correction = feedback?.correction;
   if (correction?.quote && correction.quote_in_answer) {
-    const pattern = new RegExp(`(?<![\\w])${escapeRegExp(correction.quote)}(?![\\w])`, "i");
-    const match = String(answer || "").match(pattern);
-    if (match && match.index !== undefined) {
-      const before = answer.slice(0, match.index);
-      const after = answer.slice(match.index + match[0].length);
-      return [
-        ...fillerAware(before),
-        { type: "del", text: match[0] },
-        { type: "text", text: " " },
-        { type: "ins", text: correction.replacement || "" },
-        ...fillerAware(after),
-      ];
+    const range = phraseRange(answer, correction.quote);
+    if (range) {
+      original(answer.slice(0, range[0]));
+      original(answer.slice(...range), "correction");
+      segments.push({ type: "text", text: " " });
+      segments.push({ type: "ins", category: "correction", text: correction.replacement?.replace(/[.,;:!?…]+$/u, "") || "" });
+      original(answer.slice(range[1]));
+      return segments;
     }
   }
-  return fillerAware(answer);
+  original(answer);
+  return segments;
 }
 
 function tidyPunctuation(segments) {
@@ -119,7 +137,7 @@ function escapeRegExp(value) {
 }
 
 export function hasMarks(feedback) {
-  return Boolean(feedback?.edits?.some((edit) => edit.op !== "equal") || feedback?.correction?.quote_in_answer);
+  return Boolean(feedback?.hesitations?.length || feedback?.edits?.some((edit) => edit.op !== "equal") || feedback?.correction?.quote_in_answer);
 }
 
 // The one thing shown open on the review screen.
@@ -133,7 +151,7 @@ export function topFix(feedback) {
       to: correction.replacement,
       sentence: correction.sentence,
       listen: correction.replacement,
-      reason: correction.sentence?.match(/["”]\s+because\s+(.+)$/i)?.[1]?.replace(/^[a-z]/, letter => letter.toUpperCase()),
+      reason: correction.reason || correction.sentence?.match(/["”]\s+because\s+(.+)$/i)?.[1]?.replace(/^[a-z]/, letter => letter.toUpperCase()),
     };
   }
   if (correction?.sentence) {
@@ -155,29 +173,44 @@ export function countHesitations(text) {
   return count;
 }
 
-// Retake: compared locally with the first try. The session is NOT advanced
-// and nothing is sent to the coaching model.
+// Only an explicit, changed practice attempt can request coaching.
+// Keep the session, recording and unrelated turns off the wire.
+export function retakePayload(mode, turn, latest) {
+  if (mode !== "practice" || !turn?.feedback?.coaching || turn.phase === "identity") return null;
+  const words = text => text.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim();
+  if (!words(latest) || words(turn.answer) === words(latest)) return null;
+  const { correction, content_tip } = turn.feedback;
+  const fix = correction?.quote_in_answer && correction.quote?.length <= 200 && correction.replacement?.length <= 200;
+  return {
+    practice_mode: true, phase: turn.phase, question: turn.question,
+    first_answer: turn.answer, latest_answer: latest,
+    ...(fix && { fix_quote: correction.quote, fix_replacement: correction.replacement }),
+    ...(content_tip && { content_tip }),
+  };
+}
+
+// Always available immediately, including offline. Word overlap alone
+// cannot establish whether an answer addressed the question better.
 export function compareRetake(turn, retake) {
   const rows = [];
   let headline = "Compare your two answers";
   const fix = topFix(turn.feedback);
   if (fix?.to) {
     const normalize = (value) => String(value).replace(/’/g, "'").replace(/\s+/g, " ").trim();
-    const phrase = (value) => new RegExp(`(?<![\\w])${escapeRegExp(normalize(value))}(?![\\w])`, "gi");
     const answer = normalize(retake.text);
-    const replacements = [...answer.matchAll(phrase(fix.to))];
+    const replacements = phraseMatches(answer, fix.to);
     const used = replacements.length > 0;
     // An expansion can contain the entire original phrase, e.g. "I play" → "I play chess".
-    const originals = fix.from ? [...answer.matchAll(phrase(fix.from))] : [];
+    const originals = phraseMatches(answer, fix.from);
     const stillOld = originals.some((old) => !replacements.some((replacement) =>
       replacement.index <= old.index && replacement.index + replacement[0].length >= old.index + old[0].length));
     const unchanged = normalize(turn.answer).toLowerCase() === answer.toLowerCase();
-    headline = stillOld ? "The original phrase is still there"
-      : used ? "You used the suggested phrase" : unchanged ? "Compare your two answers" : "You used different wording";
+    headline = unchanged ? "Compare your two answers" : stillOld ? "The original phrase is still there"
+      : used ? "You used the suggested phrase" : "You used different wording";
     rows.push({
       key: "fix", label: "Top fix", first: fix.from || "—",
       second: stillOld ? fix.from : used ? fix.to : unchanged ? "Same wording" : "Different wording",
-      improved: used && !stillOld,
+      improved: used && !stillOld && !unchanged,
     });
   }
   rows.push({
@@ -193,12 +226,18 @@ export function compareRetake(turn, retake) {
   return { rows, headline };
 }
 
-// Preserve the actual transcript, including original punctuation and contractions.
+// Compare and highlight the same word boundaries. A model sometimes
+// includes sentence punctuation inside a quoted phrase used mid-sentence.
+function phraseMatches(text, phrase) {
+  const words = phrase?.trim().replace(/[.,;:!?…]+$/u, "").trim();
+  if (!words) return [];
+  const tokens = words.replace(/’/g, "'").split(/\s+/).map(escapeRegExp);
+  const pattern = new RegExp("(?<![\\w'])" + tokens.join("\\s+") + "(?![\\w'])", "gi");
+  return [...text.replace(/’/g, "'").matchAll(pattern)];
+}
+
 export function phraseRange(text, phrase) {
-  if (!phrase?.trim()) return null;
-  const tokens = phrase.trim().replace(/’/g, "'").split(/\s+/).map(escapeRegExp);
-  const pattern = new RegExp("(?<![\\w])" + tokens.join("\\s+") + "(?![\\w])", "i");
-  const match = text.replace(/’/g, "'").match(pattern);
+  const [match] = phraseMatches(text, phrase);
   return match ? [match.index, match.index + match[0].length] : null;
 }
 

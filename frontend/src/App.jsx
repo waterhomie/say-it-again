@@ -25,7 +25,7 @@ import { ReadOnlyReviewSheet } from "./components/screens/ReviewScreen.jsx";
 import { loadMemo } from "./utils/memo.js";
 import { getPageEnvironment } from "./utils/runtimeDiagnostics.js";
 import { ERROR_KINDS } from "./utils/errors.js";
-import { buildSessionSnapshot, clearSavedSession, loadSavedSession, saveSessionSnapshot } from "./utils/sessionStorage.js";
+import { buildSessionSnapshot, clearSavedSession, hasSavedWork, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./utils/sessionStorage.js";
 import { displayQuestion, isSessionComplete, reviewHistoryFor, progressReviewDisabled, reviewableTurnsForProgress } from "./utils/sessionView.js";
 import { endSessionPlan } from "./utils/endSession.js";
 
@@ -103,8 +103,8 @@ export default function App() {
   // Keep a device-local snapshot so a refresh can resume the session.
   useLayoutEffect(() => {
     if (!state.session) return;
-    saveSessionSnapshot(STORAGE_KEY, buildSessionSnapshot(state));
-  }, [state.session, state.turns, state.trainingMode, state.practiceType, state.report, state.screen,
+    saveSessionSnapshot(STORAGE_KEY, snapshotForStorage(state, resume));
+  }, [resume, state.session, state.turns, state.trainingMode, state.practiceType, state.report, state.screen,
     state.activeTurnId, state.marking, state.busy, state.pendingAnswer, state.draftText,
     state.retake, state.sheet, state.nextSpeech, state.prepEndsAt, state.part2Started, state.prepPending]);
 
@@ -187,10 +187,12 @@ export default function App() {
 
   const confirmEnd = useCallback((options) => {
     if (controller.endSession(options) === "home") {
-      clearSavedSession(STORAGE_KEY);
-      setResume(null);
+      const keep = !endPlan.answerCount && hasSavedWork(resume) ? resume.previous || resume : null;
+      if (keep) saveSessionSnapshot(STORAGE_KEY, keep);
+      else clearSavedSession(STORAGE_KEY);
+      setResume(keep);
     }
-  }, [controller]);
+  }, [controller, endPlan.answerCount, resume]);
 
   const typeEditor = state.sheet === "type" ? (
     <TypeSheet
@@ -248,7 +250,7 @@ export default function App() {
         onResume={() => {
           dispatch(restored(resume));
           if (resume.atRecap && !resume.report) void controller.requestReportFor(resume.session);
-          setResume(null);
+          setResume(resume.previous || null);
         }}
         onOpenSettings={() => openSheet("settings")}
       />

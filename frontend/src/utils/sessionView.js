@@ -33,16 +33,24 @@ export function speakableText(text) {
     .trim();
 }
 
-// The backend rejects TTS text over TTS_MAX_TEXT_CHARS (default 300). Long
-// Part 2 prompts are cut at a sentence end; the full card is on screen anyway.
+// Keep each synthesis under the backend limit. Prefer complete sentences,
+// then a word boundary, and keep the remainder for the next clip.
 export const MAX_SPOKEN_CHARS = 280;
 
-export function fitForSpeech(text, limit = MAX_SPOKEN_CHARS) {
-  const clean = String(text || "").trim();
-  if (clean.length <= limit) return clean;
-  const cut = clean.slice(0, limit);
-  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
-  return end > 40 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "");
+export function speechChunks(text) {
+  let rest = String(text || "").trim();
+  const chunks = [];
+  while (rest.length > MAX_SPOKEN_CHARS) {
+    const head = rest.slice(0, MAX_SPOKEN_CHARS + 1);
+    const sentence = [...head.matchAll(/[.!?]["”']?(?=\s)/g)].at(-1);
+    const space = head.search(/\s+\S*$/);
+    let end = sentence ? sentence.index + sentence[0].length : space > 0 ? space : MAX_SPOKEN_CHARS;
+    if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end--;
+    chunks.push(rest.slice(0, end).trimEnd());
+    rest = rest.slice(end).trimStart();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
 }
 
 export function parseCueCard(prompt) {

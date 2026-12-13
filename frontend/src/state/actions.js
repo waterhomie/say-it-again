@@ -12,6 +12,7 @@ export const ACTIONS = {
   NEXT_QUESTION: "NEXT_QUESTION",
   RETAKE_STARTED: "RETAKE_STARTED",
   RETAKE_DONE: "RETAKE_DONE",
+  RETAKE_COMPARISON: "RETAKE_COMPARISON",
   REPORT_REQUESTED: "REPORT_REQUESTED",
   REPORT_SUCCEEDED: "REPORT_SUCCEEDED",
   REPORT_FAILED: "REPORT_FAILED",
@@ -30,7 +31,12 @@ export const answerSucceeded = (data, turn) => ({ type: ACTIONS.ANSWER_SUCCEEDED
 export const answerFailed = (error, pendingAnswer = null) => ({ type: ACTIONS.ANSWER_FAILED, error, pendingAnswer });
 export const nextQuestion = () => ({ type: ACTIONS.NEXT_QUESTION });
 export const retakeStarted = (turnId) => ({ type: ACTIONS.RETAKE_STARTED, turnId });
-export const retakeDone = (turnId, text, duration, source) => ({ type: ACTIONS.RETAKE_DONE, turnId, text, duration, source });
+export const retakeDone = (turnId, text, duration, source, comparisonId) => ({
+  type: ACTIONS.RETAKE_DONE, turnId, text, duration, source, comparisonId,
+});
+export const retakeComparison = (comparisonId, status, result = null) => ({
+  type: ACTIONS.RETAKE_COMPARISON, comparisonId, status, result,
+});
 export const reportRequested = () => ({ type: ACTIONS.REPORT_REQUESTED });
 export const reportSucceeded = (report) => ({ type: ACTIONS.REPORT_SUCCEEDED, report });
 export const reportFailed = (error, returnScreen = null) => ({ type: ACTIONS.REPORT_FAILED, error, returnScreen });
