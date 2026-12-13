@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -55,6 +56,8 @@ def process_answer_detailed(
     answer: str,
     source: str = "text",
     duration: float | None = None,
+    *,
+    on_review: Callable[[AnswerFeedback], None] | None = None,
 ) -> ProcessedAnswer:
     phase = session.phase
     previous_question = session.current_question
@@ -69,7 +72,19 @@ def process_answer_detailed(
         return ProcessedAnswer(session, message, reply, False, feedback, previous_question, phase)
 
     save_answer_stats(session, answer, source, duration, phase)
+    stats = session.answer_stats[-1]
+    practice_mode = session.practice_mode
 
+    def make_feedback(fields, notes, kind=None):
+        correction, tip, natural, available = fields
+        return build_answer_feedback(
+            answer=answer, phase=phase, source=source, duration=duration,
+            words_per_minute=stats.words_per_minute, word_count=stats.word_count,
+            practice_mode=practice_mode, correction=correction, tip=tip,
+            natural_version=natural, feedback_available=available, kind=kind, notes=notes,
+        )
+
+    feedback = None
     correction = None
     expression_tip = None
     upgraded_answer = None
@@ -104,10 +119,17 @@ def process_answer_detailed(
         if phase == "part3" and len(session.part3_history) + 1 < session.part3_target_count:
             # Only the main request thread advances the session. Coaching uses
             # immutable inputs and need not wait for a dynamic follow-up.
+            def review_part3():
+                fields, details = coach_spoken_answer_detailed(*args)
+                review = make_feedback(fields, details)
+                if on_review and review.available:
+                    on_review(review)
+                return fields, details, review
+
             with ThreadPoolExecutor(max_workers=1) as worker:
-                coaching = worker.submit(coach_spoken_answer_detailed, *args)
+                coaching = worker.submit(review_part3)
                 part3_step = handle_part3_phase(session, answer, previous_question)
-                feedback_fields, notes = coaching.result()
+                feedback_fields, notes, feedback = coaching.result()
         else:
             feedback_fields, notes = coach_spoken_answer_detailed(*args)
         correction, expression_tip, upgraded_answer, feedback_available = feedback_fields
@@ -142,22 +164,9 @@ def process_answer_detailed(
     assistant_message = ChatMessage(role="assistant", content=reply, phase=session.phase,
                                     adaptation_notice=adaptation_notice)
     session.messages.append(assistant_message)
-    stats = session.answer_stats[-1]
-    feedback = build_answer_feedback(
-        answer=answer,
-        phase=phase,
-        source=source,
-        duration=duration,
-        words_per_minute=stats.words_per_minute,
-        word_count=stats.word_count,
-        practice_mode=session.practice_mode,
-        correction=correction,
-        tip=expression_tip,
-        natural_version=upgraded_answer,
-        feedback_available=feedback_available,
-        kind=answer_kind,
-        notes=notes,
-    )
+    if feedback is None:
+        feedback = make_feedback((correction, expression_tip, upgraded_answer, feedback_available),
+                                 notes, answer_kind)
     return ProcessedAnswer(
         session=session,
         assistant_message=assistant_message,

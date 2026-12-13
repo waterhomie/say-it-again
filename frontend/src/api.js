@@ -18,7 +18,7 @@ function audioFilenameForBlob(blob) {
 }
 
 async function request(path, options = {}) {
-  const { timeoutMessage, timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...fetchOptions } = options;
+  const { timeoutMessage, timeoutMs = DEFAULT_TIMEOUT_MS, signal, readSuccess, ...fetchOptions } = options;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal?.aborted) cancel();
@@ -35,6 +35,9 @@ async function request(path, options = {}) {
         ...(fetchOptions.headers || {}),
       },
     });
+    // A streaming response returns headers immediately. Keep the same deadline
+    // and cancellation signal through the final session record.
+    if (response.ok && readSuccess) return await readSuccess(response);
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error?.name === "AbortError") {
@@ -93,13 +96,45 @@ export async function startSession(settings) {
   return response.json();
 }
 
-export async function sendAnswer({ session, answer, source, duration }) {
-  const response = await request("/api/answer", {
+async function readAnswer(response, onReview) {
+  if (!response.headers?.get?.("Content-Type")?.includes("application/x-ndjson")) return response.json();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let shown = false;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const records = buffer.split("\n");
+      buffer = done ? "" : records.pop();
+      for (const line of records) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.answer?.session) return event.answer;
+        if (event.error) throw new Error("Answer interrupted");
+        if (!shown && event.review?.coaching && event.review.available) {
+          onReview(event.review);
+          shown = true;
+        }
+      }
+      if (done) throw new Error("Missing final answer");
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function sendAnswer({ session, answer, source, duration }, onReview) {
+  const progressive = session.practice_mode && session.phase === "part3" && onReview
+    && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined";
+  return request("/api/answer", {
     method: "POST",
     timeoutMs: ANSWER_TIMEOUT_MS,
+    headers: progressive ? { Accept: "application/x-ndjson" } : {},
+    readSuccess: response => readAnswer(response, onReview),
     body: JSON.stringify({ session, answer, source, duration }),
   });
-  return response.json();
 }
 
 export async function compareAnswers(payload, signal) {

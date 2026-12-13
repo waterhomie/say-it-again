@@ -461,6 +461,40 @@ function assertEarlyEndPlans() {
   assert.deepEqual(endSessionPlan("mock", mock), { answerCount: 1, totalQuestions: 10, action: "home" });
 }
 
+async function assertProgressiveAnswer() {
+  installWindow();
+  const data = { session: session({ practice_mode: true, phase: "part3" }), answer: "It’s helpful.", source: "text" };
+  const review = { coaching: true, available: true, content_tip: "Explain why it’s helpful." };
+  const final = { session: { ...data.session, part3_index: 1 }, feedback: review };
+  const headers = { "Content-Type": "application/x-ndjson" };
+  let received = 0;
+  globalThis.fetch = async (_, opts) => {
+    assert.equal(opts.headers.Accept, "application/x-ndjson");
+    const records = [JSON.stringify({ review }), JSON.stringify({ review }), JSON.stringify({ answer: final })];
+    return new Response(new ReadableStream({
+      start(c) {
+        const bytes = new TextEncoder().encode(records.join("\n"));
+        const split = bytes.indexOf(0xe2) + 1;
+        c.enqueue(bytes.slice(0, split));
+        c.enqueue(bytes.slice(split));
+        c.close();
+      },
+    }), { headers });
+  };
+  const result = await sendAnswer(data, early => {
+    assert.deepEqual(early, review);
+    received++;
+  });
+  assert.equal(received, 1);
+  assert.deepEqual(result, final);
+  for (const tail of ["", '{"error":"answer_failed"}', '{"answer":']) {
+    globalThis.fetch = async () => new Response(JSON.stringify({ review }) + "\n" + tail, { headers });
+    await assert.rejects(sendAnswer(data, () => {}), /not reachable/);
+  }
+  globalThis.fetch = async () => new Response(JSON.stringify(final), { headers: { "Content-Type": "application/json" } });
+  assert.deepEqual(await sendAnswer(data, () => assert.fail("Old backend must not emit a partial result")), final);
+}
+
 async function assertApiErrorMapping() {
   installWindow();
   setNavigator({ maxTouchPoints: 0, onLine: true, platform: "Win32", userAgent: "Node" });
@@ -547,6 +581,7 @@ async function assertLateMicrophonePermission() {
 }
 
 await assertLateMicrophonePermission();
+await assertProgressiveAnswer();
 await assertApiErrorMapping();
 assertProductMetadata();
 assertSessionView();

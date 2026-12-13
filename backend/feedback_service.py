@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import get_args
-from difflib import SequenceMatcher
 import json
 import re
 
 from .ai_provider import call_model
+from .feedback_guard import validate_spoken_changes
 from .schemas import AnswerCoverage
 
 
@@ -97,61 +97,6 @@ def extract_feedback_field(text: str, label_pattern: str) -> str | None:
     return clean_none(match.group(1))
 
 
-def normalize_spoken_text_for_similarity(text: str) -> str:
-    text = text.lower()
-    replacements = {
-        "i'm": "i am",
-        "i\u2019m": "i am",
-        "don't": "do not",
-        "don\u2019t": "do not",
-        "can't": "cannot",
-        "can\u2019t": "cannot",
-        "it's": "it is",
-        "it\u2019s": "it is",
-        "that's": "that is",
-        "that\u2019s": "that is",
-        "you're": "you are",
-        "you\u2019re": "you are",
-        "i've": "i have",
-        "i\u2019ve": "i have",
-        "i'd": "i would",
-        "i\u2019d": "i would",
-        "i'll": "i will",
-        "i\u2019ll": "i will",
-    }
-    for source, target in replacements.items():
-        text = text.replace(source, target)
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
-
-
-def should_show_upgraded_answer(
-    original_answer: str,
-    upgraded_answer: str | None,
-    correction: str | None,
-    expression_tip: str | None,
-) -> bool:
-    if not upgraded_answer:
-        return False
-    original = normalize_spoken_text_for_similarity(original_answer)
-    upgraded = normalize_spoken_text_for_similarity(upgraded_answer)
-    if not original or not upgraded:
-        return False
-
-    original_words = original.split()
-    upgraded_words = upgraded.split()
-    similarity = SequenceMatcher(None, original, upgraded).ratio()
-    if original == upgraded or (similarity >= 0.9 and not correction):
-        return False
-    if not correction and not expression_tip:
-        if len(upgraded_words) <= len(original_words) + 2 and similarity >= 0.78:
-            return False
-        if len(original_words) <= 5 and upgraded.startswith(original):
-            return False
-    return True
-
-
 def coach_spoken_answer(
     question: str,
     answer: str,
@@ -226,8 +171,10 @@ INPUT_SOURCE: {source}
     upgraded_answer = extract_feedback_field(result, "UPGRADED[_ ]ANSWER")
     if expression_tip and correction and expression_tip.lower() == correction.lower():
         expression_tip = None
-    if not include_upgrade or not should_show_upgraded_answer(answer, upgraded_answer, correction, expression_tip):
-        upgraded_answer = None
+    correction, upgraded_answer, errors = validate_spoken_changes(
+        answer, correction, upgraded_answer if include_upgrade else None, notes.errors, phase,
+    )
+    notes = CoachingNotes(notes.why if correction else None, notes.content_tip, errors, notes.coverage)
     return (correction, expression_tip, upgraded_answer, True), notes
 
 

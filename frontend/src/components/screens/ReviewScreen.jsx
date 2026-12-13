@@ -119,8 +119,10 @@ export function ReviewScreen({ turn, controller, actions, continuation }) {
         <h1>{turn.question}</h1>
         <Listen text={turn.question} onListen={audio.listen} label="the question" />
       </section>
-      <ReviewBody turn={turn} audio={audio} clip={controller.recordings.first}>
-        <CoachActions {...actions} />
+      <ReviewBody turn={turn} audio={audio} clip={actions.preparing ? null : controller.recordings.first}>
+        {actions.preparing
+          ? <footer className="dock byline" role="status" data-testid="preparing-next">Clara is preparing your next question…</footer>
+          : <CoachActions {...actions} />}
       </ReviewBody>
     </>
   );

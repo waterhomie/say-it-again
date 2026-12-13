@@ -6,7 +6,7 @@ already produced (correction / tip / natural version) into a structured payload
 that the V4 review screen can render (diff marks, top fix, verdict chips).
 
 Everything here is deterministic and local:
-- correction anchors reuse ``correction_text_anchors`` from the Part 1 service;
+- correction anchors reuse ``correction_text_anchors`` shared with the Part 1 service;
 - edits are a word-level difflib diff between the transcript and the natural
   version (only when a natural version was already produced);
 - hesitations are counted from a fixed filler list + immediate word repeats;
@@ -19,7 +19,7 @@ from difflib import SequenceMatcher
 import re
 
 from .feedback_service import CoachingNotes, FILLER_WORDS
-from .part1_feedback_service import correction_text_anchors
+from .feedback_guard import changes_facts, correction_text_anchors, part2_sentence_anchors, wording_only
 from .schemas import AnswerCorrection, AnswerEdit, AnswerFeedback, AnswerHesitation
 
 
@@ -47,6 +47,8 @@ def _unique_start(words: list[str], tokens: list[str]) -> int | None:
 def _correction_spans(original: list[str], rewritten: list[str], errors: tuple[tuple[str, str], ...]):
     """Locate just the changes inside explicit pairs, not adjacent stylistic edits."""
     for quote, replacement in errors:
+        if wording_only(quote, replacement) or changes_facts(quote, replacement):
+            continue
         before, after = (
             [normalize_token(t) for t in TOKEN_PATTERN.finditer(phrase.rstrip(" .!?,"))]
             for phrase in (quote, replacement)
@@ -135,19 +137,6 @@ def pace_label(words_per_minute: float | None) -> str | None:
     if words_per_minute > PACE_FAST_WPM:
         return "fast"
     return "good"
-
-
-def part2_sentence_anchors(correction: str, answer: str) -> tuple[str, str] | None:
-    """Accept a quoted sentence pair only when its original occurs in the transcript."""
-    patterns = (
-        r'Replace\s+["“]([^"”]+)["”]\s+with\s+["“]([^"”]+)["”]\.?',
-        r'["“]([^"”]+)["”]\s*(?:→|->)\s*["“]([^"”]+)["”]\.?',
-    )
-    for pattern in patterns:
-        match = re.fullmatch(pattern, correction.strip(), re.I)
-        if match and re.search(rf"(?<!\w){re.escape(match.group(1))}(?!\w)", answer, re.I):
-            return match.group(1), match.group(2)
-    return None
 
 
 def build_correction(correction: str | None, answer: str, phase: str) -> AnswerCorrection | None:

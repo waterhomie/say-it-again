@@ -143,9 +143,13 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
     stopCurrentAudio();
     clearPendingSpeech();
     dispatch(patch({ voiceIssue: "" }));
-    dispatch(answerSending({ question, phase: session.phase, transcript: cleaned, source, duration }));
+    const marking = { id: newTurnId(), question, phase: session.phase, transcript: cleaned, source, duration };
+    dispatch(answerSending(marking));
     try {
-      const data = await sendAnswer({ session, answer: cleaned, source, duration });
+      const data = await sendAnswer({ session, answer: cleaned, source, duration }, feedback => {
+        const turn = { id: marking.id, question, phase: session.phase, answer: cleaned, source, duration, feedback };
+        dispatch(patch({ marking: { ...marking, turn } }));
+      });
       sendTelemetryEvent("answer", {
         source,
         phase: session.phase,
@@ -154,7 +158,7 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
         total_duration_ms: Date.now() - startedAt,
       });
       const turn = {
-        id: newTurnId(),
+        id: marking.id,
         question: data.answered_question ? displayQuestion({ ...session, current_question: data.answered_question }) : question,
         phase: data.answered_phase || session.phase,
         answer: cleaned,

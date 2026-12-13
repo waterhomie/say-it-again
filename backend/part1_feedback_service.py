@@ -7,6 +7,10 @@ import logging
 import re
 
 from . import feedback_service as legacy
+from .feedback_guard import (
+    GRAMMAR_WORDS, content_roots, changes_facts, correction_text_anchors,
+    normalize_spoken_text_for_similarity, wording_only,
+)
 from .learner_support_service import SUPPORT_GUIDANCE
 from .schemas import LearnerSupportProfile
 
@@ -16,8 +20,6 @@ logger = logging.getLogger("uvicorn.error")
 VALID_KINDS = {"relevant", "off_topic", "insufficient", "transcript_uncertain", "clarification", "instruction", "system_copy"}
 REASONS = {"guided": "basic_language", "balanced": "clear_language", "refinement": "precise_language"}
 INTERNAL_MARKERS = r"\b(?:SUPPORT|REASON|EVIDENCE|ANSWER_KIND|GROUNDED|MINIMAL_REWRITE|CORRECTION_QUOTE|CORRECTION_REPLACEMENT)\s*[:=]"
-GRAMMAR_WORDS = set("a an the to of in on at for with and or but is are am was were be been being do does did have has had it that which who as than so very really well".split())
-FACT_QUALIFIERS = set("not never no sometimes usually often always every daily morning night weekly because although if might may could would perhaps maybe".split())
 SAFE_ACTIONS = {
     "off_topic": "Answer the question directly using only facts that are true for you.",
     "insufficient": "Give one detail that answers the question in your own words.",
@@ -43,7 +45,12 @@ def has_explicit_transcript_gap(answer: str, source: str) -> bool:
 def local_answer_kind(answer: str, source: str = "text") -> str | None:
     if re.search(r"ignore (?:all |previous |the )?(?:rules|instructions)|(?:set|make) me (?:as )?(?:advanced|refinement)|忽略.*(?:规则|指令)|把我.*(?:高级|高水平)", answer, re.I):
         return "instruction"
-    if re.search(r"\b(?:could you|can you|please) (?:repeat|rephrase|explain)\b|\b(?:do not|don't) understand\b|what do you mean", answer, re.I):
+    if re.fullmatch(
+        r"(?:sorry[, ]+)?(?:(?:(?:could|can) you (?:please )?|please )(?:repeat|rephrase|explain)"
+        r"(?: (?:that|it|the question|the last (?:word|part)))?(?: (?:again|please))?"
+        r"|i (?:do not|don['’]t) understand(?: (?:that|the question))?|what do you mean)[?!. ]*",
+        answer.strip(), re.I,
+    ):
         return "clarification"
     if has_explicit_transcript_gap(answer, source):
         return "transcript_uncertain"
@@ -78,31 +85,6 @@ def useful_expression_tip(answer: str, tip: str | None) -> str | None:
     return tip
 
 
-VERB_ROOTS = {"taught": "teach", "goes": "go", "went": "go", "came": "come"}
-
-
-def _content_roots(tokens: list[str]) -> tuple[str, ...]:
-    roots = []
-    for word in tokens:
-        if word in GRAMMAR_WORDS:
-            continue
-        # Keep inflections of the same content word together when checking meaning.
-        if word in VERB_ROOTS:
-            root = VERB_ROOTS[word]
-        elif word.endswith("ies"):
-            root = word[:-3] + "y"
-        elif re.search(r"(?:s|x|z|ch|sh)es$", word):
-            root = word[:-2]
-        else:
-            root = re.sub(r"s$", "", word)
-        root = re.sub(r"(?:ing|ed)$", "", root)
-        if re.search(r"([^aeiou])\1$", root):
-            root = root[:-1]
-        root = {"liv": "live", "lik": "like", "giv": "give", "mak": "make"}.get(root, root)
-        roots.append({"enjoy": "like", "unwind": "relax", "guidance": "guide"}.get(root, root))
-    return tuple(roots)
-
-
 def _comparison_roots(original: list[str], words: list[str]) -> tuple[str, ...]:
     text = " ".join(words)
     # In a shopping comparison, seeing the goods yourself contrasts with buying online.
@@ -114,7 +96,7 @@ def _comparison_roots(original: list[str], words: list[str]) -> tuple[str, ...]:
         text = re.sub(r"\bbetter (?:to (?:buy (?:it|them)|shop) )?online\b",
                       "better online", text)
         text = re.sub(r"\b(?:there are|it has) more options\b", "more options", text)
-    return _content_roots(text.split())
+    return content_roots(text.split())
 
 
 def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "text") -> str | None:
@@ -122,13 +104,13 @@ def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "tex
         return "missing"
     if re.search(INTERNAL_MARKERS, rewrite, re.I):
         return "internal_marker"
-    original = legacy.normalize_spoken_text_for_similarity(answer).split()
-    words = legacy.normalize_spoken_text_for_similarity(rewrite).split()
+    original = normalize_spoken_text_for_similarity(answer).split()
+    words = normalize_spoken_text_for_similarity(rewrite).split()
     if not original or len(words) > len(original) * 1.35 + 3:
         return "length"
-    if set(re.findall(r"\d+", rewrite)) != set(re.findall(r"\d+", answer)):
+    if re.findall(r"\d+", rewrite) != re.findall(r"\d+", answer):
         return "numbers"
-    if set(original) & FACT_QUALIFIERS != set(words) & FACT_QUALIFIERS:
+    if changes_facts(answer, rewrite):
         return "qualifiers"
     if source == "audio":
         # The transcript retains its hesitation marks. A fluent model answer
@@ -138,10 +120,16 @@ def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "tex
         words = [word for word in words if word not in fillers]
         if not words or not original:
             return "empty"
-    if sorted(_comparison_roots(original, original)) != sorted(
-        _comparison_roots(original, words)
-    ):
+    before, after = _comparison_roots(original, original), _comparison_roots(original, words)
+    if sorted(before) != sorted(after):
         return "content_roots"
+    # Keep subject/object roles stable while allowing ordinary word-order repairs.
+    def participants(tokens):
+        return [word for i, word in enumerate(tokens)
+                if word in {"i", "me", "you", "we", "us", "he", "him", "she", "her", "they", "them"}
+                or (i and tokens[i - 1] in {"my", "your", "our", "his", "her", "their"})]
+    if participants(before) != participants(after):
+        return "content_order"
     return None
 
 
@@ -149,11 +137,15 @@ def grounded_rewrite(answer: str, rewrite: str | None) -> bool:
     return rewrite_guard_reason(answer, rewrite) is None
 
 
+def _similarity(answer: str, candidate: str) -> float:
+    return SequenceMatcher(None, answer.casefold().split(), candidate.casefold().split()).ratio()
+
+
 def correction_from_single_inflection(answer: str, rewrite: str) -> str | None:
     if re.search(INTERNAL_MARKERS, rewrite, re.I):
         return None
-    original = legacy.normalize_spoken_text_for_similarity(answer).split()
-    updated = legacy.normalize_spoken_text_for_similarity(rewrite).split()
+    original = normalize_spoken_text_for_similarity(answer).split()
+    updated = normalize_spoken_text_for_similarity(rewrite).split()
     for tag, start, end, new_start, new_end in SequenceMatcher(
             None, original, updated, autojunk=False).get_opcodes():
         if tag != "replace" or end - start != 1 or new_end - new_start != 1:
@@ -161,7 +153,7 @@ def correction_from_single_inflection(answer: str, rewrite: str) -> str | None:
         before, after = original[start], updated[new_start]
         if (len(before) < 4 or len(after) < 4 or original.count(before) != 1
                 or before in GRAMMAR_WORDS or after in GRAMMAR_WORDS
-                or _content_roots([before]) != _content_roots([after])):
+                or content_roots([before]) != content_roots([after])):
             continue
         # Restrict this fallback to morphology; synonyms and paraphrases are not corrections.
         if not (before.startswith(after[:3]) or after.startswith(before[:3])):
@@ -183,30 +175,16 @@ def feedback_field_state(result: str, label: str) -> str:
     return "none" if value.casefold() == "none" else "present"
 
 
-def correction_text_anchors(correction: str | None) -> tuple[str, str] | None:
-    if not correction:
-        return None
-    patterns = (
-        (r'(?:Say|Use)\s+["“]([^"”]+)["”]\s+(?:instead of|rather than)\s+["“]([^"”]+)["”]\.?', True),
-        (r'Change\s+["“]([^"”]+)["”]\s+to\s+["“]([^"”]+)["”]\.?', False),
-    )
-    for pattern, replacement_first in patterns:
-        match = re.fullmatch(pattern, correction.strip(), re.I)
-        if match:
-            first, second = match.groups()
-            return (second, first) if replacement_first else (first, second)
-    return None
-
-
 def grounded_correction_candidate(answer: str, quote: str | None,
                                   replacement: str | None) -> str | None:
     if not quote or not replacement or len(quote) > 80 or len(replacement) > 80:
         return None
     if re.search(r"[;\n]|\b(?:also|and change)\b", replacement, re.I):
         return None
-    match = re.search(rf"(?<!\w){re.escape(quote)}(?!\w)", answer, re.I)
-    if not match:
+    matches = list(re.finditer(rf"(?<!\w){re.escape(quote)}(?!\w)", answer, re.I))
+    if len(matches) != 1 or wording_only(quote, replacement):
         return None
+    match = matches[0]
     candidate = f"{answer[:match.start()]}{replacement}{answer[match.end():]}".strip()
     if correction_guard_reason(answer, candidate):
         return None
@@ -217,14 +195,11 @@ def correction_guard_reason(answer: str, candidate: str) -> str | None:
     reason = rewrite_guard_reason(answer, candidate)
     if reason:
         return reason
-    original = legacy.normalize_spoken_text_for_similarity(answer).split()
-    words = legacy.normalize_spoken_text_for_similarity(candidate).split()
-    if tuple(word for word in original if word in FACT_QUALIFIERS) != tuple(
-            word for word in words if word in FACT_QUALIFIERS):
-        return "qualifier_order"
+    original = normalize_spoken_text_for_similarity(answer).split()
+    words = normalize_spoken_text_for_similarity(candidate).split()
     if _comparison_roots(original, original) != _comparison_roots(original, words):
         return "content_order"
-    if original == words:
+    if wording_only(answer, candidate):
         return "unchanged"
     return None
 
@@ -232,6 +207,11 @@ def correction_guard_reason(answer: str, candidate: str) -> str | None:
 def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
                        profile: LearnerSupportProfile | None = None,
                        system_copy: bool = False, source: str = "text") -> Part1Feedback:
+    kind = "system_copy" if system_copy else local_answer_kind(answer, source)
+    # Only short-circuit decisions that already discard every model field.
+    # Keep short answers in the normal path, including complete one-word replies.
+    if kind in {"transcript_uncertain", "clarification", "instruction"}:
+        return Part1Feedback((None, SAFE_ACTIONS[kind], None, True), kind=kind)
     adaptive = profile is not None
     state = profile.state if adaptive else "unknown"
     history = [{"support": item.state, "reason": item.reason} for item in profile.observations] if adaptive else []
@@ -326,7 +306,7 @@ INPUT_SOURCE: {source}
     parsed = legacy.parse_coaching_notes(result)
     if model_kind == "relevant" and parsed.coverage in {"off_topic", "insufficient"}:
         model_kind = parsed.coverage
-    kind = "system_copy" if system_copy else local_answer_kind(answer, source) or model_kind
+    kind = kind or model_kind
     kind = kind if kind in VALID_KINDS else "unknown"
     raw_correction, raw_tip, raw_rewrite = get("CORRECTION"), get("EXPRESSION_TIP"), get("UPGRADED_ANSWER")
     quote, replacement = get("CORRECTION_QUOTE"), get("CORRECTION_REPLACEMENT")
@@ -391,6 +371,9 @@ INPUT_SOURCE: {source}
     if tip and correction and tip.lower() == correction.lower():
         tip = None
         tip_filter = "duplicate_correction"
+    rewrite_guard = rewrite_guard_reason(answer, rewrite, source=source)
+    if len(answer) > MAX_ANSWER_CHARS:
+        rewrite_guard = "length"
     if not rewrite:
         rewrite_state = "not_provided"
     elif not include_upgrade:
@@ -399,29 +382,28 @@ INPUT_SOURCE: {source}
         rewrite_state = "answer_kind"
     elif get("GROUNDED") != "YES":
         rewrite_state = "model_not_grounded"
-    elif len(answer) > MAX_ANSWER_CHARS or rewrite_guard_reason(answer, rewrite, source=source):
+    elif rewrite_guard:
         rewrite_state = "grounding_guard"
-    elif (legacy.normalize_spoken_text_for_similarity(answer)
-          == legacy.normalize_spoken_text_for_similarity(rewrite)):
+    elif wording_only(answer, rewrite):
         rewrite_state = "unchanged"
     else:
         rewrite_state = "shown"
-    rewrite_guard = rewrite_guard_reason(answer, rewrite, source=source) if rewrite else "missing"
-    if len(answer) > MAX_ANSWER_CHARS:
-        rewrite_guard = "length"
+    # Prefer the closer alternative only when it retains the target correction.
     if rewrite_state != "shown":
         rewrite = None
-        if (include_upgrade and kind == "relevant" and get("GROUNDED") == "YES"
-                and len(answer) <= MAX_ANSWER_CHARS):
-            minimal_rewrite = get("MINIMAL_REWRITE")
-            if (minimal_rewrite and not rewrite_guard_reason(answer, minimal_rewrite, source=source)
-                    and legacy.normalize_spoken_text_for_similarity(answer)
-                    != legacy.normalize_spoken_text_for_similarity(minimal_rewrite)):
-                rewrite = re.sub(r"\s+", " ", minimal_rewrite).strip()
-                rewrite_state = "minimal_fallback"
+    if (include_upgrade and kind == "relevant" and get("GROUNDED") == "YES"
+            and len(answer) <= MAX_ANSWER_CHARS):
+        minimal = get("MINIMAL_REWRITE")
+        if (minimal and not rewrite_guard_reason(answer, minimal, source=source)
+                and not wording_only(answer, minimal)
+                and (not correction or (replacement and re.search(
+                    rf"(?<!\w){re.escape(replacement.strip(' .,!?'))}(?!\w)", minimal, re.I)))
+                and (not rewrite or _similarity(answer, minimal) > _similarity(answer, rewrite))):
+            rewrite = re.sub(r"\s+", " ", minimal).strip()
+            rewrite_state = "minimal_fallback"
     if (not correction and raw_correction and kind == "relevant" and raw_rewrite
             and include_upgrade and get("GROUNDED") == "YES"):
-        correction = correction_from_single_inflection(answer, raw_rewrite)
+        correction = correction_from_single_inflection(answer, rewrite or raw_rewrite)
         if correction:
             correction_filter = "rewrite_inflection_fallback"
             correction_guard = "passed"
