@@ -10,6 +10,7 @@ PracticeType = Literal["full", "part1", "part2", "part3"]
 QuestionBankSeason = Literal["may-aug", "2026-sep-dec"]
 QuestionSource = Literal["bank", "dynamic", "fallback"]
 FeedbackAdaptation = Literal["standard", "adaptive"]
+AnswerCoverage = Literal["direct", "partial", "off_topic", "insufficient"]
 SupportState = Literal["unknown", "guided", "balanced", "refinement"]
 EvidenceState = Literal["guided", "balanced", "refinement"]
 SupportReason = Literal["basic_language", "clear_language", "precise_language"]
@@ -143,17 +144,42 @@ class AnswerRequest(BaseModel):
     duration: float | None = None
 
 
+class RetakeRequest(BaseModel):
+    """Only the two attempts and the target, never an exam session."""
+    practice_mode: Literal[True]
+    phase: Literal["part1", "part2_long", "part2_followup", "part3"]
+    question: str = Field(min_length=1, max_length=2000)
+    first_answer: str = Field(min_length=1)
+    latest_answer: str = Field(min_length=1)
+    fix_quote: str | None = Field(default=None, max_length=200)
+    fix_replacement: str | None = Field(default=None, max_length=200)
+    content_tip: str | None = Field(default=None, max_length=200)
+
+
+class RetakeComparison(BaseModel):
+    change: Literal["improved", "mixed", "similar", "needs_work"]
+    coverage: AnswerCoverage
+    focus: Literal["resolved", "rephrased", "remaining", "unclear"]
+    evidence: str = Field(min_length=1, max_length=150)
+    observation: str = Field(min_length=1, max_length=220)
+    next_step: str | None = Field(default=None, max_length=190)
+    new_error: str | None = Field(default=None, max_length=90)
+    correction: str | None = Field(default=None, max_length=90)
+
+
 class AnswerCorrection(BaseModel):
     sentence: str
     quote: str | None = None
     replacement: str | None = None
     quote_in_answer: bool = False
+    reason: str | None = None
 
 
 class AnswerEdit(BaseModel):
     op: Literal["equal", "delete", "insert", "replace"]
     text: str
     replacement: str | None = None
+    category: Literal["correction", "suggestion"] | None = None
 
 
 class AnswerHesitation(BaseModel):
@@ -169,8 +195,10 @@ class AnswerFeedback(BaseModel):
     coaching: bool = False
     available: bool = False
     kind: str | None = None
+    coverage: AnswerCoverage | None = None
     correction: AnswerCorrection | None = None
     tip: str | None = None
+    content_tip: str | None = None
     natural_version: str | None = None
     edits: list[AnswerEdit] = Field(default_factory=list)
     hesitations: list[AnswerHesitation] = Field(default_factory=list)

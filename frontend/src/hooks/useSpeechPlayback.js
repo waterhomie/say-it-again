@@ -3,6 +3,7 @@ import { sendTelemetryEvent, synthesizeSpeech } from "../api.js";
 import { isLikelyIOSDevice } from "../utils/browser.js";
 import { VOICE_UNAVAILABLE_MESSAGE } from "../utils/errors.js";
 import { speechCacheKey } from "../utils/format.js";
+import { speechChunks } from "../utils/sessionView.js";
 
 const MAX_SPEECH_CACHE_ITEMS = 24;
 const SILENT_WAV_DATA_URI =
@@ -10,7 +11,6 @@ const SILENT_WAV_DATA_URI =
 
 export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
   const [pendingSpeechUrl, setPendingSpeechUrl] = useState("");
-  const [pendingSpeechText, setPendingSpeechText] = useState("");
   const [speechState, setSpeechState] = useState({ text: "", status: "" });
   const speechRequestRef = useRef(0);
   const audioRef = useRef(null);
@@ -20,6 +20,7 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
   const speechBlobCacheRef = useRef(new Map());
   const pendingBlobsRef = useRef(new Map());
   const pendingSpeechUrlRef = useRef("");
+  const pendingRetry = useRef(null);
 
   const getAudioElement = useCallback(() => {
     if (!audioRef.current) {
@@ -50,8 +51,8 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
       URL.revokeObjectURL(pendingSpeechUrlRef.current);
     }
     pendingSpeechUrlRef.current = "";
+    pendingRetry.current = null;
     setPendingSpeechUrl("");
-    setPendingSpeechText("");
   }, []);
 
   const unlockAudio = useCallback((manual = false) => {
@@ -81,18 +82,19 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
     return unlockPromiseRef.current;
   }, [audioEnabled, getAudioElement]);
 
-  const playAudioUrl = useCallback(async (url) => {
+  const playAudioUrl = useCallback(async (url, onComplete) => {
     const audio = getAudioElement();
     audio.pause();
     audio.src = url;
     audioUrlRef.current = url;
     audio.onended = () => {
       if (audioUrlRef.current === url) {
-        setSpeechState({ text: "", status: "" });
         URL.revokeObjectURL(url);
         audioUrlRef.current = "";
         audio.removeAttribute("src");
         audio.load();
+        if (onComplete) onComplete();
+        else setSpeechState({ text: "", status: "" });
       }
     };
     audio.onerror = () => {
@@ -173,45 +175,64 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
       stopCurrentAudio({ preserveUnlock: true });
       clearPendingSpeech();
       const requestId = speechRequestRef.current;
-      setSpeechState({ text, status: "loading" });
-      let url = "";
-      try {
-        // Start manual unlock synchronously in the tap handler, after cleanup.
-        // Waiting in App would leave a continuation that a later stop cannot cancel.
-        await (options.manual ? unlockAudio(true) : unlockPromiseRef.current);
-        if (requestId !== speechRequestRef.current) return;
-        const blob = await getSpeechBlob(text, sessionId, requestId);
-        if (requestId !== speechRequestRef.current) return;
-        url = URL.createObjectURL(blob);
-        await playAudioUrl(url);
-        if (requestId === speechRequestRef.current && audioUrlRef.current === url) {
-          setSpeechState({ text, status: "playing" });
-        }
-      } catch (err) {
-        if (requestId !== speechRequestRef.current) return;
-        if (!url) {
-          setSpeechState({ text: "", status: "" });
-          onErrorChange(VOICE_UNAVAILABLE_MESSAGE);
-          return;
-        }
+      const chunks = speechChunks(text);
+      const unlock = options.manual ? unlockAudio(true) : unlockPromiseRef.current;
+      const active = () => requestId === speechRequestRef.current;
 
-        if (audioRef.current) {
-          audioRef.current.pause();
-          audioRef.current.removeAttribute("src");
-          audioRef.current.load();
-        }
-        if (audioUrlRef.current === url) {
+      // Warm at most one clip ahead. Keep failures with their clip, including
+      // the server's retry delay, so a cancelled player never starts another request.
+      function load(index) {
+        return getSpeechBlob(chunks[index], sessionId, requestId)
+          .then(blob => ({ blob }), error => ({ error, failedAt: Date.now() }));
+      }
+
+      async function playChunk(index, warm) {
+        if (!active()) return;
+        const state = { text, part: index + 1, total: chunks.length };
+        setSpeechState({ ...state, status: "loading" });
+        let url = "";
+        try {
+          await unlock;
+          if (!active()) return;
+          let clip = await (warm || load(index));
+          if (!active()) return;
+          if (chunks.length > 1 && clip.error?.status === 429 && clip.error.retryAfterMs) {
+            const delay = Math.max(0, clip.failedAt + clip.error.retryAfterMs - Date.now());
+            setSpeechState({ ...state, status: "waiting" });
+            await new Promise(resolve => setTimeout(resolve, delay));
+            if (!active()) return;
+            setSpeechState({ ...state, status: "loading" });
+            clip = await load(index);
+          }
+          if (!active()) return;
+          if (clip.error) throw clip.error;
+          url = URL.createObjectURL(clip.blob);
+          let nextClip;
+          const next = index + 1 < chunks.length ? () => playChunk(index + 1, nextClip) : null;
+          await playAudioUrl(url, next);
+          if (active() && audioUrlRef.current === url) {
+            setSpeechState({ ...state, status: "playing" });
+            if (next) nextClip = load(index + 1);
+          }
+        } catch (err) {
+          if (!active()) return;
+          if (!url) {
+            setSpeechState({ text: "", status: "" });
+            onErrorChange(VOICE_UNAVAILABLE_MESSAGE);
+            return;
+          }
+          audioRef.current?.pause();
+          audioRef.current?.removeAttribute("src");
+          audioRef.current?.load();
           audioUrlRef.current = "";
-        }
-        pendingSpeechUrlRef.current = url;
-        setPendingSpeechUrl(url);
-        setPendingSpeechText(text);
-        setSpeechState({ text, status: "pending" });
-
-        if (!/play|autoplay|notallowed/i.test(err?.message || "")) {
+          pendingSpeechUrlRef.current = url;
+          pendingRetry.current = { text, sessionId, index };
+          setPendingSpeechUrl(url);
+          setSpeechState({ ...state, status: "pending" });
           onErrorChange("Tap Replay to hear Clara.");
         }
       }
+      if (chunks.length) await playChunk(options.index ?? 0);
     },
     [audioEnabled, clearPendingSpeech, getSpeechBlob, onErrorChange, playAudioUrl, stopCurrentAudio, unlockAudio],
   );
@@ -220,7 +241,7 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
   const prefetchSpeech = useCallback(async (text, sessionId = "") => {
     if (!audioEnabled || !text) return false;
     try {
-      await getSpeechBlob(text, sessionId);
+      await getSpeechBlob(speechChunks(text)[0], sessionId);
       return true;
     } catch (_) {
       return false;
@@ -228,29 +249,11 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
   }, [audioEnabled, getSpeechBlob]);
 
   const playPendingSpeech = useCallback(async () => {
-    if (!pendingSpeechUrl) return;
+    const pending = pendingRetry.current;
+    if (!pending) return;
     onErrorChange("");
-    stopCurrentAudio();
-    const url = pendingSpeechUrl;
-    const text = pendingSpeechText;
-    const requestId = speechRequestRef.current;
-    pendingSpeechUrlRef.current = "";
-    setPendingSpeechUrl("");
-    setPendingSpeechText("");
-    try {
-      await playAudioUrl(url);
-      if (requestId === speechRequestRef.current && audioUrlRef.current === url) {
-        setSpeechState({ text, status: "playing" });
-      }
-    } catch (_) {
-      if (requestId !== speechRequestRef.current) return;
-      pendingSpeechUrlRef.current = url;
-      setPendingSpeechUrl(url);
-      setPendingSpeechText(text);
-      setSpeechState({ text, status: "pending" });
-      onErrorChange("Sound still can't play. Check silent mode, then tap Replay.");
-    }
-  }, [onErrorChange, pendingSpeechText, pendingSpeechUrl, playAudioUrl, stopCurrentAudio]);
+    await playSpeech(pending.text, pending.sessionId, { manual: true, index: pending.index });
+  }, [onErrorChange, playSpeech]);
 
   return {
     speechState,

@@ -80,9 +80,14 @@ def assert_llm_timing_logs_are_safe() -> None:
     fake_response = types.SimpleNamespace(
         choices=[types.SimpleNamespace(message=types.SimpleNamespace(content="NONE"))]
     )
-    fake_completions = types.SimpleNamespace(create=lambda **_kwargs: fake_response)
+    options = {}
+    def fake_create(**kwargs):
+        options["timeout"] = kwargs.get("timeout")
+        return fake_response
+    fake_completions = types.SimpleNamespace(create=fake_create)
     fake_client = types.SimpleNamespace(
-        chat=types.SimpleNamespace(completions=fake_completions)
+        chat=types.SimpleNamespace(completions=fake_completions),
+        with_options=lambda **kwargs: options.update(kwargs) or fake_client,
     )
     original_get_client = ai_provider.get_client
     stream = io.StringIO()
@@ -103,6 +108,7 @@ def assert_llm_timing_logs_are_safe() -> None:
 
     log_output = stream.getvalue()
     assert result == "NONE", result
+    assert 0 < options["timeout"] <= 60 and options["max_retries"] == 0, options
     assert "LLM call completed: operation=feedback duration_ms=" in log_output, log_output
     assert sensitive_marker not in log_output, log_output
 
@@ -776,6 +782,7 @@ def assert_tts_concurrency_controls(client: TestClient, original_transcribe_audi
         assert first_limited.status_code == 200, first_limited.text
         assert second_limited.status_code == 200, second_limited.text
         assert third_limited.status_code == 429, third_limited.text
+        assert 1 <= int(third_limited.headers["Retry-After"]) <= 60
     finally:
         release_tts.set()
         if "release_same_session" in locals():

@@ -91,6 +91,7 @@ export function useReviewAudio(controller) {
   function stop() { current.current?.pause(); }
   useEffect(() => () => current.current?.pause(), []);
   return {
+    listening: controller.listening,
     stop() {
       stop();
       controller.stopSpeech();

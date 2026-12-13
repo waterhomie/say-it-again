@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { speechChunks } from "./src/utils/sessionView.js";
 
 // Exercise the real hook with deterministic hooks and a delayed browser play().
 // A synchronous Audio mock would miss cancellation of Safari's unlock promise.
@@ -54,6 +55,7 @@ function createPlaybackHarness({ sound = false, synthesise } = {}) {
     URL: { createObjectURL: () => `blob:test-${++blobCount}`, revokeObjectURL() {} },
     isLikelyIOSDevice: () => true,
     speechCacheKey: (text) => text,
+    speechChunks, setTimeout,
     sendTelemetryEvent() {},
     synthesizeSpeech: async (text) => { requests.push(text); return synthesise ? synthesise(text) : { size: 10 }; },
     VOICE_UNAVAILABLE_MESSAGE: "Voice unavailable",
@@ -91,6 +93,43 @@ const naturalText = "I enjoy walking in the park.\nIt helps me relax.";
   assert.equal(h.render().speechState.status, "");
   await h.render().playSpeech(naturalText, "synthetic-session", { manual: true });
   assert.equal(h.requests.length, 1, "replay should reuse the TTS cache");
+}
+
+// A long answer plays every sentence in order, sharing at most one warm clip.
+const longAnswer = ["First", "Second", "Last"].map(label => label + " word".repeat(40) + ".").join(" ");
+const parts = speechChunks(longAnswer);
+assert.equal(parts.length, 3);
+assert.equal(parts.join(" "), longAnswer);
+assert.ok(speechChunks("x".repeat(700)).every(part => part.length <= 280));
+for (const cancel of [true, false]) {
+  let limited = false;
+  const h = createPlaybackHarness({ synthesise(text) {
+    if (text === parts[1] && !limited) {
+      limited = true;
+      throw Object.assign(new Error("rate"), { status: 429, retryAfterMs: 1 });
+    }
+    return { size: 10 };
+  } });
+  const first = h.render().playSpeech(longAnswer, "natural", { manual: true });
+  h.resolveUnlock();
+  await first;
+  assert.deepEqual(h.requests, parts.slice(0, 2));
+  h.finish();
+  if (cancel) h.render().stopCurrentAudio();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  if (cancel) {
+    assert.equal(h.requests.length, 2);
+    assert.equal(h.played.length, 1);
+    continue;
+  }
+  assert.equal(h.render().speechState.part, 2);
+  h.finish();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(h.render().speechState.part, 3);
+  assert.equal(h.played.length, 3);
+  assert.deepEqual(h.requests, [parts[0], parts[1], parts[1], parts[2]]);
+  h.finish();
+  assert.equal(h.render().speechState.status, "");
 }
 
 // A tap on Next shares the prefetch that is still in progress.

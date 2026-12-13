@@ -4,6 +4,7 @@ import asyncio
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 import logging
+import math
 from threading import BoundedSemaphore, Lock
 import time
 
@@ -204,7 +205,12 @@ async def tts(request_body: TTSRequest, request: Request) -> Response:
         )
         _log_tts_failure(admission_error, elapsed_ms)
         status_code = 429 if admission_reason in {"rate_limited", "session_busy"} else 503
-        raise HTTPException(status_code=status_code, detail=TTS_USER_FALLBACK_MESSAGE)
+        headers = None
+        if admission_reason == "rate_limited":
+            with TTS_ADMISSION_LOCK:
+                oldest = TTS_RATE_LIMIT_LOG[session_key][0]
+            headers = {"Retry-After": str(max(1, math.ceil(oldest + 60 - time.monotonic())))}
+        raise HTTPException(status_code=status_code, detail=TTS_USER_FALLBACK_MESSAGE, headers=headers)
 
     try:
         loop = asyncio.get_running_loop()

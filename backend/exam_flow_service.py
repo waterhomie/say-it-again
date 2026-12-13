@@ -32,14 +32,36 @@ FIRST_MESSAGE = (
 )
 
 
+def personal_question_pool(answer: str) -> list[str]:
+    # An institution can be a workplace. Look for the speaker's current
+    # role, ignoring negated or past roles and ambiguous mixed answers.
+    text = re.sub(r"\b(?:currently|presently|now)\s+", "", answer.lower().replace("’", "'"))
+    jobs = r"teacher|lecturer|professor|engineer|architect|doctor|nurse|accountant|programmer|employee"
+    text = re.sub(
+        r"\b(?:no longer|not|never|don't|didn't|isn't|wasn't|used to|was|without|no|neither|nor)\s+"
+        r"(?:(?:really|a|an|be|have|full[- ]time|part[- ]time)\s+)*"
+        rf"(?:work(?:ing)?(?: as an? (?:{jobs}))?|employed|student|study(?:ing)?|job|{jobs})\b", "", text,
+    )
+    study = bool(re.search(r"\b(?:student|studying|i study|i attend|i go to (?:school|college|university))\b", text))
+    work = bool(re.search(
+        r"\b(?:^work|i work|working|work (?:full|part)[- ]time|employed|i teach|my job|have a job|"
+        rf"{jobs}|i run (?:a|my) business)\b", text,
+    ))
+    if study and work:
+        if re.search(r"\b(?:work(?:ing)? part[- ]time|part[- ]time job|full[- ]time student)\b", text):
+            return PART1_STUDY_QUESTIONS
+        if re.search(r"\b(?:work(?:ing)? full[- ]time|full[- ]time job|part[- ]time student)\b", text):
+            return PART1_WORK_QUESTIONS
+        return PART1_GENERAL_FOLLOWUPS
+    if work:
+        return PART1_WORK_QUESTIONS
+    if study or re.search(r"\bi(?:'m| am) (?:at|in) (?:school|college|university)\b", text):
+        return PART1_STUDY_QUESTIONS
+    return PART1_GENERAL_FOLLOWUPS
+
+
 def choose_part1_followups(session: ExamSession, answer: str) -> list[str]:
-    normalized = answer.lower()
-    if re.search(r"\b(student|study|studying|university|college|school)\b", normalized):
-        personal_pool = PART1_STUDY_QUESTIONS
-    elif re.search(r"\b(work|working|job|employed|employee)\b", normalized):
-        personal_pool = PART1_WORK_QUESTIONS
-    else:
-        personal_pool = PART1_GENERAL_FOLLOWUPS
+    personal_pool = personal_question_pool(answer)
     personal_questions = random.sample(personal_pool, k=min(2, len(personal_pool)))
     secondary_questions = list(session.part1_secondary_questions)
     if secondary_questions:

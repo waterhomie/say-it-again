@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
+from concurrent.futures import Future, ThreadPoolExecutor
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +24,11 @@ from backend.core import config
 from backend.core.rate_limit import clear_rate_limit_log, client_key
 from backend.engine import process_answer, process_answer_detailed, start_session
 from backend.question_bank_service import get_practice_options
+from backend.feedback_service import CoachingNotes, parse_coaching_notes
+from backend.part1_feedback_service import grounded_correction_candidate
+from backend import exam_flow_service as flow
+from backend.routes import answer as answer_route
+from backend.schemas import AnswerRequest
 
 
 class FakeRequest:
@@ -30,6 +38,190 @@ class FakeRequest:
 
 
 class AnswerFeedbackTests(unittest.TestCase):
+    def test_available_retake_targets_for_verb_forms(self):
+        for original, quote, replacement in (
+            ("My brother and I goes hiking.", "goes", "go"),
+            ("My sister come to visit me yesterday.", "come", "came"),
+        ):
+            self.assertIsNotNone(grounded_correction_candidate(original, quote, replacement))
+            self.assertIsNone(grounded_correction_candidate(original, quote, "stayed"))
+
+    def test_coverage_separates_relevance_from_completeness(self):
+        for answer, kind, coverage in (
+            ("I prefer happy music.", "relevant", "direct"),
+            ("I really like jazz.", "relevant", "partial"),
+            ("My flat is quite small.", "off_topic", "off_topic"),
+            ("Um", "insufficient", "insufficient"),
+        ):
+            reply = ("CORRECTION: NONE\nEXPRESSION_TIP: NONE\nUPGRADED_ANSWER: NONE\n"
+                     f"ANSWER_KIND: {kind}\nCOVERAGE: {coverage}\nGROUNDED: YES\n"
+                     "CONTENT_TIP: Say which mood you prefer.")
+            session = start_session(practice_type="part1")
+            session.current_question = "Do you prefer sad or happy music?"
+            with patch("backend.feedback_service.call_model", return_value=reply) as model:
+                result = process_answer_detailed(session, answer)
+            self.assertEqual(result.feedback.coverage, coverage)
+            self.assertEqual(result.feedback.kind, kind)
+            if coverage == "partial":
+                self.assertIn("mood", result.feedback.content_tip)
+            model.assert_called_once()
+        self.assertIsNone(parse_coaching_notes("COVERAGE: direct or partial").coverage)
+        reply = ("CORRECTION: NONE\nEXPRESSION_TIP: NONE\nUPGRADED_ANSWER: NONE\n"
+                 "ANSWER_KIND: relevant\nCOVERAGE: direct\nGROUNDED: YES")
+        with patch("backend.feedback_service.call_model", return_value=reply):
+            uncertain = process_answer_detailed(start_session(practice_type="part1"),
+                                                "I like [inaudible] music.", source="audio")
+            self.assertIsNone(uncertain.feedback.coverage)
+            self.assertEqual(uncertain.feedback.kind, "transcript_uncertain")
+            general = process_answer_detailed(start_session(practice_type="part2"), "I saw my friend yesterday.")
+            self.assertEqual(general.feedback.coverage, "direct")
+
+    def test_retake_compares_without_exam_mutation(self):
+        data = dict(phase="part1", practice_mode=True, question="Which music do you prefer?",
+                    first_answer="I very like jazz.", latest_answer="I love upbeat jazz because it help me relax.",
+                    fix_quote="very like", fix_replacement="really like")
+        reply = dict(change="improved", focus="resolved", coverage="direct", evidence="upbeat jazz",
+                     observation="You now say what you prefer and why.", next_step="Check the verb after it.")
+        client = TestClient(app)
+        clear_rate_limit_log()
+        with patch("backend.retake_service.call_model", return_value=json.dumps(reply)) as model:
+            for invalid in ({"practice_mode": False}, {"phase": "identity"}, {"latest_answer": "  "},
+                            {"latest_answer": data["first_answer"]}, {"latest_answer": "x" * (config.MAX_ANSWER_CHARS + 1)}):
+                self.assertIn(client.post("/api/retake", json={**data, **invalid}).status_code, (413, 422))
+            model.assert_not_called()
+            response = client.post("/api/retake", json=data)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["focus"], "rephrased")
+            self.assertIsNone(response.json()["next_step"])
+            self.assertNotIn("session", response.json())
+            model.assert_called_once()
+            self.assertEqual(model.call_args.kwargs["operation"], "retake")
+            verbatim = client.post("/api/retake", json={**data, "latest_answer": "I really like upbeat jazz."})
+            self.assertEqual(verbatim.json()["focus"], "resolved")
+            model.return_value = json.dumps({**reply, "new_error": "it help", "correction": "it helps"})
+            mixed = client.post("/api/retake", json=data).json()
+            self.assertEqual(mixed["change"], "mixed")
+            self.assertEqual(mixed["correction"], "it helps")
+            model.return_value = json.dumps({**reply, "coverage": "off_topic", "new_error": "invented", "correction": "fixed"})
+            unrelated = client.post("/api/retake", json=data).json()
+            self.assertEqual(unrelated["change"], "needs_work")
+            self.assertIsNone(unrelated["new_error"])
+            for malformed in ("bad json", json.dumps({**reply, "evidence": "invented"}),
+                              json.dumps({**reply, "observation": "IELTS band 7"})):
+                model.return_value = malformed
+                self.assertEqual(client.post("/api/retake", json=data).status_code, 503)
+            model.side_effect = TimeoutError("internal details")
+            failed = client.post("/api/retake", json=data)
+            self.assertEqual(failed.status_code, 503)
+            self.assertNotIn("internal details", failed.text)
+        clear_rate_limit_log()
+
+    def test_personal_questions_use_current_role(self):
+        for reply in ("I work as a teacher at a local school.", "I currently work at a university.",
+                      "I'm not a student. I teach English.", "I'm a part-time student but work full-time."):
+            self.assertIs(flow.personal_question_pool(reply), flow.PART1_WORK_QUESTIONS, reply)
+        for reply in ("I'm a full-time student with a part-time job.", "I don't work. I study art.",
+                      "I'm at university.", "I study and work part time.", "I used to work as a teacher but now I'm a student."):
+            self.assertIs(flow.personal_question_pool(reply), flow.PART1_STUDY_QUESTIONS, reply)
+        for reply in ("I live near a school.", "I'm not a student and I don't work.", "I study and I work.",
+                      "I'm neither working nor studying."):
+            self.assertIs(flow.personal_question_pool(reply), flow.PART1_GENERAL_FOLLOWUPS, reply)
+
+    def test_only_aligned_errors_are_corrections(self):
+        answer = "My dad teach me and he help me ride by myself."
+        natural = "My dad taught me and he helped me ride on my own."
+        reply = (
+            'CORRECTION: Change "dad teach" to "dad taught".\nEXPRESSION_TIP: NONE\n'
+            f'UPGRADED_ANSWER: {natural}\nWHY: Use the past tense for a completed event.\n'
+            'ERROR_PAIRS: [["he help", "he helped"], ["by myself", "an invented replacement"]]\n'
+            'CONTENT_TIP: Explain how riding alone changed your confidence.'
+        )
+        with patch("backend.feedback_service.call_model", return_value=reply) as model:
+            result = process_answer_detailed(start_session(practice_type="part2"), answer)
+        model.assert_called_once()
+        feedback = result.feedback
+        self.assertEqual(feedback.correction.reason, "Use the past tense for a completed event.")
+        self.assertIn("confidence", feedback.content_tip)
+        self.assertEqual([edit.text for edit in feedback.edits if edit.category == "correction"], ["teach", "help"])
+        self.assertEqual([edit.text for edit in feedback.edits if edit.category == "suggestion"], ["by myself"])
+        self.assertEqual(feedback.natural_version, natural)
+        ambiguous = build_edits("I walk and I walk", "I walked and I walk", (("I walk", "I walked"),))
+        self.assertFalse(any(edit.category == "correction" for edit in ambiguous))
+        combined = build_edits("My grandfather, who teach me to ride.", "My grandfather taught me to ride.",
+                               (("who teach me", "who taught me."),))
+        self.assertEqual([(edit.text, edit.replacement) for edit in combined if edit.category == "correction"],
+                         [("teach", "taught")])
+        self.assertEqual(parse_coaching_notes("ERROR_PAIRS: {invalid\nCONTENT_TIP: IELTS band 7"), CoachingNotes())
+
+    def test_audio_rewrite_can_drop_fillers_but_not_facts(self):
+        answer = "Um, I very like jazz because, um, it makes me feel relaxed at night."
+        natural = "I really like jazz because it makes me feel relaxed at night."
+        reply = ('CORRECTION: Say "really like" instead of "very like".\nEXPRESSION_TIP: NONE\n'
+                 'ANSWER_KIND: relevant\nGROUNDED: YES\nUPGRADED_ANSWER: ')
+        for text, source, expected in (
+            (natural, "audio", natural), (natural, "text", None),
+            (natural.replace("jazz", "rock"), "audio", None),
+            (natural.replace("at night", "at 9"), "audio", None),
+            (natural.replace("I really", "I never"), "audio", None),
+        ):
+            with patch("backend.feedback_service.call_model", return_value=reply + text):
+                result = process_answer_detailed(start_session(practice_type="part1"), answer, source=source)
+            self.assertEqual(result.feedback.natural_version, expected)
+            self.assertEqual(result.feedback.hesitation_count, 2 if source == "audio" else 0)
+
+    def test_optional_notes_respect_coaching_boundaries(self):
+        reply = ('CORRECTION: NONE\nEXPRESSION_TIP: NONE\nUPGRADED_ANSWER: NONE\n'
+                 'ANSWER_KIND: relevant\nGROUNDED: YES\nCONTENT_TIP: Mention what you enjoy about the park.')
+        with patch("backend.feedback_service.call_model", return_value=reply):
+            result = process_answer_detailed(start_session(practice_type="part1"), "I like the park.")
+            self.assertIn("park", result.feedback.content_tip)
+        for practice, phase in ((False, "part3"), (True, "identity")):
+            feedback = build_answer_feedback(
+                answer="We go", phase=phase, source="text", duration=None, words_per_minute=None,
+                word_count=2, practice_mode=practice, correction='Change "go" to "went".',
+                tip=None, natural_version="We went", feedback_available=True,
+                notes=CoachingNotes("Use past tense.", "Give a reason.", (("go", "went"),)),
+            )
+            self.assertIsNone(feedback.content_tip)
+            self.assertIsNone(feedback.correction)
+            self.assertFalse(feedback.edits)
+
+    def test_part3_asks_once_while_feedback_is_pending(self):
+        session = start_session(practice_type="part3")
+        asked = Event()
+        def feedback(*args, **kwargs):
+            self.assertTrue(asked.wait(2))
+            return "CORRECTION: NONE\nEXPRESSION_TIP: NONE\nUPGRADED_ANSWER: NONE"
+        def followup(current):
+            asked.set()
+            return "What would help a beginner?", "bank"
+        with patch("backend.feedback_service.call_model", side_effect=feedback) as coach, \
+             patch("backend.exam_flow_service.generate_next_part3_question_with_source", side_effect=followup) as ask:
+            result = process_answer_detailed(session, "A small success helps children build confidence.")
+        coach.assert_called_once()
+        ask.assert_called_once()
+        self.assertTrue(result.feedback.available)
+        self.assertEqual(len(session.part3_history), 1)
+        self.assertEqual(session.current_question, "What would help a beginner?")
+
+    def test_duplicate_inflight_answer_shares_only_the_pending_result(self):
+        joined = Event()
+        class Pending(Future):
+            def result(self, timeout=None):
+                joined.set()
+                return super().result(timeout=2)
+        def process(*args):
+            self.assertTrue(joined.wait(2))
+            return object()
+        body = AnswerRequest(session=start_session(practice_type="part1"), answer="I like music.", source="text")
+        with patch.object(answer_route, "enforce_rate_limit"), patch.object(answer_route, "Future", Pending), \
+             patch.object(answer_route, "_process_answer", side_effect=process) as run, ThreadPoolExecutor(2) as pool:
+            tasks = [pool.submit(answer_route.answer_question, body, None) for _ in range(2)]
+            self.assertIs(tasks[0].result(), tasks[1].result())
+            run.assert_called_once()
+            self.assertIsNot(answer_route.answer_question(body, None), tasks[0].result())
+        self.assertFalse(answer_route._inflight)
+
     def test_edits_cover_both_texts(self):
         answer = "I am work in a bank since two years."
         natural = "I have worked in a bank for two years."

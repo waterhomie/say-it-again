@@ -19,6 +19,7 @@ import {
   patch,
   restored,
   retakeDone,
+  retakeComparison,
   retakeStarted,
   reportFailed,
   reportRequested,
@@ -30,9 +31,9 @@ import { initialState, SCREENS } from "./src/state/initialState.js";
 import { ERROR_KINDS, friendlyError, INVALID_ANSWER_MESSAGE, transcriptionRecovery, VOICE_UNAVAILABLE_MESSAGE } from "./src/utils/errors.js";
 import { endSessionPlan } from "./src/utils/endSession.js";
 import { previewLevels } from "./src/utils/audioSilence.js";
-import { shouldReview, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips } from "./src/utils/feedbackView.js";
+import { shouldReview, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips, retakePayload } from "./src/utils/feedbackView.js";
 import { parseReport } from "./src/utils/reportView.js";
-import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot } from "./src/utils/sessionStorage.js";
+import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
 import { reviewSwipeStep } from "./src/hooks/useReviewSwipe.js";
 import { displayQuestion, parseCueCard, reviewHistoryFor, progressFor, progressReviewDisabled, questionsFor, reviewableTurnsForProgress, speakableText, stripMarkdown } from "./src/utils/sessionView.js";
@@ -160,6 +161,22 @@ function assertFeedbackView() {
   assert.ok(segments.some((s) => s.type === "del" && s.text === "I very like"));
   assert.ok(segments.some((s) => s.type === "ins" && s.text === "I really like"));
   assert.ok(segments.some((s) => s.type === "filler"));
+  assert.equal(hasMarks({ hesitations: [{ word_index: 0, text: "um" }] }), true);
+  assert.ok(!transcriptSegments("Um I go.", { hesitations: [] }).some(s => s.type === "filler"));
+  assert.ok(!transcriptSegments("Yes", { edits: [{ op: "equal", text: "Yes" }, { op: "insert", text: "." }] })
+    .some(s => s.category));
+  const marked = transcriptSegments("Um he go go alone", {
+    hesitations: [{ word_index: 0, text: "um" }, { word_index: 3, text: "go" }],
+    edits: [
+      { op: "delete", text: "Um", category: "suggestion" },
+      { op: "equal", text: "he" },
+      { op: "replace", text: "go", replacement: "goes", category: "correction" },
+      { op: "delete", text: "go", category: "suggestion" },
+      { op: "replace", text: "alone", replacement: "by himself", category: "suggestion" },
+    ],
+  });
+  assert.deepEqual(marked.filter(s => s.type === "filler").map(s => s.text), ["Um", "go"]);
+  assert.deepEqual(marked.filter(s => s.type === "del").map(s => s.category), ["correction", "suggestion"]);
   assert.equal(hasMarks(PRACTICE_FEEDBACK), true);
   const fix = topFix(PRACTICE_FEEDBACK);
   assert.equal(fix.label, "Top fix");
@@ -175,6 +192,13 @@ function assertFeedbackView() {
   assert.equal(topFix({ ...PRACTICE_FEEDBACK, coaching: false }), null, "mock answers never show a fix");
   const chips = verdictChips(PRACTICE_FEEDBACK).map((chip) => chip.text);
   assert.ok(chips.includes("On topic"));
+  for (const [coverage, label] of Object.entries({ direct: "Direct answer", partial: "Partially answered",
+    off_topic: "Off topic", insufficient: "Too short to judge" })) {
+    const labels = verdictChips({ ...PRACTICE_FEEDBACK, coverage }).map(chip => chip.text);
+    assert.equal(labels[0], label);
+    assert.ok(!labels.includes("On topic"));
+    assert.deepEqual(verdictChips({ coaching: false, coverage }), []);
+  }
   assert.ok(chips.some((text) => text.startsWith("Pace")));
   assert.ok(chips.includes("1 hesitation"));
   // Diff edits from the backend render in order.
@@ -214,6 +238,9 @@ function assertFeedbackView() {
   assert.equal(checkPhrase("are tend to", "tend to", "They are tend to buy it."), false);
   assert.equal(checkPhrase("I play", "I play chess", "I play chess."), true);
   assert.equal(checkPhrase("I play", "I play chess", "I play chess. I play."), false);
+  assert.equal(checkPhrase("who teach me", "who taught me.", "My dad, who taught me to ride."), true);
+  assert.equal(checkPhrase("teach me", "taught me.", "She taught mechanics."), false);
+  assert.deepEqual(phraseRange("I don’t  agree.", "I don't agree."), [0, 14]);
 }
 
 function assertReportParsing() {
@@ -273,7 +300,19 @@ function assertReducerFlow() {
   assert.equal(state.session, beforeEarlyReport, "report failure keeps submitted answers");
   state = appReducer(state, retakeStarted("t1"));
   assert.equal(state.screen, SCREENS.EXAM);
-  state = appReducer(state, retakeDone("t1", "I really like it.", null, "text"));
+  assert.equal(retakePayload("mock", turn, "I really like it."), null);
+  assert.equal(retakePayload("practice", turn, "I very like IT!"), null);
+  const payload = retakePayload("practice", turn, "I enjoy it.");
+  assert.equal(payload.latest_answer, "I enjoy it.");
+  assert.ok(!("session" in payload));
+  state = appReducer(state, retakeDone("t1", "I really like it.", null, "text", "check1"));
+  assert.equal(appReducer(initialState, restored(buildSessionSnapshot(state))).retake.comparisonStatus, "interrupted");
+  const failed = appReducer(state, retakeComparison("check1", "failed"));
+  assert.equal(failed.retake.text, state.retake.text);
+  const compared = appReducer(state, retakeComparison("check1", "ready", { change: "improved" }));
+  assert.equal(compared.session, state.session);
+  assert.equal(compared.turns, state.turns);
+  assert.equal(appReducer(initialState, restored(buildSessionSnapshot(compared))).retake.comparison.change, "improved");
   assert.equal(state.screen, SCREENS.RETAKE);
   assert.equal(state.session.part1_index, 2, "retake must not advance the session");
   assert.equal(state.turns[0].retakes[0].source, "text");
@@ -281,6 +320,7 @@ function assertReducerFlow() {
   assert.equal(state.turns[0].attemptCount, 1);
   const third = appReducer(appReducer(state, retakeStarted("t1")), retakeDone("t1", "Jazz is great.", null, "text"));
   assert.equal(third.turns[0].attemptCount, 2);
+  assert.equal(appReducer(third, retakeComparison("check1", "ready", {})), third);
   assert.equal(third.turns[0].answer, turn.answer);
   assert.equal(third.session, state.session);
   state = appReducer(state, nextQuestion());
@@ -333,6 +373,15 @@ function assertRefreshRecovery() {
     return appReducer(initialState, restored(loadSavedSession(STORAGE_KEY)));
   };
   const started = appReducer(initialState, sessionStarted(session()));
+  const previousSession = buildSessionSnapshot({ ...started, turns: [{ phase: "part1" }], draftText: "My second answer" });
+  const next = { ...started, session: session({ session_id: "new" }) };
+  assert.equal(snapshotForStorage(next, previousSession), previousSession);
+  const identity = { ...next, session: { ...next.session, candidate_answers: [{ phase: "identity" }] } };
+  assert.equal(snapshotForStorage(identity, previousSession), previousSession);
+  const firstDraft = snapshotForStorage({ ...next, draftText: "New draft" }, previousSession);
+  assert.equal(firstDraft.previous.draftText, "My second answer");
+  assert.equal(snapshotForStorage({ ...next, busy: "sending", marking: { transcript: "Test" } }, previousSession).previous, previousSession);
+  assert.equal(snapshotForStorage({ ...next, session: { ...next.session, candidate_answers: [{ phase: "part1" }] } }, previousSession).previous, undefined);
   const p2 = appReducer(initialState, sessionStarted(session({ phase: "part2_long" })));
   assert.equal(reload(p2).prepPending, true);
   const preparing = appReducer(p2, cueCardShown());
@@ -438,6 +487,14 @@ async function assertApiErrorMapping() {
   assert.equal(transcriptionRecovery(Object.assign(new Error("Too many requests"), { status: 429 })).retryAudio, false);
   assert.equal(friendlyError(new Error(INVALID_ANSWER_MESSAGE), "fallback"), INVALID_ANSWER_MESSAGE);
 
+  let deadline;
+  window.setTimeout = (_, ms) => { deadline = ms; };
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+  await sendAnswer({ session: session(), answer: "I like walking." });
+  assert.equal(deadline, 90000);
+  window.setTimeout = setTimeout;
+  globalThis.fetch = async () => ({ ok: false, status: 429, headers: new Headers({ "Retry-After": "13" }) });
+  await assert.rejects(synthesizeSpeech("Hello", "s-1"), { status: 429, retryAfterMs: 13000 });
   assert.equal(TTS_TIMEOUT_MS, 12000);
   globalThis.fetch = async () => {
     const error = new Error("aborted");

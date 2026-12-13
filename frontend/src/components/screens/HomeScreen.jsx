@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { PRACTICE_TYPES, TRAINING_MODES } from "../../config/appConfig.js";
 import { greeting, isSessionComplete, progressFor, questionsFor } from "../../utils/sessionView.js";
 import { Icon } from "../ui.jsx";
+import { hasSavedWork } from "../../utils/sessionStorage.js";
 import { Sheet } from "../Sheets.jsx";
 import { Clara, Logo, MicLabel, Ribbons } from "../CoachLayout.jsx";
 import record from "../../assets/record.svg";
@@ -67,6 +68,9 @@ function ContinueCard({ resume, onResume, mock, type, selected }) {
 
 export function HomeScreen({ state, memo, resume, onChange, onStart, onResume, onRetryBank, onOpenSettings }) {
   const [sheet, setSheet] = useState("");
+  const saved = resume?.previous || resume;
+  const savedLabel = saved?.report || saved?.atRecap || isSessionComplete(saved?.session)
+    ? "recap" : progressFor(saved?.session).label + " session";
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const { trainingMode, practiceType, part1Topic, cueCardTitle, practiceOptions, questionBankSeason } = state;
   const seasons = practiceOptions.seasons || [];
@@ -139,7 +143,8 @@ export function HomeScreen({ state, memo, resume, onChange, onStart, onResume, o
               ) : <p className="row" role="status">Loading the question bank…</p>}
             </div>
             <div className="dock">
-              <button className="primary" disabled={!ready} data-testid="start-button" onClick={onStart}>
+              <button className="primary" disabled={!ready} data-testid="start-button"
+                onClick={() => hasSavedWork(resume) ? setSheet("new") : onStart()}>
                 <MicLabel>Start {trainingMode}</MicLabel>
               </button>
             </div>
@@ -152,6 +157,20 @@ export function HomeScreen({ state, memo, resume, onChange, onStart, onResume, o
           </aside>
         </main>
       </div>
+      {sheet === "new" && (
+        <Sheet title="Start a new session?" onClose={close} testId="new-session-sheet">
+          <div className="end-sheet-body">
+            <p className="hint">
+              Your first answer will replace the saved {savedLabel} on this device once it’s accepted.
+              {resume.previous && " Starting over will also discard your current draft."}
+            </p>
+            <div className="end-sheet-actions">
+              <button className="btn main" onClick={onResume}>Open saved session</button>
+              <button className="btn ghost" data-testid="confirm-new-session" onClick={onStart}>Start new session</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
       {sheet === "season" && (
         <Sheet title="Question bank" onClose={close}>
           <div className="bank-options">

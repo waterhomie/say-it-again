@@ -36,7 +36,9 @@ export function appReducer(state = initialState, action) {
       if (!snapshot.session) return state;
       const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
       const review = turns.find((turn) => turn.id === snapshot.reviewTurnId && shouldReview(snapshot.trainingMode || state.trainingMode, turn));
-      const retake = review && snapshot.retake?.turnId === review.id ? snapshot.retake : null;
+      const saved = review && snapshot.retake?.turnId === review.id ? snapshot.retake : null;
+      // Never resubmit a paid comparison on page load.
+      const retake = saved?.comparisonStatus === "pending" ? { ...saved, comparisonStatus: "interrupted" } : saved;
       const pendingAnswer = snapshot.pendingAnswer?.answer ? snapshot.pendingAnswer : null;
       const draftText = (!snapshot.retake || retake) && typeof snapshot.draftText === "string" ? snapshot.draftText : "";
       const atRecap = Boolean(snapshot.report || snapshot.atRecap || (!review && isSessionComplete(snapshot.session)));
@@ -154,6 +156,7 @@ export function appReducer(state = initialState, action) {
       return { ...state, draftText: "", retake: { turnId: action.turnId, text: "", duration: null }, screen: SCREENS.EXAM, error: null };
 
     case ACTIONS.RETAKE_DONE: {
+      if (state.retake?.turnId !== action.turnId || state.retake.text) return state;
       const attempt = { text: action.text, duration: action.duration, source: action.source };
       const turns = state.turns.map((turn) => (turn.id === action.turnId
         ? { ...turn, attemptCount: (turn.attemptCount ?? turn.retakes?.length ?? 0) + 1, retakes: [...(turn.retakes || []), attempt].slice(-3) }
@@ -162,10 +165,15 @@ export function appReducer(state = initialState, action) {
         ...state,
         turns,
         draftText: "",
-        retake: { turnId: action.turnId, ...attempt },
+        retake: { turnId: action.turnId, ...attempt, comparisonId: action.comparisonId,
+          comparisonStatus: action.comparisonId ? "pending" : "local" },
         screen: SCREENS.RETAKE,
       };
     }
+
+    case ACTIONS.RETAKE_COMPARISON:
+      if (!action.comparisonId || state.retake?.comparisonId !== action.comparisonId) return state;
+      return { ...state, retake: { ...state.retake, comparisonStatus: action.status, comparison: action.result } };
 
     case ACTIONS.REPORT_REQUESTED:
       return { ...state, busy: "report", error: null, reportStatus: "loading", screen: SCREENS.RECAP };

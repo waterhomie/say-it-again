@@ -1,5 +1,6 @@
 const API_BASE = import.meta.env?.VITE_API_BASE || "";
 const DEFAULT_TIMEOUT_MS = 30000;
+export const ANSWER_TIMEOUT_MS = 90000;
 export const TTS_TIMEOUT_MS = 12000;
 const TTS_TIMEOUT_MESSAGE = "Clara can't speak right now. The question is shown as text.";
 
@@ -61,6 +62,8 @@ async function request(path, options = {}) {
     }
     const error = new Error(message);
     error.status = response.status;
+    const retrySeconds = Number(response.headers?.get?.("Retry-After"));
+    if (retrySeconds > 0 && retrySeconds <= 60) error.retryAfterMs = retrySeconds * 1000;
     throw error;
   }
 
@@ -93,7 +96,15 @@ export async function startSession(settings) {
 export async function sendAnswer({ session, answer, source, duration }) {
   const response = await request("/api/answer", {
     method: "POST",
+    timeoutMs: ANSWER_TIMEOUT_MS,
     body: JSON.stringify({ session, answer, source, duration }),
+  });
+  return response.json();
+}
+
+export async function compareAnswers(payload, signal) {
+  const response = await request("/api/retake", {
+    method: "POST", timeoutMs: 55000, signal, body: JSON.stringify(payload),
   });
   return response.json();
 }
