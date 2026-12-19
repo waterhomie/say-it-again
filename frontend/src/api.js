@@ -1,6 +1,7 @@
 const API_BASE = import.meta.env?.VITE_API_BASE || "";
 const DEFAULT_TIMEOUT_MS = 30000;
 export const ANSWER_TIMEOUT_MS = 90000;
+export const REPORT_TIMEOUT_MS = 60000;
 export const TTS_TIMEOUT_MS = 12000;
 const TTS_TIMEOUT_MESSAGE = "Clara can't speak right now. The question is shown as text.";
 
@@ -25,6 +26,7 @@ async function request(path, options = {}) {
   else signal?.addEventListener("abort", cancel, { once: true });
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
   let response;
+  let detail;
 
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -35,9 +37,16 @@ async function request(path, options = {}) {
         ...(fetchOptions.headers || {}),
       },
     });
-    // A streaming response returns headers immediately. Keep the same deadline
-    // and cancellation signal through the final session record.
+    // Headers can arrive long before the last byte of a report or error body.
     if (response.ok && readSuccess) return await readSuccess(response);
+    if (!response.ok) {
+      try {
+        detail = (await response.json())?.detail;
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        // Some endpoints return plain text or binary.
+      }
+    }
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error?.name === "AbortError") {
@@ -53,16 +62,7 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
-    try {
-      const data = await response.json();
-      if (typeof data.detail === "string") {
-        message = data.detail;
-      } else if (data.detail) {
-        message = JSON.stringify(data.detail);
-      }
-    } catch (_) {
-      // Some endpoints return plain text or binary.
-    }
+    if (detail) message = typeof detail === "string" ? detail : JSON.stringify(detail);
     const error = new Error(message);
     error.status = response.status;
     const retrySeconds = Number(response.headers?.get?.("Retry-After"));
@@ -167,13 +167,15 @@ export async function synthesizeSpeech(text, sessionId = "") {
 }
 
 export async function buildReport(session) {
-  const response = await request("/api/report", {
+  const data = await request("/api/report", {
     method: "POST",
     body: JSON.stringify({ session }),
-    timeoutMs: 90000,
+    readSuccess: response => response.json(),
+    timeoutMs: REPORT_TIMEOUT_MS,
     timeoutMessage: "Your recap took longer than expected. Your answers are saved. Please try again.",
   });
-  return response.json();
+  if (typeof data?.report !== "string" || !data.report.trim()) throw new Error("Empty recap.");
+  return data;
 }
 
 export function sendTelemetryEvent(event, details = {}) {

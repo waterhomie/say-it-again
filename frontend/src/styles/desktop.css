@@ -85,19 +85,22 @@
 .app.is-desktop :is(.bottom-sheet, .error-card) {
   max-height: calc(100dvh - 64px); overflow-y: auto; padding: 24px;
 }
-.desk .history-inline {
-  height: 100%; max-height: none; padding: clamp(20px, 2.5vw, 36px);
-  color: var(--ev-text); background: var(--ev-paper);
+.desk, .app.is-desktop .history-review { touch-action: pan-y pinch-zoom; overscroll-behavior-x: contain; }
+.app.is-desktop .overlay:has(.history-review) { background: var(--ev-paper); }
+.app.is-desktop .bottom-sheet.history-review {
+  width: min(1120px, 94%); max-width: none; height: 100%; max-height: none;
+  background: transparent; box-shadow: none; padding: 24px 0; border-radius: 0;
 }
-.desk .history-inline :is(.pill, .icon-btn) { color: var(--ev-text); background: var(--ev-card); }
-.desk .history-inline .kicker { color: var(--ev-text-2); }
-.desk .history-inline .history-review-scroll { padding-right: 6px; }
-.desk .exam-body .history-inline {
-  height: auto; flex: none; border-radius: 16px; padding: 16px;
+.app.is-desktop .history-review-head { padding: 0 12px; }
+.app.is-desktop .history-review-head :is(.icon-btn, .pill) { background: white; border: 1px solid var(--ev-line); }
+.app.is-desktop .history-review-head .review-question { font-size: clamp(26px, 2.5vw, 36px); }
+.app.is-desktop .history-review-scroll { flex: 1; padding-inline: 12px; overscroll-behavior: contain; }
+.coach.history-wide { min-height: 0; background: transparent; }
+.history-wide .fix h3 { flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .app.is-desktop .history-review { --slide-from: 8%; }
+  .app.is-desktop .history-review[data-step="-1"] { --slide-from: -8%; }
 }
-.desk .exam-body .history-review-scroll { flex: none; overflow: visible; padding-right: 0; }
-.desk .exam-body .history-inline .review-question { font-size: 19px; }
-.desk .exam-body .history-coach .flex { flex-wrap: wrap; }
 .app.is-desktop .bottom-sheet:has(.end-sheet-actions) { max-width: 580px; }
 .app.is-desktop .end-sheet-actions { flex-flow: row wrap; justify-content: flex-end; }
 .app.is-desktop .end-sheet-actions .btn { flex: 0 0 auto; min-height: 44px; }

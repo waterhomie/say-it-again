@@ -59,7 +59,6 @@ export function ExamScreen({
   reviewDisabled = false,
   onSelectTurn,
   swipe,
-  typedReview,
 }) {
   const { session, trainingMode, retake, busy, prepEndsAt, part2Started, clockTick } = state;
   const progress = progressFor(session);
@@ -138,8 +137,6 @@ export function ExamScreen({
             {recorder.liveCaption || (captionsSupported ? "…" : "Live captions aren't available on this device.")}
           </p>
         ) : null}
-
-        {typedReview}
       </div>
 
       {!finished && !typing ? <footer className="exam-controls">

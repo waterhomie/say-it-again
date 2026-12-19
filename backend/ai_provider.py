@@ -42,9 +42,11 @@ def get_client():
     return _CLIENT
 
 
-# Interactive answers have a 90 s client deadline. Allow a slower correction
-# but fall back to the question bank sooner for optional follow-ups.
-ANSWER_TIMEOUTS = {"feedback": 60, "part3_followup": 20, "question_rephrase": 20, "retake": 45}
+# Leave time for the local fallback before the 60 s recap or 90 s answer deadline.
+OPERATION_TIMEOUTS = {
+    "feedback": 60, "part3_followup": 20, "question_rephrase": 20, "retake": 45,
+    "report": 50,
+}
 
 
 def call_model(messages: list[dict[str, str]], *, operation: str = "unspecified") -> str:
@@ -52,11 +54,11 @@ def call_model(messages: list[dict[str, str]], *, operation: str = "unspecified"
     try:
         client = get_client()
         timeout = LLM_TIMEOUT_SECONDS
-        if operation in ANSWER_TIMEOUTS:
-            limit = ANSWER_TIMEOUTS[operation]
+        if operation in OPERATION_TIMEOUTS:
+            limit = OPERATION_TIMEOUTS[operation]
             timeout = min(timeout, limit) if timeout > 0 else limit
             # Retrying here can outlive the user's request. Use a per-call
-            # client view so reports, speech and transcription are unchanged.
+            # client view so speech and transcription are unchanged.
             client = client.with_options(max_retries=0)
         options = {"timeout": timeout} if timeout > 0 else {}
         response = client.chat.completions.create(model=MODEL, messages=messages, **options)

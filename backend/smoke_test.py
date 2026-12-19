@@ -8,6 +8,7 @@ import threading
 import sys
 import time
 import types
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -101,6 +102,13 @@ def assert_llm_timing_logs_are_safe() -> None:
             [{"role": "user", "content": sensitive_marker}],
             operation="feedback",
         )
+        assert 0 < options["timeout"] <= 60 and options["max_retries"] == 0, options
+        options.clear()
+        ai_provider.call_model([], operation="report")
+        assert 0 < options["timeout"] <= 50 and options["max_retries"] == 0, options
+        with patch.object(ai_provider, "LLM_TIMEOUT_SECONDS", 5):
+            ai_provider.call_model([], operation="report")
+            assert options["timeout"] == 5
     finally:
         ai_provider.get_client = original_get_client
         ai_provider.logger.removeHandler(handler)
@@ -108,7 +116,6 @@ def assert_llm_timing_logs_are_safe() -> None:
 
     log_output = stream.getvalue()
     assert result == "NONE", result
-    assert 0 < options["timeout"] <= 60 and options["max_retries"] == 0, options
     assert "LLM call completed: operation=feedback duration_ms=" in log_output, log_output
     assert sensitive_marker not in log_output, log_output
 
@@ -1612,6 +1619,11 @@ def main() -> None:
     assert "Session learning summary" in report_text, report_text
 
     fallback_text = build_fallback_report(ExamSession.model_validate(session))
+    for failure in (TimeoutError(), " "):
+        with patch.object(report_service, "call_model", side_effect=[failure]) as model:
+            fallback = client.post("/api/report", json={"session": session})
+            model.assert_called_once()
+            assert fallback.status_code == 200 and fallback.json()["report"] == fallback_text
     assert "rule-based fallback" in fallback_text, fallback_text
     assert "## Overall band estimate" in fallback_text, fallback_text
     assert "## Skill breakdown" in fallback_text, fallback_text

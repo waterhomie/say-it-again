@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon, Modal, Toggle } from "./ui.jsx";
 import { countWords } from "../utils/sessionView.js";
 import { SystemCheck } from "./SystemCheck.jsx";
@@ -19,9 +19,24 @@ export function Sheet({ title, onClose, children, testId, swipe }) {
   );
 }
 
-export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe, inline = false }) {
+export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe, inline = false, reviewing = false }) {
   const inputRef = useRef(null);
+  const selection = useRef(null);
   const words = inline ? countWords(text) : 0;
+  // Native dialog focus restoration can move the caret to the beginning.
+  useLayoutEffect(() => {
+    if (!inline) return;
+    const input = inputRef.current;
+    if (reviewing) {
+      selection.current = [input.selectionStart, input.selectionEnd, input.selectionDirection, input.scrollTop];
+    } else if (selection.current) {
+      const [start, end, direction, scrollTop] = selection.current;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(start, end, direction);
+      input.scrollTop = scrollTop;
+      selection.current = null;
+    }
+  }, [inline, reviewing]);
   useEffect(() => {
     inputRef.current?.focus();
   }, []);

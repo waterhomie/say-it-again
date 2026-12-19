@@ -142,6 +142,49 @@ class AnswerFeedbackTests(unittest.TestCase):
             self.assertEqual(result.feedback.natural_version, expected)
             self.assertEqual([e.text for e in result.feedback.edits if e.category == "correction"], ["make"])
 
+    def test_part1_direct_answer_can_still_need_a_phrase_repair(self):
+        answer = "Long hours online make me losting in real world. I miss my friends."
+        fix = "lose touch with the real world"
+        natural = answer.replace("losting in real world", fix)
+        for replacement, rewrite, expected in (
+            (fix, natural, natural),
+            ("lose touch with the real world every day", natural + " I never go outside.", None),
+        ):
+            reply = (f'CORRECTION: Change "losting in real world" to "{replacement}".\n'
+                     f'CORRECTION_QUOTE: losting in real world\nCORRECTION_REPLACEMENT: {replacement}\n'
+                     'ANSWER_KIND: relevant\nCOVERAGE: direct\nGROUNDED: YES\nEXPRESSION_TIP: NONE\n'
+                     f'UPGRADED_ANSWER: {rewrite}')
+            with self.subTest(rewrite=rewrite), patch("backend.feedback_service.call_model", return_value=reply) as model:
+                result = process_answer_detailed(start_session(practice_type="part1"), answer)
+                model.assert_called_once()
+                self.assertEqual(result.feedback.coverage, "direct")
+                self.assertEqual(result.feedback.correction.replacement, fix)
+                self.assertTrue(result.feedback.correction.quote_in_answer)
+                self.assertEqual(result.feedback.natural_version, expected)
+                if expected:
+                    self.assertTrue(any(e.category == "correction" for e in result.feedback.edits))
+        self.assertIsNone(grounded_correction_candidate("I got lost in London.", "lost in", "out of touch with"))
+
+    def test_part1_recovers_only_independent_grounded_error_pairs(self):
+        answer = "My flatmate play the guitar."
+        for kind, before, after, expected in (
+            ("relevant", "flatmate play", "flatmate plays", "flatmate plays"),
+            ("relevant", "play", "never plays", None),
+            ("relevant", "the guitar", "the piano", None),
+            ("relevant", "flatmate", "Flatmate", None),
+            ("relevant", "she play", "she plays", None),
+            ("off_topic", "flatmate play", "flatmate plays", None),
+        ):
+            reply = (f'ANSWER_KIND: {kind}\nCORRECTION: NONE\nEXPRESSION_TIP: NONE\n'
+                     'WHY: This belongs to another correction.\nUPGRADED_ANSWER: NONE\n'
+                     f'ERROR_PAIRS: {json.dumps([[before, after]])}')
+            with self.subTest(after=after, kind=kind), patch("backend.feedback_service.call_model", return_value=reply):
+                result = process_answer_detailed(start_session(practice_type="part1"), answer)
+                fix = result.feedback.correction
+                self.assertEqual(fix and fix.replacement, expected)
+                self.assertIsNone(fix and fix.reason)
+                self.assertIsNone(result.feedback.natural_version)
+
     def test_feedback_does_not_swap_the_people_in_an_answer(self):
         answer = "My sister help my brother with homework."
         reply = ('CORRECTION: Change "help" to "helps".\nANSWER_KIND: relevant\nGROUNDED: YES\n'

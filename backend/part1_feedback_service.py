@@ -85,11 +85,22 @@ def useful_expression_tip(answer: str, tip: str | None) -> str | None:
     return tip
 
 
+_ABSTRACT_OBJECT = r"(?:(?:real|outside) world|reality)"
+_MALFORMED_CONTACT = re.compile(rf"\blosting (?:in|from|with) (?:the )?({_ABSTRACT_OBJECT})\b", re.I)
+
+
 def _comparison_roots(original: list[str], words: list[str]) -> tuple[str, ...]:
     text = " ".join(words)
+    context = " ".join(original)
+    # A malformed verb can require a multi-word repair. Only equate these
+    # readings for an abstract object, never e.g. getting lost in a city.
+    if _MALFORMED_CONTACT.search(context):
+        text = re.sub(
+            rf"\b(?:losting (?:in|from|with)|(?:get|feel) lost in) (?=(?:the )?{_ABSTRACT_OBJECT}\b)",
+            "lose touch with ", text,
+        )
     # In a shopping comparison, seeing the goods yourself contrasts with buying online.
     # Elsewhere "on your own" may mean alone, so keep its literal meaning.
-    context = " ".join(original)
     if re.search(r"\bbuy(?:ing)?\b.+\bonline\b", context):
         text = re.sub(r"\b(see|look at) (?:it|them) (?:on (?:my|your) own|for (?:myself|yourself)|in person)\b",
                       r"\1 the goods in person", text)
@@ -201,6 +212,36 @@ def correction_guard_reason(answer: str, candidate: str) -> str | None:
         return "content_order"
     if wording_only(answer, candidate):
         return "unchanged"
+    return None
+
+
+def correction_from_pairs(answer: str, pairs: tuple[tuple[str, str], ...]) -> str | None:
+    """Recover one independent, anchored error without accepting an unsafe rewrite."""
+    for before, after in pairs:
+        if re.search(r'["“”\r\n<>]', before + after) or re.search(INTERNAL_MARKERS, after, re.I):
+            continue
+        if grounded_correction_candidate(answer, before, after):
+            return f'Say "{after}" instead of "{before}".'
+    return None
+
+
+def correction_from_aligned_phrase(answer: str, quote: str, replacement: str) -> str | None:
+    """Isolate a verb repair when the same suggestion also changes a fact."""
+    if (not quote or not replacement or max(len(quote), len(replacement)) > 80
+            or len(re.findall(rf"(?<!\w){re.escape(quote)}(?!\w)", answer, re.I)) != 1):
+        return None
+    before, after = quote.split(), replacement.split()
+    edits = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
+    for change, context in zip(edits, edits[1:]):
+        op, i, j, k, m = change
+        if op != "replace" or context[0] != "equal":
+            continue
+        # Carry the shared object into the card, not an incomplete "…with the".
+        n = min(2, context[2] - context[1])
+        pair = (" ".join(before[i:j + n]), " ".join(after[k:m + n]))
+        fix = correction_from_pairs(answer, (pair,))
+        if fix:
+            return fix
     return None
 
 
@@ -401,11 +442,19 @@ INPUT_SOURCE: {source}
                 and (not rewrite or _similarity(answer, minimal) > _similarity(answer, rewrite))):
             rewrite = re.sub(r"\s+", " ", minimal).strip()
             rewrite_state = "minimal_fallback"
-    if (not correction and raw_correction and kind == "relevant" and raw_rewrite
-            and include_upgrade and get("GROUNDED") == "YES"):
-        correction = correction_from_single_inflection(answer, rewrite or raw_rewrite)
+    if not correction and kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
+        correction = correction_from_pairs(answer, parsed.errors)
         if correction:
-            correction_filter = "rewrite_inflection_fallback"
+            correction_filter = "error_pair_fallback"
+        elif correction_filter == "meaning_guard":
+            correction = correction_from_aligned_phrase(answer, checked_quote, checked_replacement)
+            if correction:
+                correction_filter = "phrase_fallback"
+        if not correction and raw_correction and raw_rewrite and include_upgrade and get("GROUNDED") == "YES":
+            correction = correction_from_single_inflection(answer, rewrite or raw_rewrite)
+            if correction:
+                correction_filter = "rewrite_inflection_fallback"
+        if correction:
             correction_guard = "passed"
             if tip:
                 tip = None
