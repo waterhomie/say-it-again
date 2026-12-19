@@ -113,8 +113,8 @@ foreach ($currentFile in $requiredCurrentFiles) {
     }
 }
 
-$legacyVersionName = "v" + "2"
-$historicalRoot = Join-Path $repoRoot $legacyVersionName
+$historicalPath = "archive/v2"
+$historicalRoot = Join-Path $repoRoot $historicalPath
 $legacyScriptsRoot = Join-Path $historicalRoot "scripts"
 if (Test-Path -LiteralPath $legacyScriptsRoot) {
     throw "The historical directory must not contain active scripts."
@@ -128,12 +128,15 @@ $allowedHistoricalFiles = @(
     "MOBILE_QA_RESULT.template.md",
     "README.md"
 ) | Sort-Object
-$trackedHistoricalPaths = @(& git ls-files -- $legacyVersionName)
+$trackedHistoricalPaths = @(& git ls-files -- "$historicalPath/")
 if ($LASTEXITCODE -ne 0) {
     throw "Unable to inspect tracked historical files."
 }
+if ($trackedHistoricalPaths.Count -eq 0) {
+    throw "No tracked files found in $historicalPath."
+}
 $actualHistoricalFiles = foreach ($trackedHistoricalPath in $trackedHistoricalPaths) {
-    $relativeHistoricalPath = $trackedHistoricalPath.Substring($legacyVersionName.Length + 1)
+    $relativeHistoricalPath = $trackedHistoricalPath.Substring($historicalPath.Length + 1)
     if ($relativeHistoricalPath -match "[/\\]") {
         throw "The historical directory contains an unexpected tracked subdirectory path: $trackedHistoricalPath"
     }
