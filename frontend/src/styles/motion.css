@@ -1,0 +1,87 @@
+/* Motion is presentation only. No transition gates an answer, timer or audio. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ev-ease: cubic-bezier(.2,.75,.25,1);
+    --ev-quick: 140ms;
+    --ev-enter: 220ms;
+  }
+
+  @keyframes reveal {
+    from { opacity: 0; transform: translate(var(--enter-x, 0), var(--enter-y, 8px)); }
+  }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes preview-in { from { opacity: .25; transform: translateY(6px); } }
+
+  /* Preserve the card across the local home / preflight navigation. */
+  .coach .part-preview, .coach .ongoing, .screen.call { view-transition-name: session-card; }
+  ::view-transition-group(session-card) { animation-duration: 280ms; animation-timing-function: var(--ev-ease); }
+  ::view-transition-old(session-card), ::view-transition-new(session-card) {
+    height: 100%; object-fit: cover; animation-duration: var(--ev-enter);
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+  ::view-transition { pointer-events: none; }
+  .call .checks { animation: reveal var(--ev-enter) var(--ev-ease); }
+  .coach .preview-copy h2, .coach .preview-copy p, .coach .preview-example > * {
+    animation: preview-in 200ms var(--ev-ease);
+  }
+  .coach .parts button { transition: border-color var(--ev-quick), box-shadow var(--ev-quick), transform var(--ev-quick); }
+  .coach .particon { transition: background-color var(--ev-quick), color var(--ev-quick); }
+
+  /* The live editor stays mounted behind history. A new question comes
+     from the opposite side to the previous one on each input layout. */
+  .app { --previous-x: -42px; --next-x: 42px; }
+  .app.is-desktop { --previous-x: 56px; --next-x: -56px; }
+  .exam-body, .desk-feedback {
+    --enter-x: var(--next-x); --enter-y: 0px;
+    animation: reveal var(--ev-enter) var(--ev-ease);
+  }
+  .desk-feedback { --enter-x: var(--previous-x); }
+  .desk:not(.desk-focus) .exam-body { animation-name: preview-in; }
+  .desk, .app > .exam { animation: fade-in 160ms ease-out; }
+  .desk { background: var(--ev-ink); }
+
+  /* Keep the question anchored while the answer and advice resolve. */
+  .app:has(.mast-session) { background: var(--ev-ink); }
+  .app > .coach:has(.mast-session) { animation: fade-in 170ms ease-out; }
+  .coach .banner, .coach .pending-feedback, .coach .retry > :not(.sr-only), .recap-scroll > *,
+  .coach .review .coaching > *, .coach .review .actions {
+    animation: reveal var(--ev-enter) var(--ev-ease);
+  }
+  .coach .review .coaching > .suggestion, .recap-scroll .criteria {
+    animation-delay: 45ms; animation-fill-mode: backwards;
+  }
+  .coach .answer-copy, .coach .transcript .tabs, .coach .player, .coach .comparison-body,
+  .coach .mark-key, .recap-loading .call-body { animation: fade-in 180ms ease-out; }
+  .coach .feedback-lines i { animation: thinking 1.5s ease-in-out infinite; }
+  .coach .feedback-lines i:nth-child(2) { animation-delay: 120ms; }
+  .coach .feedback-lines i:last-child { animation-delay: 240ms; }
+  @keyframes thinking { 50% { opacity: .35; } }
+
+  /* Dialog controls remain modal until the exit has actually finished. */
+  .overlay { --panel-offset: 0 30px; transition: opacity 160ms ease-out; overflow: clip; }
+  .is-desktop .overlay { --panel-offset: 0 14px; }
+  .overlay > :is(.bottom-sheet, .error-card) { transition: translate var(--ev-enter) var(--ev-ease); }
+  .overlay > .history-review { --panel-offset: var(--previous-x) 0; }
+  @starting-style {
+    .overlay { opacity: 0; }
+    .overlay > :is(.bottom-sheet, .error-card) { translate: var(--panel-offset); }
+    .overlay > .history-review[data-step="-1"] { translate: var(--next-x) 0; }
+  }
+  .overlay.leaving { opacity: 0; transition: opacity var(--ev-quick) ease-in; }
+  .overlay.leaving > .bottom-sheet { translate: var(--panel-offset); transition: translate var(--ev-quick) ease-in; }
+
+  :is(.btn, .icon-btn, .mic, .side, .bank-options button, .settings-link, .coach button) {
+    transition: transform var(--ev-quick) var(--ev-ease), background-color var(--ev-quick),
+      color var(--ev-quick), box-shadow var(--ev-quick), opacity var(--ev-quick);
+  }
+  .app button:enabled:active:not(.dots button) { transform: scale(.975); }
+  .app .mic:enabled:active { transform: scale(.93); }
+  .mic > *, .turn-label span, .captions, .voice-banner {
+    animation: preview-in var(--ev-quick) var(--ev-ease);
+  }
+  .turn-label span { display: inline-block; }
+  .wave { transition: opacity var(--ev-quick); }
+  .timeline-fill { transition: transform 120ms linear; }
+  .dots .now, .coach .steps .now { animation: mark-current 240ms var(--ev-ease); }
+  @keyframes mark-current { from { transform: scaleX(.35); opacity: .5; } }
+}

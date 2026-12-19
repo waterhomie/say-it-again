@@ -1,3 +1,4 @@
+import { SCREENS } from "../state/initialState.js";
 import { countWords } from "./sessionView.js";
 
 // Turns the backend `feedback` payload (see backend/answer_feedback_service.py)
@@ -36,6 +37,24 @@ const PACE_TEXT = {
 export function shouldReview(mode, turn) {
   return mode === "practice" && Boolean(turn.feedback?.coaching)
     && !(turn.phase === "part3" && turn.feedback.kind === "clarification");
+}
+
+// The pending transcript and a streamed Part 3 preview share the review
+// layout. Neither belongs to turn history until the final answer arrives.
+export function reviewForWorkspace({ trainingMode, screen, marking, busy, turns, activeTurnId, retake }) {
+  if (trainingMode !== "practice") return null;
+  if (screen === SCREENS.MARKING && marking) {
+    if (busy === "sending" && marking.turn?.feedback?.available && shouldReview(trainingMode, marking.turn)) {
+      return { turn: marking.turn, preparing: true };
+    }
+    const { id, question, phase, source, transcript } = marking;
+    return { turn: { id, question, phase, source, answer: transcript }, checking: true };
+  }
+  if (screen !== SCREENS.REVIEW && screen !== SCREENS.RETAKE) return null;
+  const comparing = screen === SCREENS.RETAKE;
+  const id = comparing ? retake?.turnId : activeTurnId;
+  const turn = turns.find(item => item.id === id);
+  return turn && shouldReview(trainingMode, turn) ? { turn, comparing } : null;
 }
 
 export function verdictChips(feedback) {

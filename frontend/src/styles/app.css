@@ -185,7 +185,7 @@ ul, ol { padding: 0; list-style: none; }
 
 .timeline { width: 100%; }
 .timeline-track { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
-.timeline-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: linear-gradient(90deg, var(--ev-ember-1), var(--ev-ember-2)); }
+.timeline-fill { position: absolute; inset: 0; transform-origin: left; border-radius: 4px; background: linear-gradient(90deg, var(--ev-ember-1), var(--ev-ember-2)); }
 .timeline-mark { position: absolute; top: -4px; width: 2px; height: 16px; background: #fff; }
 .timeline-labels { position: relative; display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--ev-ink-text-2); font-variant-numeric: tabular-nums; }
 .timeline-labels span:nth-child(2) { position: absolute; transform: translateX(-50%); }
@@ -193,22 +193,8 @@ ul, ol { padding: 0; list-style: none; }
 /* ---------- paper: marking / review / retake ---------- */
 .paper-scroll { padding: 8px 18px 16px; display: flex; flex-direction: column; gap: 14px; }
 .review-question { font-size: 21px; line-height: 1.35; font-weight: 400; margin-top: -6px; }
-.steps { display: flex; gap: 8px; }
-.step { flex: 1; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--ev-text-2); background: var(--ev-card); border: 1px solid var(--ev-line); border-radius: 11px; padding: 9px 10px; }
-.step-dot { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ev-line); flex: none; }
-.step-done { color: var(--ev-mint); }
-.step-done .step-dot { background: var(--ev-mint); border-color: var(--ev-mint); color: #fff; }
-.step-now { color: var(--ev-ink); border-color: var(--ev-ink); }
-.step-now .step-dot { border-color: var(--ev-ember-1); border-top-color: transparent; animation: ev-spin 0.9s linear infinite; }
 @keyframes ev-spin { to { transform: rotate(360deg); } }
 
-.sheet {
-  background-color: var(--ev-card); border: 1px solid var(--ev-line); border-radius: 18px; padding: 13px 15px 15px;
-  background-image: repeating-linear-gradient(transparent 0 29px, #F1EEE6 29px 30px); background-position: 0 37px;
-}
-.sheet.is-pending .sheet-text { color: #4A4F5E; }
-.sheet-head { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: 0.1em; font-weight: 800; color: var(--ev-text-2); margin-bottom: 4px; }
-.sheet-text { font-size: 16.5px; line-height: 30px; color: #2A2F3D; overflow-wrap: anywhere; }
 .mark-del { color: var(--ev-rose); text-decoration: line-through; text-decoration-thickness: 2px; }
 .mark-ins { color: var(--ev-mint); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--ev-mint); padding: 0 1px; }
 .mark-ins::before { content: "+"; font-size: 0.7em; vertical-align: 0.45em; margin-right: 1px; }

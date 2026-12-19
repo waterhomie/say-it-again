@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DESKTOP_QUERY, MEMO_KEY, PART2_MAX_SECONDS, STORAGE_KEY } from "./config/appConfig.js";
 import { useAnswerRecording } from "./hooks/useAnswerRecording.js";
 import {
@@ -35,6 +36,7 @@ export default function App() {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const [memo, setMemo] = useState(() => loadMemo(MEMO_KEY));
   const [reviewSelection, setReviewSelection] = useState(null);
+  const dismissReview = useRef(null);
   const [resume, setResume] = useState(() => {
     const saved = loadSavedSession(STORAGE_KEY);
     return saved?.session ? saved : null;
@@ -169,11 +171,12 @@ export default function App() {
   const allowSwipe = reviews.length > 0 && !reviewDisabled && !state.error && (!state.sheet || state.sheet === "type");
   const stepReview = useCallback(step => {
     const next = desktop && step < 0 ? 0 : offset + step;
-    if (next >= 0 && next <= reviews.length) setReviewSelection({ offset: next, step });
+    if (next === 0) dismissReview.current?.();
+    else if (next > 0 && next <= reviews.length) setReviewSelection({ offset: next, step });
   }, [desktop, offset, reviews.length]);
   const swipe = useReviewSwipe(allowSwipe, stepReview, desktop);
   const history = selected ? (
-    <ReadOnlyReviewSheet key={selected.turns[0].id} {...selected}
+    <ReadOnlyReviewSheet key={selected.turns[0].id} {...selected} dismissRef={dismissReview}
       desktop={desktop} swipe={swipe} step={reviewSelection?.step} onClose={() => setReviewSelection(null)} />
   ) : null;
 
@@ -239,16 +242,28 @@ export default function App() {
     />
   );
 
+  // Only the local setup screens share a card. Never defer the call, mic or
+  // network dispatches, even when the browser supports view transitions.
+  function showSetup(screen) {
+    const update = () => dispatch(patch({ screen, error: null }));
+    if (!document.startViewTransition || !window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) {
+      update();
+      return;
+    }
+    document.startViewTransition(() => flushSync(update));
+  }
+
   let content;
   if (state.screen === SCREENS.HOME || (!state.session && state.screen !== SCREENS.CALL)) {
     content = (
       <HomeScreen
+        desktop={desktop}
         state={state}
         memo={memo}
         resume={resume}
         onRetryBank={controller.loadQuestionBank}
         onChange={(values) => dispatch(patch(values))}
-        onStart={() => dispatch(patch({ screen: SCREENS.CALL, error: null }))}
+        onStart={() => showSetup(SCREENS.CALL)}
         onResume={() => {
           dispatch(restored(resume));
           if (resume.atRecap && !resume.report) void controller.requestReportFor(resume.session);
@@ -258,7 +273,7 @@ export default function App() {
       />
     );
   } else if (state.screen === SCREENS.CALL) {
-    content = <CallScreen desktop={desktop} state={state} onCall={controller.startCall} onBack={() => dispatch(patch({ screen: SCREENS.HOME, error: null }))} />;
+    content = <CallScreen desktop={desktop} state={state} onCall={controller.startCall} onBack={() => showSetup(SCREENS.HOME)} />;
   } else if (state.screen === SCREENS.RECAP) {
     content = (
       <RecapScreen
@@ -276,7 +291,7 @@ export default function App() {
       <SessionWorkspace
         voiceNotice={voiceNotice}
         state={state} desktop={desktop} exam={exam} editor={typeEditor} swipe={swipe} complete={complete}
-        retakeTurn={retakeTurn} controller={controller} reviewDisabled={reviewDisabled}
+        controller={controller} reviewDisabled={reviewDisabled}
         onEnd={() => openSheet("end")}
       />
     );

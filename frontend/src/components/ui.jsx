@@ -1,7 +1,7 @@
 // Small shared UI pieces for the V4 screens.
-import { useLayoutEffect, useRef } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 
-export function Modal({ label, labelledBy, role = "dialog", onClose, children }) {
+export function Modal({ label, labelledBy, role = "dialog", onClose, children, dismissRef }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -30,10 +30,30 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children })
     };
   }, []);
 
+  // Only dismissals wait for the visual exit. Sending, retrying and starting
+  // audio must keep the original user gesture and never wait for an animation.
+  function dismiss() {
+    const dialog = ref.current;
+    if (!onClose || !dialog || dialog.classList.contains("leaving")) return;
+    dialog.classList.add("leaving");
+    const exit = dialog.getAnimations?.().find(animation => animation.transitionProperty === "opacity");
+    if (!exit) return onClose();
+    const finish = () => { if (dialog === ref.current) onClose(); };
+    exit.finished.then(finish, finish);
+  }
+  useImperativeHandle(dismissRef, () => dismiss);
+
+  function ignoreWhileLeaving(event) {
+    if (event.currentTarget.classList.contains("leaving")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
   function keepFocus(event) {
     if (event.key === "Escape" && !ref.current.showModal) {
       event.preventDefault();
-      onClose?.();
+      dismiss();
     }
     if (event.key !== "Tab") return;
     const controls = [...ref.current.querySelectorAll(
@@ -53,8 +73,10 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children })
   return (
     <dialog ref={ref} className="overlay" aria-label={label} aria-labelledby={labelledBy} aria-modal="true" role={role}
       onKeyDown={keepFocus}
-      onCancel={(event) => { event.preventDefault(); onClose?.(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose?.(); }}>
+      onCancel={(event) => { event.preventDefault(); dismiss(); }}
+      onClickCapture={ignoreWhileLeaving}
+      onKeyDownCapture={ignoreWhileLeaving}
+      onClick={(event) => { if (event.target === event.currentTarget || event.target.closest("[data-dismiss]")) dismiss(); }}>
       {children}
     </dialog>
   );

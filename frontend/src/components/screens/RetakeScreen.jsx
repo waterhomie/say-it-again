@@ -21,7 +21,7 @@ function Comparison({ number, retake, headline, fix, previousCoverage, onRetry }
       data-testid="retake-comparison" aria-live="polite">
       <Ribbons />
       <div className="seal"><Icon name={improved ? "check" : "chat"} size={34} /></div>
-      <div className="comparison-body">
+      <div className="comparison-body" key={retake.comparisonStatus}>
         <div className="eyebrow">Attempt {number}</div>
         <h1>{result ? HEADLINES[result.change] : headline}.</h1>
         {result ? <>

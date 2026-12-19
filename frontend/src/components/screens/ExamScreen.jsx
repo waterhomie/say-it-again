@@ -28,7 +28,7 @@ function Part2Timeline({ elapsed }) {
   return (
     <div className="timeline" aria-label={`Speaking time ${formatClock(elapsed)}`}>
       <div className="timeline-track">
-        <i className="timeline-fill" style={{ width: `${percent}%` }} />
+        <i className="timeline-fill" style={{ transform: `scaleX(${percent / 100})` }} />
         <i className="timeline-mark" style={{ left: `${minPercent}%` }} />
       </div>
       <div className="timeline-labels">
@@ -105,7 +105,7 @@ export function ExamScreen({
         </button>
       </header>
 
-      <div className="exam-body">
+      <div className="exam-body" key={retakeTurn?.id || question}>
         {voiceNotice}
         <div className="exam-who">
           <Monogram size="sm" speaking={speaking} />
@@ -130,7 +130,9 @@ export function ExamScreen({
           </p>
         ) : null}
 
-        {!finished && (!typing || preparing) ? <p className={`turn-label${recorder.recording ? " is-live" : ""}`} aria-live="polite">{status}</p> : null}
+        {!finished && (!typing || preparing) ? <p className={`turn-label${recorder.recording ? " is-live" : ""}`} aria-live="polite">
+          <span key={preparing ? "prepare" : status}>{status}</span>
+        </p> : null}
 
         {showCaptions ? (
           <p className="captions" aria-live="polite" data-testid="live-captions">
