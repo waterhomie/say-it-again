@@ -142,6 +142,111 @@ class AnswerFeedbackTests(unittest.TestCase):
             self.assertEqual(result.feedback.natural_version, expected)
             self.assertEqual([e.text for e in result.feedback.edits if e.category == "correction"], ["make"])
 
+    def test_part1_keeps_a_fluent_rewrite_over_a_literal_fallback(self):
+        answer = ("I get up in the same schedule every day and I always get up before 7am. "
+                  "I enjoy the morning as long as I have the nice breakfast.")
+        natural = ("I get up at the same time every day and always get up before 7 a.m. "
+                   "I enjoy the morning as long as I have a nice breakfast.")
+        minimal = answer.replace("in the same", "on the same").replace("the nice", "a nice")
+        for source in ("text", "audio"):
+            for fallback in ("NONE", minimal):
+                reply = ('ANSWER_KIND: relevant\nGROUNDED: YES\nCOVERAGE: direct\nEXPRESSION_TIP: NONE\n'
+                         'CORRECTION: Change "get up in the same schedule" to "get up on the same schedule".\n'
+                         f'UPGRADED_ANSWER: {natural}\nMINIMAL_REWRITE: {fallback}')
+                with self.subTest(source=source, fallback=fallback), patch(
+                    "backend.feedback_service.call_model", return_value=reply
+                ) as model:
+                    result = process_answer_detailed(start_session(practice_type="part1"), answer, source=source)
+                    model.assert_called_once()
+                    self.assertEqual(result.feedback.natural_version, natural)
+                    self.assertEqual(result.feedback.correction.replacement, "get up on the same schedule")
+                    self.assertTrue(any(e.category == "suggestion" for e in result.feedback.edits))
+                    self.assertIn(natural, result.assistant_message.content)
+
+    def test_part1_fluent_rewrite_preserves_the_facts_or_uses_the_safe_alternative(self):
+        answer = "I always go to work by bus before 7am because my sister need the car."
+        natural = "I always take the bus to work before 7 a.m. because my sister needs the car."
+        minimal = answer.replace("sister need", "sister needs")
+        for rewrite in (
+            natural, natural.replace("always", "usually"), natural.replace("always", "never"),
+            natural.replace("before", "after"), natural.replace("7 a.m.", "7 p.m."),
+            natural.replace("7 a.m.", "8 a.m."), natural.replace("sister", "mother"),
+            natural.replace("bus", "train"), natural.replace("car", "bike"),
+            natural.replace("because", "although"), natural.replace("work", "work in London"),
+            natural.replace("my sister needs the car", "the car needs my sister"),
+            natural.replace("because my sister needs the car", "because it's cheaper"),
+        ):
+            for fallback in ("NONE", minimal):
+                reply = ('ANSWER_KIND: relevant\nGROUNDED: YES\nEXPRESSION_TIP: NONE\n'
+                         'CORRECTION: Change "sister need" to "sister needs".\n'
+                         f'UPGRADED_ANSWER: {rewrite}\nMINIMAL_REWRITE: {fallback}')
+                with self.subTest(rewrite=rewrite, fallback=fallback), patch(
+                    "backend.feedback_service.call_model", return_value=reply
+                ):
+                    result = process_answer_detailed(start_session(practice_type="part1"), answer)
+                    expected = natural if rewrite == natural else (minimal if fallback != "NONE" else None)
+                    self.assertEqual(result.feedback.natural_version, expected)
+                    self.assertEqual(result.feedback.correction.replacement, "sister needs")
+                    if rewrite != natural:
+                        self.assertNotIn(rewrite, result.assistant_message.content)
+
+    def test_part1_allows_ellipsis_and_spoken_time_only_in_context(self):
+        # Keep the repeated preference, daily routine, cutoff and condition.
+        answer = ("I don't have a specific favorite morning. Every morning for me is good "
+                  "because I get up in the same schedule and I always get up before 7am. "
+                  "As long as I have the good breakfast, every morning is my favorite morning.")
+        natural = ("I don't really have a favourite. I stick to the same routine every day "
+                   "and always get up before seven. As long as I have a good breakfast, "
+                   "any morning's a good one for me.")
+        for rewrite in (
+            natural, natural.replace("seven", "eight"), natural.replace("seven", "7 pm"),
+            natural.replace("always ", ""), natural.replace("always", "sometimes"),
+            natural.replace("don't ", ""), natural.replace("As long as", "Even if"),
+            natural.replace("breakfast", "lunch"), natural.replace("every day", "on weekdays"),
+            natural + " I love weekends.", natural.replace("any morning", "Sunday morning"),
+        ):
+            reply = ('ANSWER_KIND: relevant\nGROUNDED: YES\nEXPRESSION_TIP: NONE\nCORRECTION: NONE\n'
+                     f'UPGRADED_ANSWER: {rewrite}')
+            with self.subTest(rewrite=rewrite), patch("backend.feedback_service.call_model", return_value=reply):
+                result = process_answer_detailed(start_session(practice_type="part1"), answer)
+                self.assertEqual(result.feedback.natural_version, natural if rewrite == natural else None)
+
+    def test_part1_meaning_is_not_a_bag_of_matching_words(self):
+        from backend.part1_feedback_service import grounded_rewrite
+
+        for original, changed in (
+            ("I prefer tea to coffee.", "I prefer coffee to tea."),
+            ("I like tea, but I do not like coffee.", "I don't like tea, but I like coffee."),
+            ("Sam helps Ben on weekends.", "Ben helps Sam on weekends."),
+            ("I have coffee before breakfast.", "I have breakfast before coffee."),
+            ("I visited Paris in 2020 and Rome in 2021.", "I visited Rome in 2020 and Paris in 2021."),
+            ("I like dogs and cats.", "I like dogs or cats."),
+            ("I go to school by bus.", "I take the bus from school."),
+            ("I get up at 7pm.", "I get up at seven."),
+            ("I get up at 7 am.", "I get up at 7."),
+            ("I meet him at 7:00 am.", "I meet him at 7:30 am."),
+            ("I work with my sister.", "I work for my sister."),
+            ("I spend 1.5 hours reading.", "I spend 15 hours reading."),
+            ("I get up at 7am and go to bed at 10pm.", "I go to bed at 7am and get up at 10pm."),
+        ):
+            with self.subTest(original=original):
+                self.assertFalse(grounded_rewrite(original, changed))
+
+    def test_part1_natural_phrasing_is_not_automatically_a_correction(self):
+        from backend.part1_feedback_service import grounded_rewrite
+
+        for original, natural in (
+            ("In my spare time, I go to school on foot.", "When I have free time, I walk to school."),
+            ("I take the train to work each day.", "I go to work by train every day."),
+            ("I talk to my friends on my own.", "I speak to my friends by myself."),
+            ("I read novels in my spare time.", "When I have free time, I read novels."),
+            ("I take the bus to work at 7:00 am.", "I go to work by bus at seven in the morning."),
+            ("I get up in the same schedule.", "I get up at the same time."),
+        ):
+            with self.subTest(original=original):
+                self.assertTrue(grounded_rewrite(original, natural))
+                self.assertIsNone(grounded_correction_candidate(original, original, natural))
+
     def test_part1_direct_answer_can_still_need_a_phrase_repair(self):
         answer = "Long hours online make me losting in real world. I miss my friends."
         fix = "lose touch with the real world"
