@@ -64,8 +64,3 @@
   padding-top: max(20px, env(safe-area-inset-top)); overflow: hidden;
 }
 .app:not(.is-desktop) .history-review-scroll { flex: 1; overscroll-behavior: contain; }
-@media (prefers-reduced-motion: no-preference) {
-  .bottom-sheet.history-review { animation: review-enter .2s ease-out; }
-  .bottom-sheet.history-review[data-step="-1"] { --slide-from: 12%; }
-  @keyframes review-enter { from { transform: translateX(var(--slide-from, -12%)); opacity: .65; } }
-}

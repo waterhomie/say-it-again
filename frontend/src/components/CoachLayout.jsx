@@ -27,7 +27,7 @@ export function MicLabel({ children }) {
   return <><span className="ember"><Icon name="mic" size={17} /></span>{children}</>;
 }
 
-export function CoachLayout({ session, question, turn, busy, onEnd, children, comparing }) {
+export function CoachLayout({ session, question, turn, busy, onEnd, children, comparing, checking }) {
   const { label, total } = progressFor({ ...session, phase: turn.phase });
   const current = question?.index || 1;
   const topic = turn.phase === "part1" && session.part1_topic;
@@ -37,7 +37,7 @@ export function CoachLayout({ session, question, turn, busy, onEnd, children, co
     window.scrollTo(0, 0);
   }, [turn.id, comparing]);
   return (
-    <div className="coach" data-testid={comparing ? "retake-screen" : "review-screen"}>
+    <div className="coach" data-testid={checking ? "marking-screen" : comparing ? "retake-screen" : "review-screen"}>
       <header className="mast mast-session">
         <div className="shell">
           <Logo />
@@ -52,10 +52,11 @@ export function CoachLayout({ session, question, turn, busy, onEnd, children, co
               ))}
             </span>
           </div>
-          <button className="end" onClick={onEnd} disabled={Boolean(busy)} data-testid="review-end">End<span> session</span></button>
+          <button className="end" onClick={onEnd} disabled={checking || Boolean(busy)} data-testid="review-end">End<span> session</span></button>
         </div>
       </header>
       <main className={"shell " + (comparing ? "retry" : "review")} ref={title} tabIndex={-1}>
+        <span className="sr-only" role="status">{!checking && !comparing && "Feedback ready"}</span>
         {children}
       </main>
     </div>

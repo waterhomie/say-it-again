@@ -97,10 +97,6 @@
 .app.is-desktop .history-review-scroll { flex: 1; padding-inline: 12px; overscroll-behavior: contain; }
 .coach.history-wide { min-height: 0; background: transparent; }
 .history-wide .fix h3 { flex-wrap: wrap; }
-@media (prefers-reduced-motion: no-preference) {
-  .app.is-desktop .history-review { --slide-from: 8%; }
-  .app.is-desktop .history-review[data-step="-1"] { --slide-from: -8%; }
-}
 .app.is-desktop .bottom-sheet:has(.end-sheet-actions) { max-width: 580px; }
 .app.is-desktop .end-sheet-actions { flex-flow: row wrap; justify-content: flex-end; }
 .app.is-desktop .end-sheet-actions .btn { flex: 0 0 auto; min-height: 44px; }

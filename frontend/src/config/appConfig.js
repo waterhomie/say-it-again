@@ -15,12 +15,31 @@ export const TRAINING_MODES = [
   { value: "mock", label: "Mock", hint: "No feedback until the end" },
 ];
 
-// Order and copy match the V2.2 home screen.
+// Examples illustrate each task without revealing a question from the selected bank.
 export const PRACTICE_TYPES = [
-  { value: "part1", label: "Part 1", title: "Interview", minutes: "4–5 min" },
-  { value: "part2", label: "Part 2", title: "Long turn", meta: "1 min prep · 2 min talk", minutes: "4 min" },
-  { value: "part3", label: "Part 3", title: "Discussion", meta: "Bigger questions", minutes: "5 min" },
-  { value: "full", label: "Full", title: "Full practice", mockTitle: "Full mock test", meta: "Part 1 → 2 → 3", minutes: "12–15 min" },
+  {
+    value: "part1", label: "Part 1", title: "Interview", minutes: "4–5 min",
+    description: "Answer short questions about your daily life, interests and personal experiences.",
+    example: "What do you usually do in your free time?",
+  },
+  {
+    value: "part2", label: "Part 2", title: "Long turn", meta: "1 min prep · 2 min talk", minutes: "4 min",
+    description: "Take 1 minute to prepare, then speak for up to 2 minutes and answer a follow-up question.",
+    exampleLabel: "Example cue card",
+    example: "Describe a place you like to visit when you want to relax.",
+  },
+  {
+    value: "part3", label: "Part 3", title: "Discussion", meta: "Bigger questions", minutes: "5 min",
+    description: "Discuss wider issues. Explain your opinions and support them with reasons and examples.",
+    example: "How has technology changed the way people communicate?",
+  },
+  {
+    value: "full", label: "Full", title: "Full practice", mockTitle: "Full mock test", meta: "Part 1 → 2 → 3", minutes: "12–15 min",
+    description: "Practise all three parts in order. Get feedback after each answer and a recap at the end.",
+    mockDescription: "Complete all three parts in one sitting. Get your report after the final question.",
+    exampleLabel: "Example opening question",
+    example: "Do you work or are you a student?",
+  },
 ];
 
 export const PART2_PREP_SECONDS = 60;

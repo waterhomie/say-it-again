@@ -12,6 +12,7 @@ from .feedback_guard import (
     normalize_spoken_text_for_similarity, wording_only,
 )
 from .learner_support_service import SUPPORT_GUIDANCE
+from .part1_paraphrase import equivalent_phrasing, ordered_roots
 from .schemas import LearnerSupportProfile
 
 MAX_ANSWER_CHARS = 4000
@@ -89,7 +90,7 @@ _ABSTRACT_OBJECT = r"(?:(?:real|outside) world|reality)"
 _MALFORMED_CONTACT = re.compile(rf"\blosting (?:in|from|with) (?:the )?({_ABSTRACT_OBJECT})\b", re.I)
 
 
-def _comparison_roots(original: list[str], words: list[str]) -> tuple[str, ...]:
+def _comparison_roots(original: list[str], words: list[str], *, correction: bool) -> tuple[str, ...]:
     text = " ".join(words)
     context = " ".join(original)
     # A malformed verb can require a multi-word repair. Only equate these
@@ -107,10 +108,11 @@ def _comparison_roots(original: list[str], words: list[str]) -> tuple[str, ...]:
         text = re.sub(r"\bbetter (?:to (?:buy (?:it|them)|shop) )?online\b",
                       "better online", text)
         text = re.sub(r"\b(?:there are|it has) more options\b", "more options", text)
-    return content_roots(text.split())
+    return content_roots(text.split()) if correction else ordered_roots(text.split())
 
 
-def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "text") -> str | None:
+def _literal_guard_reason(answer: str, rewrite: str | None, *, source: str = "text",
+                          correction: bool = False) -> str | None:
     if not rewrite:
         return "missing"
     if re.search(INTERNAL_MARKERS, rewrite, re.I):
@@ -131,25 +133,44 @@ def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "tex
         words = [word for word in words if word not in fillers]
         if not words or not original:
             return "empty"
-    before, after = _comparison_roots(original, original), _comparison_roots(original, words)
-    if sorted(before) != sorted(after):
-        return "content_roots"
-    # Keep subject/object roles stable while allowing ordinary word-order repairs.
-    def participants(tokens):
-        return [word for i, word in enumerate(tokens)
-                if word in {"i", "me", "you", "we", "us", "he", "him", "she", "her", "they", "them"}
-                or (i and tokens[i - 1] in {"my", "your", "our", "his", "her", "their"})]
-    if participants(before) != participants(after):
-        return "content_order"
+    if not correction:
+        # "am" is normally a grammar word, but dropping it from "7 am" can lose a fact.
+        clock = r"\b\d+\s*[ap]\.?m\b"
+        if re.findall(clock, answer.lower()) != re.findall(clock, rewrite.lower()):
+            return "qualifiers"
+    before = _comparison_roots(original, original, correction=correction)
+    after = _comparison_roots(original, words, correction=correction)
+    if before != after:
+        return "content_order" if sorted(before) == sorted(after) else "content_roots"
     return None
+
+
+def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "text") -> str | None:
+    reason = _literal_guard_reason(answer, rewrite, source=source)
+    if not rewrite or reason not in {"content_roots", "content_order", "qualifiers", "numbers"}:
+        return reason
+    if equivalent_phrasing(answer, rewrite, legacy.FILLER_WORDS if source == "audio" else set()):
+        return None
+    return reason
 
 
 def grounded_rewrite(answer: str, rewrite: str | None) -> bool:
     return rewrite_guard_reason(answer, rewrite) is None
 
 
-def _similarity(answer: str, candidate: str) -> float:
-    return SequenceMatcher(None, answer.casefold().split(), candidate.casefold().split()).ratio()
+def _prefer_fallback(natural: str | None, minimal: str, quote: str | None,
+                     replacement: str | None, correction: str | None) -> bool:
+    def contains(text: str, phrase: str | None) -> bool:
+        target = (phrase or "").strip(" .,!?")
+        return bool(target and re.search(rf"(?<!\w){re.escape(target)}(?!\w)", text, re.I))
+
+    if correction and not contains(minimal, replacement) and contains(minimal, quote):
+        return False
+    if not natural or wording_only(natural, minimal):
+        return True
+    # An idiom may express the fix differently. Only override it if it
+    # actually leaves the quoted mistake in place.
+    return bool(correction and contains(natural, quote) and not contains(natural, replacement))
 
 
 def correction_from_single_inflection(answer: str, rewrite: str) -> str | None:
@@ -203,13 +224,9 @@ def grounded_correction_candidate(answer: str, quote: str | None,
 
 
 def correction_guard_reason(answer: str, candidate: str) -> str | None:
-    reason = rewrite_guard_reason(answer, candidate)
+    reason = _literal_guard_reason(answer, candidate, correction=True)
     if reason:
         return reason
-    original = normalize_spoken_text_for_similarity(answer).split()
-    words = normalize_spoken_text_for_similarity(candidate).split()
-    if _comparison_roots(original, original) != _comparison_roots(original, words):
-        return "content_order"
     if wording_only(answer, candidate):
         return "unchanged"
     return None
@@ -429,19 +446,16 @@ INPUT_SOURCE: {source}
         rewrite_state = "unchanged"
     else:
         rewrite_state = "shown"
-    # Prefer the closer alternative only when it retains the target correction.
+    # A more literal fallback is not automatically a better spoken answer.
     if rewrite_state != "shown":
         rewrite = None
     if (include_upgrade and kind == "relevant" and get("GROUNDED") == "YES"
             and len(answer) <= MAX_ANSWER_CHARS):
         minimal = get("MINIMAL_REWRITE")
-        if (minimal and not rewrite_guard_reason(answer, minimal, source=source)
-                and not wording_only(answer, minimal)
-                and (not correction or (replacement and re.search(
-                    rf"(?<!\w){re.escape(replacement.strip(' .,!?'))}(?!\w)", minimal, re.I)))
-                and (not rewrite or _similarity(answer, minimal) > _similarity(answer, rewrite))):
-            rewrite = re.sub(r"\s+", " ", minimal).strip()
-            rewrite_state = "minimal_fallback"
+        if minimal and _prefer_fallback(rewrite, minimal, quote, replacement, correction):
+            if not rewrite_guard_reason(answer, minimal, source=source) and not wording_only(answer, minimal):
+                rewrite = re.sub(r"\s+", " ", minimal).strip()
+                rewrite_state = "minimal_fallback"
     if not correction and kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
         correction = correction_from_pairs(answer, parsed.errors)
         if correction:

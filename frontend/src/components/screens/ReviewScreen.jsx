@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { hasMarks, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
-import { MarkedText } from "../TranscriptSheet.jsx";
+import { MarkedText, TranscriptSheet } from "../TranscriptSheet.jsx";
+import { MarkingScreen } from "./MarkingScreen.jsx";
 import { Chip, Icon, Modal } from "../ui.jsx";
 import { speakableText } from "../../utils/sessionView.js";
 import { Clara, CoachActions, Listen, Recording, Ribbons, useReviewAudio } from "../CoachLayout.jsx";
@@ -24,14 +25,15 @@ export function FixCard({ fix, onListen }) {
   );
 }
 
-export function ReviewBody({ turn, audio, clip, children }) {
+export function ReviewBody({ turn, audio, clip, pending, children }) {
   const { feedback, answer, source } = turn;
   const marks = hasMarks(feedback);
   const natural = feedback?.natural_version?.trim();
   const player = audio?.listening;
   const playing = player?.text && player.text === speakableText(natural) && player.status !== "pending";
-  const [tab, setTab] = useState(marks ? "Changes" : "Original");
+  const [selectedTab, setTab] = useState(null);
   const tabs = ["Original", ...(marks ? ["Changes"] : []), ...(natural ? ["Natural"] : [])];
+  const tab = tabs.includes(selectedTab) ? selectedTab : marks ? "Changes" : "Original";
   const chips = verdictChips(feedback);
   const fix = topFix(feedback);
   const tip = feedback?.content_tip || feedback?.tip;
@@ -39,13 +41,7 @@ export function ReviewBody({ turn, audio, clip, children }) {
   const categories = new Set(segments.map(segment => segment.category));
   return (
     <div className="reviewgrid">
-      <section className="panel transcript" data-testid="transcript-sheet">
-        <div className="flex">
-          <h2>Your answer</h2>
-          <span className="tag"><Icon name={source === "audio" ? "mic" : "keyboard"} size={15} />
-            {source === "audio" ? "Spoken" : "Typed"}
-          </span>
-        </div>
+      <TranscriptSheet source={source} pending={Boolean(pending)}>
         {tabs.length > 1 && (
           <div className="tabs" role="group" aria-label="Answer view">
             {tabs.map(name => (
@@ -53,7 +49,7 @@ export function ReviewBody({ turn, audio, clip, children }) {
             ))}
           </div>
         )}
-        <p className="answer-copy">
+        <p className="answer-copy" key={tab}>
           {tab === "Changes" ? <MarkedText segments={segments} /> : tab === "Natural" ? natural : answer}
         </p>
         {tab === "Changes" && (
@@ -84,8 +80,8 @@ export function ReviewBody({ turn, audio, clip, children }) {
             <Recording clip={clip} duration={turn.duration} onPlay={audio.play} label="your recording" />
           </div>
         ))}
-      </section>
-      <aside className="coaching">
+      </TranscriptSheet>
+      {pending || <aside className="coaching">
         {chips.length > 0 && (
           <div className="chip-row">{chips.map(chip => (
             <Chip key={chip.text} tone={chip.tone}>{chip.icon && chip.icon + " "}{chip.text}</Chip>
@@ -103,32 +99,34 @@ export function ReviewBody({ turn, audio, clip, children }) {
             <p>{tip}</p>
           </section>
         )}
-      </aside>
+      </aside>}
       {children}
     </div>
   );
 }
 
-export function ReviewScreen({ turn, controller, actions, continuation }) {
+export function ReviewScreen({ turn, controller, actions, continuation, checking, interrupted }) {
   const audio = useReviewAudio(controller);
+  const pending = checking && <MarkingScreen turnId={turn.id} interrupted={interrupted} />;
   return (
     <>
       <section className="banner">
         <Ribbons />
         <div className="byline"><Clara /> Clara{continuation && " · Continued"}</div>
         <h1>{turn.question}</h1>
-        <Listen text={turn.question} onListen={audio.listen} label="the question" />
+        {!checking && <Listen text={turn.question} onListen={audio.listen} label="the question" />}
       </section>
-      <ReviewBody turn={turn} audio={audio} clip={actions.preparing ? null : controller.recordings.first}>
-        {actions.preparing
+      <ReviewBody turn={turn} audio={audio} pending={pending}
+        clip={checking || actions.preparing ? null : controller.recordings.first}>
+        {!checking && (actions.preparing
           ? <footer className="dock byline" role="status" data-testid="preparing-next">Clara is preparing your next question…</footer>
-          : <CoachActions {...actions} />}
+          : <CoachActions {...actions} />)}
       </ReviewBody>
     </>
   );
 }
 
-export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, desktop }) {
+export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, desktop, dismissRef }) {
   if (!turns?.length) return null;
   const content = (
     <section className="bottom-sheet history-review"
@@ -138,7 +136,7 @@ export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, 
           <span className="pill">{part} · Review · Q{index}</span>
           <h2 className="serif review-question">{turns[0].question}</h2>
         </div>
-        <button className="icon-btn" type="button" onClick={onClose} aria-label="Close review" data-testid="close-review">
+        <button className="icon-btn" type="button" data-dismiss aria-label="Close review" data-testid="close-review">
           <Icon name="close" />
         </button>
       </header>
@@ -153,5 +151,5 @@ export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, 
       </div>
     </section>
   );
-  return <Modal label={`Review question ${index}`} onClose={onClose}>{content}</Modal>;
+  return <Modal label={`Review question ${index}`} dismissRef={dismissRef} onClose={onClose}>{content}</Modal>;
 }

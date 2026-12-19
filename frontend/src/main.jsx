@@ -6,6 +6,7 @@ import "./styles/app.css";
 import "./styles/compact.css";
 import "./styles/desktop.css";
 import "./styles/coach.css";
+import "./styles/motion.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -9,7 +9,7 @@ export function Sheet({ title, onClose, children, testId, swipe }) {
       <section className="bottom-sheet" data-testid={testId} {...swipe}>
         <header className="sheet-bar">
           <h2>{title}</h2>
-          <button className="icon-btn" type="button" onClick={onClose} aria-label="Close">
+          <button className="icon-btn" type="button" data-dismiss aria-label="Close">
             <Icon name="close" />
           </button>
         </header>
@@ -100,7 +100,7 @@ export function EndSheet({ trainingMode, answerCount, totalQuestions, onConfirm,
               End without recap
             </button>
           ) : null}
-          <button className="btn ghost" type="button" onClick={onClose} data-testid="end-cancel">Keep going</button>
+          <button className="btn ghost" type="button" data-dismiss data-testid="end-cancel">Keep going</button>
         </div>
       </div>
     </Sheet>

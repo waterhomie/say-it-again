@@ -35,7 +35,7 @@
 .coach .intro h1 { font-size: 54px; letter-spacing: -2px; margin-top: 9px; }
 .coach .intro em { position: relative; }
 .coach .swash { position: absolute; left: 0; bottom: -6px; width: 100%; height: 11px; }
-.coach .ongoing, .coach .banner { isolation: isolate; position: relative; overflow: hidden; border-radius: 24px; color: #fffdf7; background: radial-gradient(ellipse at 94% 0,#39436e,transparent 68%),linear-gradient(115deg,#202c50,#0f172e 70%); }
+.coach .ongoing, .coach .part-preview, .coach .banner { isolation: isolate; position: relative; overflow: hidden; border-radius: 24px; color: #fffdf7; background: radial-gradient(ellipse at 94% 0,#39436e,transparent 68%),linear-gradient(115deg,#202c50,#0f172e 70%); }
 .coach .ongoing { grid-column: 2; grid-row: 2; padding: 34px; height: 308px; display: flex; align-items: flex-start; flex-direction: column; justify-content: center; }
 .coach .ribbons, .coach .album { position: absolute; z-index: -1; }
 .coach .ribbons { height: 100%; width: 85%; right: -4%; bottom: -8%; color: #838ade; opacity: .58; }
@@ -104,6 +104,12 @@
 .coach .sound-wave i { width: 3px; flex: 0 1 3px; background: #8a94ae; border-radius: 4px; }
 .coach .time { color: var(--text); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .coach .coaching { display: flex; flex-direction: column; gap: 19px; }
+.coach .pending-feedback { grid-column: 2; align-self: start; }
+.coach .pending-feedback p { color: var(--text); font-size: 15px; margin-top: 14px; }
+.coach .feedback-lines { display: grid; gap: 10px; margin-top: 18px; }
+.coach .feedback-lines i { height: 9px; border-radius: 5px; background: #e9e9f1; }
+.coach .feedback-lines i:nth-child(2) { width: 85%; }
+.coach .feedback-lines i:last-child { width: 55%; }
 .coach .fix .eyebrow { color: var(--indigo); }
 .coach .fix h3 { margin: 20px 0 18px; display: flex; gap: 12px; align-items: center; font-size: 29px; letter-spacing: -.65px; }
 .coach .fix h3 svg { color: var(--text); }
@@ -248,6 +254,7 @@
   .coach .banner .round svg { height: 19px; width: 19px; }
   .coach .banner .ribbons { opacity: .45; width: 73%; bottom: 9%; }
   .coach .reviewgrid, .coach .coaching { display: contents; }
+  .coach .pending-feedback { width: 100%; margin-top: 12px; }
   .coach .panel { padding: 17px; border-radius: 17px; }
   .coach .fix, .coach .transcript, .coach .suggestion { margin-top: 12px; }
   .coach .fix { order: 1; position: relative; }
@@ -333,6 +340,19 @@
 .coach .mic-art { position: absolute; right: 13%; top: 50%; transform: translateY(-50%) rotate(12deg); display: grid; place-items: center; width: 25%; aspect-ratio: 1; background: linear-gradient(120deg,#ff9461,#dd4324); border-radius: 50%; box-shadow: 0 0 0 15px #ff865121, 0 0 0 32px #ff865110; }
 .coach .setup .tabs button { flex: 1 0 auto; }
 .coach .mic-art svg { width: 55%; height: auto; }
+.coach .preview-column { grid-column: 2; grid-row: 2; }
+.coach .part-preview { display: flex; flex-direction: column; min-height: 326px; padding: 26px clamp(24px, 2.5vw, 32px) 20px; }
+.coach .part-preview .ribbons { width: 120%; bottom: -18%; opacity: .16; }
+.coach .part-preview .mic-art { width: 19%; right: 11%; top: 31%; }
+.coach .preview-copy { display: flex; flex: 1; flex-direction: column; }
+.coach .preview-copy h2 { margin: 12px 0 8px; font: 400 clamp(34px, 3vw, 40px)/1.12 var(--serif); letter-spacing: -1.2px; }
+.coach .preview-copy p { width: 63%; color: #e0e6fa; font-size: 16px; line-height: 1.45; padding-bottom: 12px; }
+.coach .preview-example { margin-top: auto; border-top: 1px solid #ffffff36; padding-top: 14px; min-height: 92px; font: 20px/1.32 var(--serif); text-wrap: pretty; }
+.coach .preview-example span { display: block; margin-bottom: 6px; font: 700 11px/1.5 'Segoe UI',Arial,sans-serif; letter-spacing: 1.5px; text-transform: uppercase; color: #95e6ce; }
+.coach .resume-row { width: 100%; margin-top: 14px; padding: 17px 20px; background: white; border: 1px solid var(--line); border-radius: 16px; color: var(--indigo); font-size: 15px; }
+.coach .resume-row span { flex: 1; text-align: left; color: var(--text); font-weight: 400; }
+.coach .resume-row strong { color: var(--ink); text-transform: capitalize; }
+.coach .auto-topics { pointer-events: none; }
 .coach .sound-wave i.played { background: var(--coral); }
 .coach .mark-ins::before { content: none; }
 .coach .mark-ins { border-bottom: 1px solid var(--green); font-weight: 500; }
