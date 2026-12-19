@@ -292,8 +292,10 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
     dispatch(patch({ voiceIssue: "", retake: null, draftText: "", screen: SCREENS.REVIEW }));
   }, [dispatch, recordingReset, stopCurrentAudio]);
 
+  const reporting = useRef(false);
   async function requestReportFor(session, returnScreen = null) {
-    if (!session) return;
+    if (!session || reporting.current) return;
+    reporting.current = true;
     stopCurrentAudio();
     dispatch(patch({ voiceIssue: "" }));
     dispatch(reportRequested());
@@ -308,6 +310,8 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
         kind: ERROR_KINDS.REPORT,
         message: friendlyError(err, "We couldn't make your recap."),
       }, returnScreen));
+    } finally {
+      reporting.current = false;
     }
   }
 

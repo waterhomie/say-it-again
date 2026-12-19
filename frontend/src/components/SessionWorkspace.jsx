@@ -6,7 +6,7 @@ import { RetakeScreen } from "./screens/RetakeScreen.jsx";
 import { ReviewScreen } from "./screens/ReviewScreen.jsx";
 
 export function SessionWorkspace({
-  state, desktop, voiceNotice, exam, editor, history, complete, retakeTurn, controller, reviewDisabled, onEnd,
+  state, desktop, voiceNotice, exam, editor, swipe, complete, retakeTurn, controller, reviewDisabled, onEnd,
 }) {
   const comparing = state.screen === SCREENS.RETAKE;
   // A completed review can be read while the next Part 3 prompt is still being prepared.
@@ -33,12 +33,12 @@ export function SessionWorkspace({
       </CoachLayout>
     );
   }
-  const panel = marking ? <MarkingScreen marking={marking} /> : editor || history;
+  const panel = marking ? <MarkingScreen marking={marking} /> : editor;
   if (!desktop) return marking ? panel : <>{exam}{editor}</>;
   return (
-    <div className={panel ? "desk" : "desk desk-focus"}>
+    <div className={panel ? "desk" : "desk desk-focus"} {...swipe}>
       {exam}
-      {panel && <aside className="desk-feedback" aria-label={marking ? "Checking answer" : editor ? "Answer editor" : "Previous answer"}>{panel}</aside>}
+      {panel && <aside className="desk-feedback" aria-label={marking ? "Checking answer" : "Answer editor"}>{panel}</aside>}
     </div>
   );
 }

@@ -128,10 +128,10 @@ export function ReviewScreen({ turn, controller, actions, continuation }) {
   );
 }
 
-export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, inline = false }) {
+export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, desktop }) {
   if (!turns?.length) return null;
   const content = (
-    <section className={inline ? "history-review history-inline" : "bottom-sheet history-review"}
+    <section className="bottom-sheet history-review"
       data-testid="history-review" data-step={step} {...swipe}>
       <header className="sheet-bar history-review-head">
         <div>
@@ -147,11 +147,11 @@ export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, 
           <section key={turn.id} data-testid="history-segment">
             {turns.length > 1 ? <h3 className="kicker">{i === 0 ? "Main answer" : "Continuation"}</h3> : null}
             {i > 0 && <h3 className="serif">{turn.question}</h3>}
-            <div className="coach history-coach"><ReviewBody turn={turn} /></div>
+            <div className={desktop ? "coach history-wide" : "coach history-coach"}><ReviewBody turn={turn} /></div>
           </section>
         ))}
       </div>
     </section>
   );
-  return inline ? content : <Modal label={`Review question ${index}`} onClose={onClose}>{content}</Modal>;
+  return <Modal label={`Review question ${index}`} onClose={onClose}>{content}</Modal>;
 }

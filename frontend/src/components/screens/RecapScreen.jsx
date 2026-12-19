@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { REPORT_TIMEOUT_MS } from "../../api.js";
 import { topFix } from "../../utils/feedbackView.js";
 import { parseReport } from "../../utils/reportView.js";
 import { countWords, questionsFor } from "../../utils/sessionView.js";
@@ -48,6 +49,25 @@ function SessionTrend({ turns, evidence }) {
   );
 }
 
+function RecapLoading({ layout }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <main className={"screen ink recap-loading" + layout} data-testid="recap-loading">
+      <div className="call-body">
+        <div className="spinner" aria-hidden="true" />
+        <h1 className="serif call-name">Writing your recap…</h1>
+        <p className="call-sub" role="timer">{elapsed}s elapsed · Up to {REPORT_TIMEOUT_MS / 1000}s</p>
+        {elapsed >= 20 && <p className="call-sub" role="status">Still working. Your answers are safe.</p>}
+      </div>
+    </main>
+  );
+}
+
 export function RecapScreen({ state, voiceNotice, desktop = false, onRetry, onHome, onDownload, onListen }) {
   const { report, reportStatus, turns } = state;
   const parsed = useMemo(() => parseReport(report), [report]);
@@ -59,19 +79,9 @@ export function RecapScreen({ state, voiceNotice, desktop = false, onRetry, onHo
 
   const layout = desktop ? " recap-desktop" : "";
 
-  if (reportStatus === "loading" || (reportStatus === "idle" && !report)) {
-    return (
-      <main className={"screen ink recap-loading" + layout} data-testid="recap-loading">
-        <div className="call-body">
-          <div className="spinner" aria-hidden="true" />
-          <h1 className="serif call-name">Writing your recap…</h1>
-          <p className="call-sub">This takes about 20 seconds.</p>
-        </div>
-      </main>
-    );
-  }
+  if (reportStatus === "loading") return <RecapLoading layout={layout} />;
 
-  if (reportStatus === "failed" && !report) {
+  if (!report) {
     return (
       <main className={"screen paper recap" + layout} data-testid="recap-failed">
         <div className="paper-scroll">

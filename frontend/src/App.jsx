@@ -144,9 +144,10 @@ export default function App() {
   }, [closeSheet, controller, state.retake]);
 
   const inExam = SESSION_SCREENS.has(state.screen) && Boolean(state.session);
+  const offset = reviewSelection?.offset ?? 0;
   useHoldToTalk({
     enabled: desktop && state.screen === SCREENS.EXAM && inExam && (!isSessionComplete(state.session) || Boolean(state.retake))
-      && !state.sheet && !state.error && state.busy !== "sending",
+      && !offset && !state.sheet && !state.error && state.busy !== "sending",
     onPress: () => {
       if (!recorder.starting && !recorder.recording && !recorder.transcribing) {
         if (!state.retake && state.session?.phase === "part2_long") dispatch(patch({ part2Started: true, prepEndsAt: null }));
@@ -162,21 +163,22 @@ export default function App() {
   const endPlan = endSessionPlan(state.trainingMode, state.session);
   const reviewableTurns = reviewableTurnsForProgress(state);
   const reviewDisabled = progressReviewDisabled({ recording: recorder.starting || recorder.recording, transcribing: recorder.transcribing, busy: state.busy, retake: state.retake, marking: state.marking });
-  // Offset zero is the live question. Only desktop opens the previous answer by default.
+  // History is read-only. Keep the live question and its editor mounted underneath.
   const reviews = state.screen === SCREENS.EXAM && !state.retake ? reviewHistoryFor(state, reviewableTurns) : [];
-  const offset = reviewSelection?.offset ?? (desktop ? 1 : 0);
   const selected = offset > 0 ? reviews.at(-offset) : null;
-  const swipe = useReviewSwipe(reviews.length > 0 && !reviewDisabled, step => {
-    const next = offset + step;
+  const allowSwipe = reviews.length > 0 && !reviewDisabled && !state.error && (!state.sheet || state.sheet === "type");
+  const stepReview = useCallback(step => {
+    const next = desktop && step < 0 ? 0 : offset + step;
     if (next >= 0 && next <= reviews.length) setReviewSelection({ offset: next, step });
-  });
+  }, [desktop, offset, reviews.length]);
+  const swipe = useReviewSwipe(allowSwipe, stepReview, desktop);
   const history = selected ? (
     <ReadOnlyReviewSheet key={selected.turns[0].id} {...selected}
-      inline={desktop} swipe={swipe} step={reviewSelection?.step} onClose={() => setReviewSelection({ offset: 0 })} />
+      desktop={desktop} swipe={swipe} step={reviewSelection?.step} onClose={() => setReviewSelection(null)} />
   ) : null;
 
   const goHome = useCallback(() => {
-    if (state.reportStatus === "failed" && state.session) {
+    if (!state.report && state.session) {
       setResume(buildSessionSnapshot(state));
     } else {
       clearSavedSession(STORAGE_KEY);
@@ -202,6 +204,7 @@ export default function App() {
       onSend={sendTyped}
       onClose={closeSheet}
       inline={desktop}
+      reviewing={desktop && Boolean(selected)}
       swipe={swipe}
     />
   ) : null;
@@ -224,8 +227,7 @@ export default function App() {
       onStartPart2={startPart2}
       onCueCardShown={onCueCardShown}
       onCancelRetake={controller.cancelRetake}
-      swipe={swipe}
-      typedReview={desktop && typeEditor && history}
+      swipe={desktop ? undefined : swipe}
       reviewableTurns={reviewableTurns}
       reviewDisabled={reviewDisabled}
       onSelectTurn={(position) => {
@@ -273,7 +275,7 @@ export default function App() {
     content = (
       <SessionWorkspace
         voiceNotice={voiceNotice}
-        state={state} desktop={desktop} exam={exam} editor={typeEditor} history={history} complete={complete}
+        state={state} desktop={desktop} exam={exam} editor={typeEditor} swipe={swipe} complete={complete}
         retakeTurn={retakeTurn} controller={controller} reviewDisabled={reviewDisabled}
         onEnd={() => openSheet("end")}
       />
@@ -286,7 +288,7 @@ export default function App() {
     <div className={`app${desktop ? " is-desktop" : ""}`}>
       {content}
 
-      {!desktop && history}
+      {history}
 
       {showErrorCard ? (
         <ErrorCard

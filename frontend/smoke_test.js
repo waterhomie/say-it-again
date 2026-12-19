@@ -5,7 +5,7 @@ import "./speech_playback_test.js";
 import "./audio_silence_test.js";
 import { readFileSync } from "node:fs";
 
-import { fetchRuntimeDiagnostics, healthCheck, sendAnswer, sendTelemetryEvent, synthesizeSpeech, TTS_TIMEOUT_MS } from "./src/api.js";
+import { buildReport, fetchRuntimeDiagnostics, healthCheck, REPORT_TIMEOUT_MS, sendAnswer, sendTelemetryEvent, synthesizeSpeech, TTS_TIMEOUT_MS } from "./src/api.js";
 import { browserSpeechTranscriptionIsSupported } from "./src/browserSpeechTranscriber.js";
 import { createAnswerRecorder } from "./src/recorder.js";
 import { STORAGE_KEY } from "./src/config/appConfig.js";
@@ -35,7 +35,7 @@ import { shouldReview, compareRetake, phraseRange, hasMarks, topFix, transcriptS
 import { parseReport } from "./src/utils/reportView.js";
 import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
-import { reviewSwipeStep } from "./src/hooks/useReviewSwipe.js";
+import { reviewSwipeStep, reviewWheelStep } from "./src/hooks/useReviewSwipe.js";
 import { displayQuestion, parseCueCard, reviewHistoryFor, progressFor, progressReviewDisabled, questionsFor, reviewableTurnsForProgress, speakableText, stripMarkdown } from "./src/utils/sessionView.js";
 
 function setNavigator(value) {
@@ -123,6 +123,18 @@ function assertProgressReview() {
   assert.equal(reviewSwipeStep(75, 120, 300), 0);
   assert.equal(reviewSwipeStep(25, 5, 300), 0);
   assert.equal(reviewSwipeStep(90, 5, 1200), 0);
+  assert.equal(reviewSwipeStep(-90, 5, 300, true), 1, "desktop left goes back");
+  assert.equal(reviewSwipeStep(90, 5, 300, true), -1, "desktop right returns");
+  const gesture = {};
+  const wheel = (timeStamp, deltaX, deltaY = 0, ctrlKey = false) =>
+    reviewWheelStep(gesture, { timeStamp, deltaX, deltaY, ctrlKey });
+  assert.equal(wheel(0, 100, 150), null);
+  assert.equal(wheel(5, 100, 0, true), null);
+  assert.equal(wheel(20, 32), 0);
+  assert.equal(wheel(50, 30), 1);
+  assert.equal(wheel(80, 100), 0, "momentum must not skip a second question");
+  assert.equal(wheel(130, -100), -1, "changing direction starts a new gesture");
+  assert.equal(wheel(400, -100), -1);
   const savedTurn = { id: "q1", phase: "part1", answer: "I like music.", feedback: { coaching: true } };
   const currentSession = session({ part1_index: 2 });
   assert.deepEqual(reviewableTurnsForProgress({ session: currentSession, turns: [savedTurn], trainingMode: "practice" })[1], [savedTurn]);
@@ -495,6 +507,35 @@ async function assertProgressiveAnswer() {
   assert.deepEqual(await sendAnswer(data, () => assert.fail("Old backend must not emit a partial result")), final);
 }
 
+async function assertReportDeadline() {
+  installWindow();
+  globalThis.fetch = async () => Response.json({ report: "Saved recap" });
+  assert.equal((await buildReport(session())).report, "Saved recap");
+  globalThis.fetch = async () => Response.json({ report: " " });
+  await assert.rejects(buildReport(session()), /Empty recap/);
+  // Headers arrived, but the body never finished loading. Advance the deadline
+  // deterministically, including the error-response path.
+  for (const ok of [true, false]) {
+    let expire;
+    window.setTimeout = (callback, ms) => {
+      assert.equal(ms, REPORT_TIMEOUT_MS);
+      expire = callback;
+    };
+    window.clearTimeout = () => { expire = null; };
+    globalThis.fetch = async (_, { signal }) => ({
+      ok,
+      json() {
+        return new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason));
+          expire();
+        });
+      },
+    });
+    await assert.rejects(buildReport(session()), { name: "TimeoutError" });
+    assert.equal(expire, null);
+  }
+}
+
 async function assertApiErrorMapping() {
   installWindow();
   setNavigator({ maxTouchPoints: 0, onLine: true, platform: "Win32", userAgent: "Node" });
@@ -582,6 +623,7 @@ async function assertLateMicrophonePermission() {
 
 await assertLateMicrophonePermission();
 await assertProgressiveAnswer();
+await assertReportDeadline();
 await assertApiErrorMapping();
 assertProductMetadata();
 assertSessionView();

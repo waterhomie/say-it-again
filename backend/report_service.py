@@ -242,6 +242,8 @@ Raw answer log:
             ],
             operation="report",
         )
+        if not model_report.strip():
+            return build_fallback_report(session)
         return f"{model_report.strip()}\n\n---\n\n{build_session_learning_summary(session)}"
     except Exception:
         return build_fallback_report(session)

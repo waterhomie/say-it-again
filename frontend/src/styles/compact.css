@@ -14,6 +14,7 @@
 .app:not(.is-desktop) .bar { gap: 8px; }
 .app:not(.is-desktop) .spk { width: 40px; height: 40px; flex-basis: 40px; }
 .app:not(.is-desktop) .dots button { height: 40px; }
+.app:not(.is-desktop) .recap .criterion p { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .app:not(.is-desktop) .trend-groups { display: grid; gap: 14px; }
 .app:not(.is-desktop) .trend-group + .trend-group { border-top: 1px solid var(--ev-line); padding-top: 12px; }
 .app:not(.is-desktop) .trend { gap: 5px; }
