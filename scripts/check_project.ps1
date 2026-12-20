@@ -56,6 +56,14 @@ $requiredStructureFiles = @(
     ".\backend\ai_provider.py",
     ".\backend\audio_services.py",
     ".\backend\exam_flow_service.py",
+    ".\backend\feedback_prompts.py",
+    ".\backend\feedback_benchmark.py",
+    ".\backend\feedback_edits.py",
+    ".\backend\feedback_quality.py",
+    ".\backend\feedback_preview.py",
+    ".\backend\fixtures\feedback_quality.json",
+    ".\backend\quick_check.py",
+    ".\backend\core\inflight.py",
     ".\backend\feedback_service.py",
     ".\backend\part3_service.py",
     ".\backend\question_bank_service.py",
@@ -238,6 +246,7 @@ Invoke-ProjectNative $python -m py_compile `
     .\backend\core\rate_limit.py `
     .\backend\audio_services.py `
     .\backend\exam_flow_service.py `
+    .\backend\feedback_prompts.py `
     .\backend\feedback_service.py `
     .\backend\part3_service.py `
     .\backend\question_bank_service.py `
@@ -299,6 +308,8 @@ foreach ($scriptFile in $scriptFiles) {
 
 Invoke-ProjectNative $python .\validate_question_bank.py
 Invoke-ProjectNative $python -m backend.answer_feedback_test
+Invoke-ProjectNative $python -m unittest backend.feedback_quality_test backend.quick_check_test backend.audio_reliability_test backend.recap_prompt_test
+Invoke-ProjectNative $python -m unittest backend.feedback_stream_test
 Invoke-ProjectNative $python -m backend.smoke_test
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\check_deploy_config.ps1
 

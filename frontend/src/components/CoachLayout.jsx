@@ -56,7 +56,7 @@ export function CoachLayout({ session, question, turn, busy, onEnd, children, co
         </div>
       </header>
       <main className={"shell " + (comparing ? "retry" : "review")} ref={title} tabIndex={-1}>
-        <span className="sr-only" role="status">{!checking && !comparing && "Feedback ready"}</span>
+        <span className="sr-only" role="status">{!checking && !comparing && busy !== "sending" && "Feedback ready"}</span>
         {children}
       </main>
     </div>

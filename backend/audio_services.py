@@ -4,13 +4,19 @@ import base64
 from collections import OrderedDict
 from dataclasses import dataclass
 import io
+import logging
 import re
+import time
 from threading import Lock
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from .ai_provider import TRANSCRIPTION_MODEL, TTS_CACHE_MAX_ITEMS, get_client
 from .core import config
+from .local_transcription import transcribe_locally
+
+
+logger = logging.getLogger("uvicorn.error")
 
 
 @dataclass(frozen=True)
@@ -489,16 +495,72 @@ def audio_filename_from_mime(mime_type: str) -> str:
     return "ielts_answer.webm"
 
 
-def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
+_stt_retry_at = 0.0
+_stt_recovery = Lock()
+_STT_COOLDOWN_SECONDS = 120
+
+
+def _remote_transcript(audio_bytes: bytes, mime_type: str) -> str:
     audio_file = io.BytesIO(audio_bytes)
     audio_file.name = audio_filename_from_mime(mime_type)
-    transcription = get_client().audio.transcriptions.create(
-        model=TRANSCRIPTION_MODEL,
-        file=audio_file,
-        language="en",
+    # One attempt per recording. Only override the transcription client view.
+    timeout = 10 if config.LOCAL_WHISPER_DIR else 35
+    client = get_client().with_options(max_retries=0, timeout=timeout)
+    result = client.audio.transcriptions.create(
+        model=TRANSCRIPTION_MODEL, file=audio_file, language="en",
     )
-    text = getattr(transcription, "text", None)
-    return text.strip() if text else ""
+    if not isinstance(getattr(result, "text", None), str):
+        raise ValueError("Invalid transcription response")
+    return result.text.strip()
+
+
+def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
+    global _stt_retry_at
+    directory = config.LOCAL_WHISPER_DIR
+    remote = bool(config.API_KEY and TRANSCRIPTION_MODEL)
+    started = time.monotonic()
+    retry_at = _stt_retry_at
+    ready = not directory or (remote and started >= retry_at)
+    # Let only one recording probe recovery. Other recordings use the local
+    # model without waiting. Healthy and remote-only operation stay concurrent.
+    probing = bool(directory and retry_at)
+    if ready and (not probing or _stt_recovery.acquire(blocking=False)):
+        try:
+            text = _remote_transcript(audio_bytes, mime_type)
+        except Exception as exc:
+            status = getattr(exc, "status_code", None)
+            logger.warning("STT remote failure status=%s error_type=%s fallback=%s duration_ms=%d",
+                           status, type(exc).__name__, bool(directory), (time.monotonic() - started) * 1000)
+            if not directory:
+                raise
+            # A bad recording must not disable a working provider for other users.
+            if status is None or status in {401, 403, 404, 408, 429} or status >= 500:
+                _stt_retry_at = time.monotonic() + _STT_COOLDOWN_SECONDS
+            elif probing:
+                _stt_retry_at = 0.0
+        else:
+            _stt_retry_at = 0.0
+            logger.info("STT remote completed speech_detected=%s duration_ms=%d",
+                        bool(text), (time.monotonic() - started) * 1000)
+            if text or not directory:
+                return text
+        finally:
+            if probing:
+                _stt_recovery.release()
+
+    started = time.monotonic()
+    try:
+        text = transcribe_locally(audio_bytes, directory)
+    except TimeoutError:
+        # Contention for local inference says nothing about remote recovery.
+        raise
+    except Exception:
+        # A missing model or broken decoder must not pin future attempts to it.
+        _stt_retry_at = 0.0
+        raise
+    logger.info("STT local completed speech_detected=%s duration_ms=%d",
+                bool(text), (time.monotonic() - started) * 1000)
+    return text
 
 
 def clean_tts_text(text: str) -> str:
@@ -545,6 +607,15 @@ def synthesize_speech(text: str) -> TTSResult:
             return cached_result
 
     result = provider.synthesize(clean_text)
+    if not result.audio:
+        raise TTSProviderError("No audio returned", error_code="TTS_EMPTY_AUDIO")
+    # Some gateways wrap errors in HTTP 200. Match only explicit document
+    # prefixes, never metadata inside a clip or headerless PCM samples.
+    prefix = result.audio[:256].removeprefix(b"\xef\xbb\xbf").lstrip()
+    if result.content_type != "application/octet-stream" and re.match(
+        rb'(?:<!doctype\s+html\b|<html(?:\s|>)|\{\s*"(?:error|message|detail)"\s*:)', prefix, re.I
+    ):
+        raise TTSProviderError("Expected speech audio", error_code="TTS_INVALID_AUDIO")
     with TTS_CACHE_LOCK:
         TTS_CACHE[cache_key] = result
         TTS_CACHE.move_to_end(cache_key)

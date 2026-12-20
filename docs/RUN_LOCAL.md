@@ -73,6 +73,21 @@ The root `validate_question_bank.py` command validates the data exported by `bac
 
 The automated checks use deterministic provider stubs and must not call real LLM, STT, or TTS services.
 
+## Optional offline transcription fallback
+
+The server tries the configured transcription API once for each recording.
+For a CPU fallback, install `faster-whisper==1.2.1` and `av==16.1.0` in the
+local backend environment. Download the [English base model](https://huggingface.co/Systran/faster-whisper-base.en)
+to an untracked directory such as `tmp/speech/base.en`. Set `LOCAL_WHISPER_DIR`
+to the absolute model directory before starting the backend. Leave it unset
+to run without these dependencies. No model is downloaded on a request.
+
+When configured, the local model handles failed or empty transcriptions.
+After a service outage it handles new recordings for two minutes before
+the next remote attempt. It decodes up to six minutes of audio in memory.
+The server skips remote transcription when the API key is absent. The usual
+feedback and spoken playback services still use their own configuration.
+
 ## iPhone microphone note
 
 The local LAN URL is useful for layout and text testing. iPhone Safari still requires HTTPS before it can reliably request microphone access, so voice recording on phone needs an HTTPS tunnel or public deployment.
@@ -115,6 +130,8 @@ cd frontend && pnpm dev                     # Vite proxies /api to :8010
 or build once (`pnpm build`) and open `http://127.0.0.1:8010`. The fake
 backend is for UI development only. It never changes real provider behavior
 and must not be deployed.
+
+See [feedback quality checks](FEEDBACK_QUALITY.md) for synthetic examples, optional live comparisons and recovery tests.
 
 V4 focused checks:
 

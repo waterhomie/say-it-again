@@ -39,16 +39,17 @@ export function shouldReview(mode, turn) {
     && !(turn.phase === "part3" && turn.feedback.kind === "clarification");
 }
 
-// The pending transcript and a streamed Part 3 preview share the review
-// layout. Neither belongs to turn history until the final answer arrives.
+// The transcript, first fix and full review share a layout. Only the
+// final answer can advance the session or enter turn history.
 export function reviewForWorkspace({ trainingMode, screen, marking, busy, turns, activeTurnId, retake }) {
   if (trainingMode !== "practice") return null;
   if (screen === SCREENS.MARKING && marking) {
-    if (busy === "sending" && marking.turn?.feedback?.available && shouldReview(trainingMode, marking.turn)) {
-      return { turn: marking.turn, preparing: true };
+    if (busy === "sending" && marking.turn?.feedback?.available && shouldReview(trainingMode, marking.turn)
+      && (!marking.partial || phraseRange(marking.transcript, marking.turn.feedback.correction?.quote))) {
+      return { turn: marking.turn, preparing: marking.partial ? "feedback" : "question" };
     }
-    const { id, question, phase, source, transcript } = marking;
-    return { turn: { id, question, phase, source, answer: transcript }, checking: true };
+    const { id, question, phase, source, duration, transcript } = marking;
+    return { turn: { id, question, phase, source, duration, answer: transcript }, checking: true };
   }
   if (screen !== SCREENS.REVIEW && screen !== SCREENS.RETAKE) return null;
   const comparing = screen === SCREENS.RETAKE;
@@ -190,6 +191,18 @@ export function countHesitations(text) {
     else if (index > 0 && word === words[index - 1] && !["very", "really", "so"].includes(word)) count += 1;
   });
   return count;
+}
+
+// Immediate, descriptive feedback while the model checks the answer.
+export function answerFacts({ answer, source, duration }) {
+  const words = countWords(answer);
+  const facts = [words + (words === 1 ? " word" : " words")];
+  if (source === "audio") {
+    if (duration > 0) facts.push(Math.round(duration) + "s");
+    const hesitations = countHesitations(answer);
+    if (hesitations) facts.push(hesitations + (hesitations === 1 ? " possible hesitation" : " possible hesitations"));
+  }
+  return facts.join(" · ");
 }
 
 // Only an explicit, changed practice attempt can request coaching.

@@ -101,7 +101,9 @@ async function readAnswer(response, onReview) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let shown = false;
+  // Some servers send only the final answer. A validated fix and then a
+  // complete review can each appear at most once, in that order.
+  let shown = 0;
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -112,11 +114,14 @@ async function readAnswer(response, onReview) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.answer?.session) return event.answer;
-        if (event.error) throw new Error("Answer interrupted");
-        if (!shown && event.review?.coaching && event.review.available) {
-          onReview(event.review);
-          shown = true;
-        }
+        if (event.error) return null;
+        const { review, partial = false } = event;
+        const stage = partial ? 1 : 2;
+        if (!onReview || shown >= stage || !review?.coaching || !review.available) continue;
+        const fix = review.correction;
+        if (partial && !(fix?.quote_in_answer && fix.quote?.trim() && fix.replacement?.trim())) continue;
+        onReview(partial ? { coaching: true, available: true, correction: fix } : review, partial);
+        shown = stage;
       }
       if (done) throw new Error("Missing final answer");
     }
@@ -126,15 +131,22 @@ async function readAnswer(response, onReview) {
 }
 
 export async function sendAnswer({ session, answer, source, duration }, onReview) {
-  const progressive = session.practice_mode && session.phase === "part3" && onReview
+  const progressive = session.practice_mode && session.phase !== "identity" && onReview
     && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined";
-  return request("/api/answer", {
+  const result = await request("/api/answer", {
     method: "POST",
     timeoutMs: ANSWER_TIMEOUT_MS,
     headers: progressive ? { Accept: "application/x-ndjson" } : {},
-    readSuccess: response => readAnswer(response, onReview),
+    readSuccess: response => readAnswer(response, progressive ? onReview : null),
     body: JSON.stringify({ session, answer, source, duration }),
   });
+  // An explicit failure from a reachable server is not a network outage.
+  if (!result?.session) {
+    const error = new Error("Clara couldn't finish checking your answer.");
+    error.name = "AnswerInterruptedError";
+    throw error;
+  }
+  return result;
 }
 
 export async function compareAnswers(payload, signal) {
@@ -147,23 +159,27 @@ export async function compareAnswers(payload, signal) {
 export async function transcribeAudio(blob, signal) {
   const form = new FormData();
   form.append("file", blob, audioFilenameForBlob(blob));
-  const response = await request("/api/transcribe", {
+  return request("/api/transcribe", {
+    readSuccess: response => response.json(),
     method: "POST",
     body: form,
     signal,
     timeoutMs: 90000,
   });
-  return response.json();
 }
 
 export async function synthesizeSpeech(text, sessionId = "") {
-  const response = await request("/api/tts", {
+  const clip = await request("/api/tts", {
+    readSuccess: response => response.blob(),
     method: "POST",
     body: JSON.stringify({ text, session_id: sessionId || undefined }),
     timeoutMs: TTS_TIMEOUT_MS,
     timeoutMessage: TTS_TIMEOUT_MESSAGE,
   });
-  return response.blob();
+  // A proxy can return a successful but empty or HTML response. Never
+  // cache it as a playable question.
+  if (!clip.size || /^(?:text\/|application\/json)/i.test(clip.type)) throw new Error(TTS_TIMEOUT_MESSAGE);
+  return clip;
 }
 
 export async function buildReport(session) {

@@ -36,6 +36,8 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
     speechRequestRef.current += 1;
     setSpeechState({ text: "", status: "" });
     if (audioRef.current && !(preserveUnlock && unlockPromiseRef.current)) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
       audioRef.current.pause();
       audioRef.current.removeAttribute("src");
       audioRef.current.load();
@@ -82,7 +84,7 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
     return unlockPromiseRef.current;
   }, [audioEnabled, getAudioElement]);
 
-  const playAudioUrl = useCallback(async (url, onComplete) => {
+  const playAudioUrl = useCallback(async (url, text, onComplete) => {
     const audio = getAudioElement();
     audio.pause();
     audio.src = url;
@@ -97,16 +99,22 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
         else setSpeechState({ text: "", status: "" });
       }
     };
-    audio.onerror = () => {
+    const failed = () => {
       if (audioUrlRef.current !== url) return;
-      URL.revokeObjectURL(url);
-      audioUrlRef.current = "";
-      setSpeechState({ text: "", status: "" });
+      // A decode error must not pin an unplayable clip in the replay cache.
+      speechBlobCacheRef.current.delete(speechCacheKey(text));
+      stopCurrentAudio();
       onErrorChange(VOICE_UNAVAILABLE_MESSAGE);
     };
-    await audio.play();
-    audioUnlockedRef.current = true;
-  }, [getAudioElement, onErrorChange]);
+    audio.onerror = failed;
+    try {
+      await audio.play();
+      audioUnlockedRef.current = true;
+    } catch (error) {
+      if (error?.name === "NotSupportedError" || audio.error) failed();
+      else throw error; // A gesture block can reuse the downloaded clip.
+    }
+  }, [getAudioElement, onErrorChange, stopCurrentAudio]);
 
   const fetchSpeechBlob = useCallback(async (text, sessionId) => {
     const key = speechCacheKey(text);
@@ -209,7 +217,7 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
           url = URL.createObjectURL(clip.blob);
           let nextClip;
           const next = index + 1 < chunks.length ? () => playChunk(index + 1, nextClip) : null;
-          await playAudioUrl(url, next);
+          await playAudioUrl(url, chunks[index], next);
           if (active() && audioUrlRef.current === url) {
             setSpeechState({ ...state, status: "playing" });
             if (next) nextClip = load(index + 1);

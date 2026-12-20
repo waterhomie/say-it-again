@@ -60,7 +60,7 @@ function PartPreview({ type, mock }) {
   );
 }
 
-function ContinueCard({ desktop, resume, onResume, mock, type, selected }) {
+function ContinueCard({ desktop, resume, waiting, onResume, mock, type, selected }) {
   const session = resume?.session;
   const recap = resume && (resume.atRecap || resume.report || (!resume.reviewTurnId && isSessionComplete(session)));
   const reviewing = resume && questionsFor(resume.turns || []).find(q => q.turns.some(t => t.id === resume.reviewTurnId));
@@ -73,7 +73,8 @@ function ContinueCard({ desktop, resume, onResume, mock, type, selected }) {
     progress.label !== title && progress.label,
     position && `Question ${position} of ${progress.total}`,
   ].filter(Boolean).join(" · ") || mode;
-  const action = recap ? resume.report ? "Open recap" : "Retry recap" : "Resume";
+  const recapAction = waiting ? "View progress" : resume?.report ? "Open recap" : "Retry recap";
+  const action = recap ? recapAction : "Resume";
   if (desktop) {
     return (
       <div className="preview-column">
@@ -103,7 +104,7 @@ function ContinueCard({ desktop, resume, onResume, mock, type, selected }) {
   );
 }
 
-export function HomeScreen({ desktop, state, memo, resume, onChange, onStart, onResume, onRetryBank, onOpenSettings }) {
+export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, onStart, onResume, onRetryBank, onOpenSettings }) {
   const [sheet, setSheet] = useState("");
   const saved = resume?.previous || resume;
   const savedLabel = saved?.report || saved?.atRecap || isSessionComplete(saved?.session)
@@ -140,7 +141,7 @@ export function HomeScreen({ desktop, state, memo, resume, onChange, onStart, on
             <div className="eyebrow"><Icon name="sun" />{greeting()}</div>
             <h1>Ready to speak <em>again?<img className="swash" src={underline} alt="" /></em></h1>
           </div>
-          <ContinueCard {...{ desktop, resume, onResume, mock, type, selected }} />
+          <ContinueCard {...{ desktop, resume, waiting, onResume, mock, type, selected }} />
           <section className="setup">
             <div className="flex">
               <h2>New session</h2>

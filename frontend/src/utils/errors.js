@@ -14,6 +14,7 @@ export const ERROR_KINDS = {
   TIMEOUT: "timeout",
   CONNECTION: "connection",
   SUBMISSION_INTERRUPTED: "submission_interrupted",
+  RATE_LIMIT: "rate_limit",
   GENERIC: "generic",
 };
 
@@ -23,6 +24,12 @@ export function connectionErrorKind(error) {
   if (error?.name === "TimeoutError" || [408, 504].includes(error?.status) || /timed? ?out/i.test(message)) return ERROR_KINDS.TIMEOUT;
   if (/not reachable|network|failed to fetch|load failed/i.test(message)) return ERROR_KINDS.CONNECTION;
   return null;
+}
+
+export function answerRetryKind(error) {
+  if (error?.name === "AnswerInterruptedError") return ERROR_KINDS.SUBMISSION_INTERRUPTED;
+  if (error?.status === 429) return ERROR_KINDS.RATE_LIMIT;
+  return connectionErrorKind(error) || (error?.status >= 500 ? ERROR_KINDS.SUBMISSION_INTERRUPTED : null);
 }
 
 export function transcriptionRecovery(error) {
@@ -41,7 +48,7 @@ export function transcriptionRecovery(error) {
     return { kind: ERROR_KINDS.GENERIC, message: "This recording is too long. Please keep it shorter.", retryAudio: false };
   }
   if (status === 429 || /too many requests/i.test(message)) {
-    return { kind: ERROR_KINDS.GENERIC, message: "Too many tries. Please wait a moment.", retryAudio: false };
+    return { kind: ERROR_KINDS.RATE_LIMIT, message: "Too many tries. Please wait a moment.", retryAudio: true };
   }
   if (/microphone|permission|notallowed|denied|secure HTTPS|secure context|local network HTTP/i.test(message)) {
     return { kind: ERROR_KINDS.MIC, message: friendlyError(error, "Microphone access needed."), retryAudio: false };

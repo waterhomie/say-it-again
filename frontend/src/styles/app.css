@@ -231,7 +231,19 @@ ul, ol { padding: 0; list-style: none; }
 .band p:last-child { font-size: 14px; line-height: 1.5; color: var(--ev-neutral); }
 .raw-report { white-space: pre-wrap; font-family: var(--ev-sans); font-size: 13.5px; line-height: 1.55; background: var(--ev-card); border: 1px solid var(--ev-line); border-radius: var(--ev-radius); padding: 14px; }
 .disclaimer { font-size: 12.5px; color: var(--ev-text-2); text-align: center; }
-.spinner { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ev-ink-line); border-top-color: var(--ev-ember-1); animation: ev-spin 0.9s linear infinite; margin-top: 30vh; }
+.first-fixes, .retake-summary, .retake-history, .session-answers { overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+.retake-history { margin-top: 16px; order: 3; }
+.retake-summary details, .retake-note, .session-answers { border-top: 1px solid var(--ev-line); }
+.retake-summary summary, .session-answers summary { cursor: pointer; min-height: 44px; padding-top: 12px; color: var(--ev-indigo); font-weight: 650; }
+.retake-summary details > .serif { margin: 6px 0 12px; }
+.retake-note { padding-top: 12px; display: grid; gap: 6px; }
+.retake-note + .retake-note { margin-top: 8px; }
+.retake-highlight, .retake-remaining { display: grid; gap: 6px; padding: 14px; border-radius: 12px; }
+.retake-highlight { background: var(--ev-mint-soft); }
+.retake-highlight .serif, .first-fixes .serif { font-size: 18px; }
+.retake-highlight strong, .retake-highlight b, .retake-summary .applied, .retake-note .applied, .first-fixes strong { color: var(--ev-mint); }
+.retake-remaining { background: var(--ev-amber-soft); }
+.retake-remaining strong, .retake-note .needed { color: var(--ev-amber); }
 
 /* ---------- overlays ---------- */
 .overlay::backdrop { background: transparent; }

@@ -51,7 +51,7 @@
     animation-delay: 45ms; animation-fill-mode: backwards;
   }
   .coach .answer-copy, .coach .transcript .tabs, .coach .player, .coach .comparison-body,
-  .coach .mark-key, .recap-loading .call-body { animation: fade-in 180ms ease-out; }
+  .coach .mark-key { animation: fade-in 180ms ease-out; }
   .coach .feedback-lines i { animation: thinking 1.5s ease-in-out infinite; }
   .coach .feedback-lines i:nth-child(2) { animation-delay: 120ms; }
   .coach .feedback-lines i:last-child { animation-delay: 240ms; }

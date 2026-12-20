@@ -2,17 +2,18 @@ import { useState } from "react";
 import { hasMarks, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
 import { MarkedText, TranscriptSheet } from "../TranscriptSheet.jsx";
 import { MarkingScreen } from "./MarkingScreen.jsx";
+import { RetakeHistory } from "../RetakeProgress.jsx";
 import { Chip, Icon, Modal } from "../ui.jsx";
 import { speakableText } from "../../utils/sessionView.js";
 import { Clara, CoachActions, Listen, Recording, Ribbons, useReviewAudio } from "../CoachLayout.jsx";
 
-export function FixCard({ fix, onListen }) {
+export function FixCard({ fix, onListen, partial = false }) {
   if (fix?.label !== "Top fix") return null;
   return (
-    <section className="fix panel" data-testid="top-fix">
+    <section className="fix panel" data-testid={partial ? "quick-check" : "top-fix"}>
       <div className="flex">
-        <h2 className="eyebrow"><Icon name="target" /> Top fix</h2>
-        <Listen text={fix.listen} onListen={onListen} label="the better phrase" />
+        <h2 className="eyebrow"><Icon name="target" /> {partial ? "Quick check" : "Top fix"}</h2>
+        {!partial && <Listen text={fix.listen} onListen={onListen} label="the better phrase" />}
       </div>
       {fix.to ? (
         <h3>
@@ -25,9 +26,11 @@ export function FixCard({ fix, onListen }) {
   );
 }
 
-export function ReviewBody({ turn, audio, clip, pending, children }) {
+export function ReviewBody({ turn, audio, clip, pending, partial, children }) {
   const { feedback, answer, source } = turn;
-  const marks = hasMarks(feedback);
+  // A partial fix belongs on the card. Wait for the full diff before
+  // switching the learner's transcript to Changes.
+  const marks = !partial && hasMarks(feedback);
   const natural = feedback?.natural_version?.trim();
   const player = audio?.listening;
   const playing = player?.text && player.text === speakableText(natural) && player.status !== "pending";
@@ -90,7 +93,7 @@ export function ReviewBody({ turn, audio, clip, pending, children }) {
         {!feedback?.available ? (
           <p className="notice">Feedback isn’t available for this answer. Your answer was saved.</p>
         ) : !fix && !marks && !natural && !tip && <p className="notice">No specific correction was suggested for this answer.</p>}
-        <FixCard fix={fix} onListen={audio?.listen} />
+        <FixCard fix={fix} onListen={audio?.listen} partial={partial} />
         {tip && (
           <section className={feedback.content_tip || fix?.label !== "Top fix" ? "suggestion priority" : "suggestion"}>
             <div className="byline"><Icon name="light" /> {feedback.content_tip
@@ -107,7 +110,7 @@ export function ReviewBody({ turn, audio, clip, pending, children }) {
 
 export function ReviewScreen({ turn, controller, actions, continuation, checking, interrupted }) {
   const audio = useReviewAudio(controller);
-  const pending = checking && <MarkingScreen turnId={turn.id} interrupted={interrupted} />;
+  const pending = checking && <MarkingScreen turn={turn} interrupted={interrupted} />;
   return (
     <>
       <section className="banner">
@@ -116,12 +119,15 @@ export function ReviewScreen({ turn, controller, actions, continuation, checking
         <h1>{turn.question}</h1>
         {!checking && <Listen text={turn.question} onListen={audio.listen} label="the question" />}
       </section>
-      <ReviewBody turn={turn} audio={audio} pending={pending}
-        clip={checking || actions.preparing ? null : controller.recordings.first}>
+      <ReviewBody turn={turn} audio={audio} pending={pending} partial={actions.preparing === "feedback"}
+        clip={controller.recordings.first}>
         {!checking && (actions.preparing
-          ? <footer className="dock byline" role="status" data-testid="preparing-next">Clara is preparing your next question…</footer>
+          ? <footer className="dock byline" role="status" data-testid="preparing-next">
+              {actions.preparing === "feedback" ? "Finishing your feedback…" : "Preparing your next question…"}
+            </footer>
           : <CoachActions {...actions} />)}
       </ReviewBody>
+      {!checking && <RetakeHistory turn={turn} />}
     </>
   );
 }
@@ -146,6 +152,7 @@ export function ReadOnlyReviewSheet({ turns, index, part, onClose, swipe, step, 
             {turns.length > 1 ? <h3 className="kicker">{i === 0 ? "Main answer" : "Continuation"}</h3> : null}
             {i > 0 && <h3 className="serif">{turn.question}</h3>}
             <div className={desktop ? "coach history-wide" : "coach history-coach"}><ReviewBody turn={turn} /></div>
+            <RetakeHistory turn={turn} />
           </section>
         ))}
       </div>

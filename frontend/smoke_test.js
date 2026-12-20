@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import "./speech_playback_test.js";
 import "./audio_silence_test.js";
+import "./recap_request_test.js";
 import { readFileSync } from "node:fs";
 
-import { buildReport, fetchRuntimeDiagnostics, healthCheck, REPORT_TIMEOUT_MS, sendAnswer, sendTelemetryEvent, synthesizeSpeech, TTS_TIMEOUT_MS } from "./src/api.js";
+import { buildReport, fetchRuntimeDiagnostics, healthCheck, ANSWER_TIMEOUT_MS, REPORT_TIMEOUT_MS, sendAnswer, sendTelemetryEvent, synthesizeSpeech, TTS_TIMEOUT_MS } from "./src/api.js";
 import { browserSpeechTranscriptionIsSupported } from "./src/browserSpeechTranscriber.js";
 import { createAnswerRecorder } from "./src/recorder.js";
 import { STORAGE_KEY } from "./src/config/appConfig.js";
@@ -33,6 +34,9 @@ import { endSessionPlan } from "./src/utils/endSession.js";
 import { previewLevels } from "./src/utils/audioSilence.js";
 import { shouldReview, reviewForWorkspace, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips, retakePayload } from "./src/utils/feedbackView.js";
 import { parseReport } from "./src/utils/reportView.js";
+import { attemptsFor, retakeProgress } from "./src/utils/retakeProgress.js";
+import { answerFacts } from "./src/utils/feedbackView.js";
+import { buildPracticeRecordText } from "./src/utils/downloads.js";
 import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
 import { reviewSwipeStep, reviewWheelStep } from "./src/hooks/useReviewSwipe.js";
@@ -282,6 +286,26 @@ function assertReportParsing() {
   ].join("\n"));
   assert.deepEqual(examples.examples, [{ original: "It is not available.", better: "It isn't available." }]);
   assert.equal(examples.evidence, "1 scored answer, 12 words.");
+  for (const text of [
+    "## Session statistics\n## Session learning summary\n**Evidence used:** 1 answer (0 recorded, 1 typed), 20 words.",
+    "## Overall band estimate\nThe AI scoring model was temporarily unavailable, so this rule-based fallback uses the saved raw answers and timing data only.\n**Estimated band range:** around 5.5-6.0, pending human/model review\n## Session learning summary\n**Evidence used:** 1 scored answers, 20 words.\n**Next-session focus:** Complete Part 3.",
+  ]) {
+    const stats = parseReport(text);
+    assert.equal(stats.statisticsOnly, true);
+    assert.match(stats.evidence, /^1 answer\b.*20 words/);
+    assert.equal(stats.band, "");
+    assert.equal(stats.oneThing, "");
+    assert.doesNotMatch(buildPracticeRecordText({}, text), /5\.5-6\.0|scored answers|Complete Part 3/);
+  }
+  const personal = parseReport([
+    "## Answer feedback", "1. Check agreement in answer 1.",
+    "## Session learning summary", "**Next-session focus:** In answer 1, try “people are” instead of “people is”.",
+    "**Practice reminder:** Repeat the correction from answer 1 in a new sentence.",
+  ].join("\n"));
+  assert.match(personal.oneThing, /people are/);
+  assert.deepEqual(personal.problems, ["Check agreement in answer 1."]);
+  assert.equal(personal.reminder, "Repeat the correction from answer 1 in a new sentence.");
+  assert.doesNotMatch(personal.reminder, /people/);
   assert.equal(parseReport("plain text").ok, false);
 }
 
@@ -300,7 +324,19 @@ function assertReducerFlow() {
   assert.equal(pending.turn.feedback, undefined);
   const preview = { id: "p3", phase: "part3", feedback: PRACTICE_FEEDBACK };
   const streamed = { ...state, marking: { ...state.marking, phase: "part3", turn: preview } };
-  assert.deepEqual(reviewForWorkspace(streamed), { turn: preview, preparing: true });
+  assert.deepEqual(reviewForWorkspace(streamed), { turn: preview, preparing: "question" });
+  const firstFix = { ...streamed, marking: { ...streamed.marking, partial: true } };
+  assert.deepEqual(reviewForWorkspace(firstFix), { turn: preview, preparing: "feedback" });
+  assert.equal(reviewForWorkspace({ ...firstFix, trainingMode: "mock" }), null);
+  assert.equal(reviewForWorkspace({ ...firstFix, marking: { ...firstFix.marking, transcript: "A different answer." } }).checking, true);
+  const snapshot = buildSessionSnapshot(firstFix);
+  assert.equal(snapshot.pendingAnswer.answer, firstFix.marking.transcript);
+  assert.equal(snapshot.turns.length, 0);
+  assert.equal(snapshot.reviewTurnId, null);
+  const interrupted = appReducer(firstFix, answerFailed({ kind: ERROR_KINDS.CONNECTION }, snapshot.pendingAnswer));
+  assert.equal(reviewForWorkspace(interrupted).checking, true);
+  assert.equal(reviewForWorkspace(interrupted).turn.feedback, undefined);
+  assert.equal(interrupted.pendingAnswer.answer, firstFix.marking.transcript);
   assert.equal(streamed.turns.length, 0, "preview isn't saved as a second turn");
   assert.equal(reviewForWorkspace({ ...streamed, busy: "" }).turn.feedback, undefined, "hide interrupted previews");
   const next = session({ part1_index: 2, current_question: "When do you listen?" });
@@ -333,7 +369,7 @@ function assertReducerFlow() {
   assert.equal(failed.retake.text, state.retake.text);
   const compared = appReducer(state, retakeComparison("check1", "ready", { change: "improved" }));
   assert.equal(compared.session, state.session);
-  assert.equal(compared.turns, state.turns);
+  assert.equal(compared.turns[0].retakes[0].comparison.change, "improved");
   assert.equal(appReducer(initialState, restored(buildSessionSnapshot(compared))).retake.comparison.change, "improved");
   assert.equal(state.screen, SCREENS.RETAKE);
   assert.equal(state.session.part1_index, 2, "retake must not advance the session");
@@ -342,7 +378,9 @@ function assertReducerFlow() {
   assert.equal(state.turns[0].attemptCount, 1);
   const third = appReducer(appReducer(state, retakeStarted("t1")), retakeDone("t1", "Jazz is great.", null, "text"));
   assert.equal(third.turns[0].attemptCount, 2);
-  assert.equal(appReducer(third, retakeComparison("check1", "ready", {})), third);
+  const earlier = appReducer(third, retakeComparison("check1", "ready", { change: "similar" }));
+  assert.equal(earlier.retake, third.retake);
+  assert.equal(earlier.turns[0].retakes[0].comparison.change, "similar");
   assert.equal(third.turns[0].answer, turn.answer);
   assert.equal(third.session, state.session);
   state = appReducer(state, nextQuestion());
@@ -486,14 +524,19 @@ function assertEarlyEndPlans() {
 
 async function assertProgressiveAnswer() {
   installWindow();
-  const data = { session: session({ practice_mode: true, phase: "part3" }), answer: "It’s helpful.", source: "text" };
-  const review = { coaching: true, available: true, content_tip: "Explain why it’s helpful." };
+  const data = { session: session({ practice_mode: true, phase: "part3" }), answer: "I very like it.", source: "text" };
+  const review = { coaching: true, available: true, correction: PRACTICE_FEEDBACK.correction, content_tip: "Explain why it’s helpful." };
   const final = { session: { ...data.session, part3_index: 1 }, feedback: review };
   const headers = { "Content-Type": "application/x-ndjson" };
-  let received = 0;
+  const first = { coaching: true, available: true, correction: PRACTICE_FEEDBACK.correction };
+  const partial = { review: { ...first, natural_version: "Not yet verified." }, partial: true };
+  const received = [];
   globalThis.fetch = async (_, opts) => {
     assert.equal(opts.headers.Accept, "application/x-ndjson");
-    const records = [JSON.stringify({ review }), JSON.stringify({ review }), JSON.stringify({ answer: final })];
+    const records = [
+      { review: { ...first, correction: null }, partial: true }, { review: { ...first, available: false }, partial: true },
+      partial, partial, { review }, partial, { review }, { answer: final },
+    ].map(event => JSON.stringify(event));
     return new Response(new ReadableStream({
       start(c) {
         const bytes = new TextEncoder().encode(records.join("\n"));
@@ -504,18 +547,50 @@ async function assertProgressiveAnswer() {
       },
     }), { headers });
   };
-  const result = await sendAnswer(data, early => {
-    assert.deepEqual(early, review);
-    received++;
-  });
-  assert.equal(received, 1);
+  const result = await sendAnswer(data, (feedback, isPartial) => received.push([feedback, isPartial]));
+  assert.deepEqual(received, [[first, true], [review, false]]);
   assert.deepEqual(result, final);
+
+  for (const phase of ["part1", "part2_long", "part2_followup"]) {
+    const fixes = [];
+    globalThis.fetch = async (_, opts) => {
+      assert.equal(opts.headers.Accept, "application/x-ndjson");
+      return new Response(JSON.stringify(partial) + "\n" + JSON.stringify({ answer: final }), { headers });
+    };
+    await sendAnswer({ ...data, session: session({ phase }) }, feedback => fixes.push(feedback));
+    assert.deepEqual(fixes, [first]);
+  }
+  for (const settings of [{ practice_mode: false }, { phase: "identity" }]) {
+    globalThis.fetch = async (_, opts) => {
+      assert.equal(opts.headers.Accept, undefined);
+      return new Response(JSON.stringify(partial) + "\n" + JSON.stringify({ answer: final }), { headers });
+    };
+    await sendAnswer({ ...data, session: session(settings) }, () => assert.fail("No coaching previews outside Practice"));
+  }
   for (const tail of ["", '{"error":"answer_failed"}', '{"answer":']) {
-    globalThis.fetch = async () => new Response(JSON.stringify({ review }) + "\n" + tail, { headers });
-    await assert.rejects(sendAnswer(data, () => {}), /not reachable/);
+    globalThis.fetch = async () => new Response(JSON.stringify(partial) + "\n" + tail, { headers });
+    await assert.rejects(sendAnswer(data, () => {}), tail.includes("answer_failed")
+      ? { name: "AnswerInterruptedError" } : /not reachable/);
   }
   globalThis.fetch = async () => new Response(JSON.stringify(final), { headers: { "Content-Type": "application/json" } });
   assert.deepEqual(await sendAnswer(data, () => assert.fail("Old backend must not emit a partial result")), final);
+
+  // A first fix must not cancel or restart the deadline for the final answer.
+  let expire;
+  window.setTimeout = (callback, ms) => {
+    assert.equal(ms, ANSWER_TIMEOUT_MS);
+    expire = callback;
+  };
+  window.clearTimeout = () => { expire = null; };
+  globalThis.fetch = async (_, { signal }) => new Response(new ReadableStream({
+    start(stream) {
+      stream.enqueue(new TextEncoder().encode(JSON.stringify(partial) + "\n"));
+      signal.addEventListener("abort", () => stream.error(signal.reason));
+    },
+  }), { headers });
+  await assert.rejects(sendAnswer(data, () => expire()), { name: "TimeoutError" });
+  assert.equal(expire, null);
+  installWindow();
 }
 
 async function assertReportDeadline() {
@@ -570,12 +645,14 @@ async function assertApiErrorMapping() {
   setNavigator({ onLine: false });
   assert.equal(transcriptionRecovery(new Error("Failed to fetch")).kind, ERROR_KINDS.OFFLINE);
   setNavigator({ onLine: true });
-  assert.equal(transcriptionRecovery(Object.assign(new Error("Too many requests"), { status: 429 })).retryAudio, false);
+  const throttled = transcriptionRecovery(Object.assign(new Error("Too many requests"), { status: 429 }));
+  assert.equal(throttled.kind, ERROR_KINDS.RATE_LIMIT);
+  assert.equal(throttled.retryAudio, true, "the learner may retry the saved recording manually");
   assert.equal(friendlyError(new Error(INVALID_ANSWER_MESSAGE), "fallback"), INVALID_ANSWER_MESSAGE);
 
   let deadline;
   window.setTimeout = (_, ms) => { deadline = ms; };
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ session: session() }) });
   await sendAnswer({ session: session(), answer: "I like walking." });
   assert.equal(deadline, 90000);
   window.setTimeout = setTimeout;
@@ -632,6 +709,74 @@ async function assertLateMicrophonePermission() {
   }
 }
 
+function assertRetakeProgress() {
+  const turn = { id: "q1", phase: "part1", question: "Music?", answer: "I very like jazz.",
+    feedback: PRACTICE_FEEDBACK, source: "text", retakes: [] };
+  const start = { ...initialState, session: session(), turns: [turn], activeTurnId: turn.id, screen: SCREENS.REVIEW };
+  const attempt = (state, id, text) => appReducer(appReducer(state, retakeStarted(turn.id)),
+    retakeDone(turn.id, text, null, "text", id));
+  const report = state => retakeProgress(state.turns, state.trainingMode);
+  const reload = state => appReducer(initialState, restored(JSON.parse(JSON.stringify(buildSessionSnapshot(state)))));
+  const improved = { change: "improved", coverage: "direct", focus: "resolved",
+    evidence: "really like", observation: "You fixed the word order." };
+  const first = attempt(start, "slow", "I really like jazz.");
+  assert.equal(report(first).fixed.length, 0, "do not grade local word matches");
+  const next = appReducer(first, nextQuestion());
+  const pending = reload(next);
+  assert.equal(pending.retake, null);
+  assert.equal(report(pending).entries[0].latest.status, "interrupted");
+  const arrived = appReducer(next, retakeComparison("slow", "ready", improved));
+  assert.equal(arrived.screen, SCREENS.EXAM);
+  assert.equal(arrived.retake, null);
+  assert.equal(arrived.session, start.session, "retakes never enter the scored session");
+  assert.equal(report(reload(arrived)).highlight.latest.after, "I really like");
+  assert.equal(report(reload(arrived)).total, 1);
+  const saved = buildPracticeRecordText(arrived.session, "Test report", arrived.turns);
+  assert.match(saved, /Total retakes: 1/);
+  assert.match(saved, /You fixed the word order/);
+  assert.match(saved, /Candidate answers: 0/);
+  assert.equal(retakeProgress(arrived.turns, "mock"), null);
+  assert.doesNotMatch(buildPracticeRecordText(session({ practice_mode: false }), "", arrived.turns), /Total retakes/);
+
+  const second = attempt(first, "fast", "I very like jazz and pop.");
+  const newer = appReducer(second, retakeComparison("fast", "ready",
+    { ...improved, change: "similar", focus: "remaining", evidence: "very like" }));
+  const recap = appReducer(appReducer(newer, nextQuestion()), reportRequested());
+  const late = appReducer(recap, retakeComparison("slow", "ready", improved));
+  assert.equal(late.screen, SCREENS.RECAP);
+  assert.equal(late.reportStatus, "loading");
+  assert.equal(report(late).total, 2);
+  assert.equal(report(late).fixed.length, 0, "an older success cannot hide a repeated mistake");
+  assert.equal(report(late).remaining[0].latest.before, "I very like");
+  assert.equal(attemptsFor(late.turns[0])[0].result.observation, improved.observation);
+  assert.equal(appReducer(late, retakeComparison("slow", "failed")), late);
+  const home = appReducer(late, goHome());
+  assert.equal(appReducer(home, retakeComparison("slow", "ready", improved)), home);
+
+  const retry = appReducer(reload(first), retakeComparison("slow", "pending"));
+  const ready = appReducer(retry, retakeComparison("slow", "ready", improved));
+  assert.equal(report(ready).total, 1);
+  const legacy = { ...ready, turns: [{ ...turn, retakes: [{ text: ready.retake.text, source: "text" }] }] };
+  assert.equal(report(reload(legacy)).fixed.length, 1, "restore comparison from old active snapshot");
+  assert.equal(report(reload({ ...legacy, retake: null })).fixed.length, 0);
+  const third = attempt(newer, "other", "I love jazz but he like pop.");
+  const mixed = appReducer(third, retakeComparison("other", "ready", { ...improved, focus: "rephrased",
+    change: "mixed", evidence: "I love jazz", new_error: "he like", correction: "he likes" }));
+  assert.equal(report(mixed).fixed.length, 1);
+  assert.equal(report(mixed).remaining[0].latest.result.new_error, "he like");
+  const fourth = attempt(mixed, null, turn.answer);
+  assert.equal(report(fourth).total, 4);
+  assert.deepEqual(attemptsFor(fourth.turns[0]).map(item => item.number), [3, 4, 5]);
+  assert.equal(report(fourth).fixed.length, 0);
+  assert.equal(appReducer(fourth, retakeComparison("slow", "ready", improved)), fourth);
+  assert.equal(report(appReducer(first, retakeComparison("slow", "failed"))).fixed.length, 0);
+  assert.equal(report(appReducer(first, retakeComparison("slow", "ready", { ...improved, evidence: "fiction" }))).fixed.length, 0);
+
+  assert.equal(answerFacts({ answer: "Um I like it", source: "text" }), "4 words");
+  assert.equal(answerFacts({ answer: "Um I like it", source: "audio", duration: 3.6 }), "4 words · 4s · 1 possible hesitation");
+}
+
+assertRetakeProgress();
 await assertLateMicrophonePermission();
 await assertProgressiveAnswer();
 await assertReportDeadline();
@@ -646,4 +791,5 @@ assertRefreshRecovery();
 assertEarlyEndPlans();
 assertBrowserGuards();
 
+await import("./answer_recovery_test.js");
 console.log("Frontend smoke test passed");

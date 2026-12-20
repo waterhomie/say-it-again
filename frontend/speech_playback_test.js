@@ -72,6 +72,7 @@ function createPlaybackHarness({ sound = false, synthesise } = {}) {
     },
     setBlocked(value) { blocked = value; },
     finish() { audio.onended(); },
+    decodeError() { audio.onerror(); },
   };
 }
 
@@ -201,6 +202,20 @@ for (const cancel of [false, true]) {
   await h.render().playPendingSpeech();
   assert.equal(h.render().speechState.status, "playing");
   assert.equal(h.requests.length, 1);
+}
+
+// A corrupt clip must be evicted. A subsequent manual retry can fetch a fresh one.
+{
+  const h = createPlaybackHarness();
+  const play = h.render().playSpeech(naturalText, "", { manual: true });
+  h.resolveUnlock();
+  await play;
+  h.decodeError();
+  assert.equal(h.render().speechState.status, "");
+  assert.equal(h.errors.at(-1), "Voice unavailable");
+  await h.render().playSpeech(naturalText, "", { manual: true });
+  assert.equal(h.requests.length, 2);
+  assert.equal(h.render().speechState.status, "playing");
 }
 
 console.log("Speech playback unlock and Natural version regression checks passed.");
