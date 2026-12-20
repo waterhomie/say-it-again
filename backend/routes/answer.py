@@ -3,17 +3,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from concurrent.futures import Future
-from hashlib import sha256
-from threading import Lock
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from ..core import config
+from ..core.inflight import share_pending
 from ..core.payload_limits import enforce_payload_limits
-from ..core.rate_limit import enforce_rate_limit
+from ..core.rate_limit import client_key, enforce_rate_limit
 from ..engine import process_answer_detailed
+from ..feedback_preview import preview_observer
+from ..quick_check import quick_check
 from ..retake_service import compare_attempts
 from ..schemas import AnswerFeedback, AnswerRequest, AnswerResponse, RetakeComparison, RetakeRequest
 
@@ -21,11 +22,6 @@ from ..schemas import AnswerFeedback, AnswerRequest, AnswerResponse, RetakeCompa
 router = APIRouter(prefix="/api", tags=["answer"])
 logger = logging.getLogger("uvicorn.error")
 INVALID_ANSWER_MESSAGE = "No clear answer was detected. Please answer in words or try recording again."
-
-# A refresh can resend the exact same session while its first request is still
-# running. Share only in-flight work in this worker, never cache answer history.
-_inflight: dict[bytes, Future[AnswerResponse]] = {}
-_inflight_lock = Lock()
 
 
 def answer_has_language_content(answer: str) -> bool:
@@ -41,7 +37,8 @@ def compare_retake(body: RetakeRequest, request: Request) -> RetakeComparison:
             raise HTTPException(status_code=422, detail=INVALID_ANSWER_MESSAGE)
     if not body.question.strip() or body.first_answer.strip() == body.latest_answer.strip():
         raise HTTPException(status_code=422, detail="Provide a question and two different answers.")
-    result = compare_attempts(body)
+    # Unlike an answer or report, a comparison has no session ID.
+    result = share_pending(body, lambda: compare_attempts(body), scope=client_key(request))
     if result is None:
         raise HTTPException(status_code=503, detail="Clara couldn't compare these answers.")
     return result
@@ -57,7 +54,8 @@ def answer_question(request_body: AnswerRequest, request: Request) -> AnswerResp
     if not answer_has_language_content(answer):
         raise HTTPException(status_code=422, detail=INVALID_ANSWER_MESSAGE)
     session = request_body.session
-    if (session.practice_mode and session.phase == "part3" and request is not None
+    if (session.practice_mode and session.phase in {"part1", "part2_long", "part2_followup", "part3"}
+            and request is not None
             and request.headers.get("accept") == "application/x-ndjson"):
         return StreamingResponse(
             _stream_answer(request_body, answer), media_type="application/x-ndjson",
@@ -72,26 +70,39 @@ async def _stream_answer(body: AnswerRequest, answer: str):
     events = asyncio.Queue()
     started = time.perf_counter()
 
-    def publish(review: AnswerFeedback):
-        loop.call_soon_threadsafe(events.put_nowait, review)
+    def publish(review: AnswerFeedback, partial: bool = False):
+        loop.call_soon_threadsafe(events.put_nowait, (partial, review))
+
+    hint = quick_check(body, answer)
+    observer = None
+    if config.FEEDBACK_STREAMING and not hint:
+        observer = preview_observer(body, answer, lambda review: publish(review, partial=True))
 
     async def finish():
         try:
-            result = await run_in_threadpool(_shared_answer, body, answer, publish)
+            result = await run_in_threadpool(_shared_answer, body, answer, publish, observer)
         except Exception:
-            logger.error("Part 3 answer could not finish")
+            logger.error("Practice answer could not finish")
             result = None
-        events.put_nowait(result)
+        events.put_nowait((False, result))
 
     work = asyncio.create_task(finish())
     try:
-        event = await events.get()
-        if isinstance(event, AnswerFeedback):
-            if not work.done():
-                logger.info("Part 3 review ready: duration_ms=%d", (time.perf_counter() - started) * 1000)
-                yield '{"review":' + event.model_dump_json() + '}\n'
-            event = await events.get()
-        if event is None:
+        if hint:
+            yield '{"partial":true,"review":' + hint.model_dump_json() + '}\n'
+        while True:
+            partial, event = await events.get()
+            if not isinstance(event, AnswerFeedback):
+                break
+            if work.done():
+                continue  # The final result is already queued.
+            logger.info("Practice review ready: partial=%s duration_ms=%d",
+                        partial, (time.perf_counter() - started) * 1000)
+            label = '{"partial":true,"review":' if partial else '{"review":'
+            yield label + event.model_dump_json() + '}\n'
+        # A transport failure is retryable even when the first chunk never
+        # arrived. A clarification has no coaching and remains a valid turn.
+        if event is None or (event.feedback and event.feedback.coaching and not event.feedback.available):
             yield '{"error":"answer_failed"}\n'
         else:
             yield '{"answer":' + event.model_dump_json() + '}\n'
@@ -99,27 +110,11 @@ async def _stream_answer(body: AnswerRequest, answer: str):
         await work
 
 
-def _shared_answer(request_body: AnswerRequest, answer: str, on_review=None) -> AnswerResponse:
-    key = sha256(request_body.model_dump_json().encode()).digest()
-    with _inflight_lock:
-        pending = _inflight.get(key)
-        if pending is None:
-            future = _inflight[key] = Future()
-    if pending is not None:
-        return pending.result()
-    try:
-        result = _process_answer(request_body, answer, on_review)
-        future.set_result(result)
-        return result
-    except BaseException as exc:
-        future.set_exception(exc)
-        raise
-    finally:
-        with _inflight_lock:
-            _inflight.pop(key, None)
+def _shared_answer(request_body: AnswerRequest, answer: str, on_review=None, on_prefix=None) -> AnswerResponse:
+    return share_pending(request_body, lambda: _process_answer(request_body, answer, on_review, on_prefix))
 
 
-def _process_answer(request_body: AnswerRequest, answer: str, on_review=None) -> AnswerResponse:
+def _process_answer(request_body: AnswerRequest, answer: str, on_review=None, on_prefix=None) -> AnswerResponse:
     started_at = time.perf_counter()
     result = process_answer_detailed(
         request_body.session,
@@ -127,6 +122,7 @@ def _process_answer(request_body: AnswerRequest, answer: str, on_review=None) ->
         source=request_body.source,
         duration=request_body.duration,
         on_review=on_review,
+        on_prefix=on_prefix,
     )
     session = result.session
     elapsed_ms = int((time.perf_counter() - started_at) * 1000)

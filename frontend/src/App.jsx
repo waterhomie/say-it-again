@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DESKTOP_QUERY, MEMO_KEY, PART2_MAX_SECONDS, STORAGE_KEY } from "./config/appConfig.js";
 import { useAnswerRecording } from "./hooks/useAnswerRecording.js";
@@ -11,6 +11,7 @@ import {
 } from "./hooks/useBrowserEffects.js";
 import { useExamController } from "./hooks/useExamController.js";
 import { useReviewSwipe } from "./hooks/useReviewSwipe.js";
+import { useSessionSnapshot } from "./hooks/useSessionSnapshot.js";
 import { useSpeechPlayback } from "./hooks/useSpeechPlayback.js";
 import { cueCardShown, patch, restored, setError } from "./state/actions.js";
 import { appReducer } from "./state/appReducer.js";
@@ -24,9 +25,10 @@ import { SessionWorkspace } from "./components/SessionWorkspace.jsx";
 import { RecapScreen } from "./components/screens/RecapScreen.jsx";
 import { ReadOnlyReviewSheet } from "./components/screens/ReviewScreen.jsx";
 import { loadMemo } from "./utils/memo.js";
+import { parseReport } from "./utils/reportView.js";
 import { getPageEnvironment } from "./utils/runtimeDiagnostics.js";
 import { ERROR_KINDS } from "./utils/errors.js";
-import { buildSessionSnapshot, clearSavedSession, hasSavedWork, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./utils/sessionStorage.js";
+import { buildSessionSnapshot, clearSavedSession, hasSavedWork, saveSessionSnapshot } from "./utils/sessionStorage.js";
 import { displayQuestion, isSessionComplete, reviewHistoryFor, progressReviewDisabled, reviewableTurnsForProgress } from "./utils/sessionView.js";
 import { endSessionPlan } from "./utils/endSession.js";
 
@@ -37,10 +39,7 @@ export default function App() {
   const [memo, setMemo] = useState(() => loadMemo(MEMO_KEY));
   const [reviewSelection, setReviewSelection] = useState(null);
   const dismissReview = useRef(null);
-  const [resume, setResume] = useState(() => {
-    const saved = loadSavedSession(STORAGE_KEY);
-    return saved?.session ? saved : null;
-  });
+  const [resume, setResume] = useSessionSnapshot(state);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const online = useOnlineStatus();
   const environment = useMemo(() => getPageEnvironment(), []);
@@ -102,13 +101,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep a device-local snapshot so a refresh can resume the session.
-  useLayoutEffect(() => {
-    if (!state.session) return;
-    saveSessionSnapshot(STORAGE_KEY, snapshotForStorage(state, resume));
-  }, [resume, state.session, state.turns, state.trainingMode, state.practiceType, state.report, state.screen,
-    state.activeTurnId, state.marking, state.busy, state.pendingAnswer, state.draftText,
-    state.retake, state.sheet, state.nextSpeech, state.prepEndsAt, state.part2Started, state.prepPending]);
 
   // Offline: auto-retry the saved answer when the connection comes back.
   useEffect(() => {
@@ -181,13 +173,15 @@ export default function App() {
   ) : null;
 
   const goHome = useCallback(() => {
-    if (!state.report && state.session) {
+    if (state.session && (!state.report || parseReport(state.report).statisticsOnly)) {
       setResume(buildSessionSnapshot(state));
     } else {
       clearSavedSession(STORAGE_KEY);
       setResume(null);
     }
-    controller.resetSession();
+    controller.resetSession(state.reportStatus === "loading" ? (report) => {
+      setResume(saved => saved?.session === state.session ? { ...saved, report: report || saved.report } : saved);
+    } : null);
   }, [controller, state]);
 
   const confirmEnd = useCallback((options) => {
@@ -261,12 +255,15 @@ export default function App() {
         state={state}
         memo={memo}
         resume={resume}
+        waiting={controller.reportStartedAt(resume?.session) != null}
         onRetryBank={controller.loadQuestionBank}
         onChange={(values) => dispatch(patch(values))}
         onStart={() => showSetup(SCREENS.CALL)}
         onResume={() => {
           dispatch(restored(resume));
-          if (resume.atRecap && !resume.report) void controller.requestReportFor(resume.session);
+          if (resume.atRecap && (!resume.report || controller.reportStartedAt(resume.session) != null)) {
+            controller.requestReportFor(resume.session);
+          }
           setResume(resume.previous || null);
         }}
         onOpenSettings={() => openSheet("settings")}
@@ -277,6 +274,7 @@ export default function App() {
   } else if (state.screen === SCREENS.RECAP) {
     content = (
       <RecapScreen
+        startedAt={controller.reportStartedAt(state.session)}
         desktop={desktop}
         state={state}
         onRetry={() => controller.requestReportFor(state.session)}

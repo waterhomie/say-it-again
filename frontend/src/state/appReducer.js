@@ -26,6 +26,22 @@ const SESSION_RESET = {
   sheet: "",
 };
 
+// Old snapshots stored the comparison only on the open retake. Attach it to
+// that exact attempt, and never restart a paid request after a refresh.
+function restoreTurns(snapshot) {
+  const active = snapshot.retake;
+  return (Array.isArray(snapshot.turns) ? snapshot.turns : []).map(turn => {
+    if (!turn.retakes?.length) return turn;
+    const retakes = turn.retakes.map((item, i) => {
+      const legacy = !item.comparisonId && active?.turnId === turn.id
+        && i === turn.retakes.length - 1 && active.text === item.text;
+      const attempt = legacy ? { ...item, ...active } : item;
+      return attempt.comparisonStatus === "pending" ? { ...attempt, comparisonStatus: "interrupted" } : attempt;
+    });
+    return { ...turn, retakes };
+  });
+}
+
 export function appReducer(state = initialState, action) {
   switch (action.type) {
     case ACTIONS.PATCH:
@@ -34,7 +50,7 @@ export function appReducer(state = initialState, action) {
     case ACTIONS.RESTORED: {
       const snapshot = action.snapshot || {};
       if (!snapshot.session) return state;
-      const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
+      const turns = restoreTurns(snapshot);
       const review = turns.find((turn) => turn.id === snapshot.reviewTurnId && shouldReview(snapshot.trainingMode || state.trainingMode, turn));
       const saved = review && snapshot.retake?.turnId === review.id ? snapshot.retake : null;
       // Never resubmit a paid comparison on page load.
@@ -157,7 +173,10 @@ export function appReducer(state = initialState, action) {
 
     case ACTIONS.RETAKE_DONE: {
       if (state.retake?.turnId !== action.turnId || state.retake.text) return state;
-      const attempt = { text: action.text, duration: action.duration, source: action.source };
+      const attempt = {
+        text: action.text, duration: action.duration, source: action.source,
+        comparisonId: action.comparisonId, comparisonStatus: action.comparisonId ? "pending" : "local",
+      };
       const turns = state.turns.map((turn) => (turn.id === action.turnId
         ? { ...turn, attemptCount: (turn.attemptCount ?? turn.retakes?.length ?? 0) + 1, retakes: [...(turn.retakes || []), attempt].slice(-3) }
         : turn));
@@ -165,15 +184,29 @@ export function appReducer(state = initialState, action) {
         ...state,
         turns,
         draftText: "",
-        retake: { turnId: action.turnId, ...attempt, comparisonId: action.comparisonId,
-          comparisonStatus: action.comparisonId ? "pending" : "local" },
+        retake: { turnId: action.turnId, ...attempt },
         screen: SCREENS.RETAKE,
       };
     }
 
-    case ACTIONS.RETAKE_COMPARISON:
-      if (!action.comparisonId || state.retake?.comparisonId !== action.comparisonId) return state;
-      return { ...state, retake: { ...state.retake, comparisonStatus: action.status, comparison: action.result } };
+    case ACTIONS.RETAKE_COMPARISON: {
+      // Next, another retake or a recap can be open when the request finishes.
+      // The result belongs to one attempt only, never to the live exam session.
+      const id = action.comparisonId;
+      if (!id) return state;
+      const turn = state.turns.find(item => item.retakes?.some(attempt => attempt.comparisonId === id));
+      const attempt = turn?.retakes.find(item => item.comparisonId === id);
+      if (!attempt) return state;
+      const retry = action.status === "pending";
+      if (retry ? !["interrupted", "failed"].includes(attempt.comparisonStatus) : attempt.comparisonStatus !== "pending") return state;
+      const updated = { ...attempt, comparisonStatus: action.status, comparison: action.result };
+      const retakes = turn.retakes.map(item => item === attempt ? updated : item);
+      return {
+        ...state,
+        turns: state.turns.map(item => item === turn ? { ...turn, retakes } : item),
+        retake: state.retake?.comparisonId === id ? { turnId: turn.id, ...updated } : state.retake,
+      };
+    }
 
     case ACTIONS.REPORT_REQUESTED:
       return { ...state, busy: "report", error: null, reportStatus: "loading", screen: SCREENS.RECAP };

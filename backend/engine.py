@@ -58,6 +58,7 @@ def process_answer_detailed(
     duration: float | None = None,
     *,
     on_review: Callable[[AnswerFeedback], None] | None = None,
+    on_prefix: Callable[[str], bool] | None = None,
 ) -> ProcessedAnswer:
     phase = session.phase
     previous_question = session.current_question
@@ -103,7 +104,8 @@ def process_answer_detailed(
         adaptive = session.feedback_adaptation == "adaptive"
         profile = session.learner_support_profile
         result = coach_part1_answer(previous_question, answer, include_upgrade,
-                                    profile if adaptive else None, is_system_rewrite(session, answer), source)
+                                    profile if adaptive else None, is_system_rewrite(session, answer), source,
+                                    on_prefix=on_prefix)
         correction, expression_tip, upgraded_answer, feedback_available = result.feedback
         answer_kind = result.kind
         notes = result.notes
@@ -120,7 +122,7 @@ def process_answer_detailed(
             # Only the main request thread advances the session. Coaching uses
             # immutable inputs and need not wait for a dynamic follow-up.
             def review_part3():
-                fields, details = coach_spoken_answer_detailed(*args)
+                fields, details = coach_spoken_answer_detailed(*args, on_prefix=on_prefix)
                 review = make_feedback(fields, details)
                 if on_review and review.available:
                     on_review(review)
@@ -131,7 +133,7 @@ def process_answer_detailed(
                 part3_step = handle_part3_phase(session, answer, previous_question)
                 feedback_fields, notes, feedback = coaching.result()
         else:
-            feedback_fields, notes = coach_spoken_answer_detailed(*args)
+            feedback_fields, notes = coach_spoken_answer_detailed(*args, on_prefix=on_prefix)
         correction, expression_tip, upgraded_answer, feedback_available = feedback_fields
 
     if phase == "identity":

@@ -29,16 +29,12 @@ export function createBrowserSpeechTranscriber({ language = DEFAULT_LANGUAGE, on
 
   let recognition = null;
   let started = false;
-  let finalTranscript = "";
-  let interimTranscript = "";
+  let completed = "";
+  let failed = false;
   let stopResolver = null;
   let fallbackTimer = null;
 
-  function bestTranscript() {
-    return normalizeTranscript(finalTranscript || interimTranscript);
-  }
-
-  function resolveStop() {
+  function resolveStop(text = "") {
     if (fallbackTimer) {
       window.clearTimeout(fallbackTimer);
       fallbackTimer = null;
@@ -46,14 +42,14 @@ export function createBrowserSpeechTranscriber({ language = DEFAULT_LANGUAGE, on
     if (stopResolver) {
       const resolve = stopResolver;
       stopResolver = null;
-      resolve(bestTranscript());
+      resolve(text);
     }
   }
 
   return {
     async start() {
-      finalTranscript = "";
-      interimTranscript = "";
+      completed = "";
+      failed = false;
       recognition = new SpeechRecognitionClass();
       recognition.lang = language;
       recognition.continuous = true;
@@ -61,35 +57,24 @@ export function createBrowserSpeechTranscriber({ language = DEFAULT_LANGUAGE, on
       recognition.maxAlternatives = 1;
 
       recognition.onresult = (event) => {
-        let latestInterim = "";
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const transcript = event.results[index]?.[0]?.transcript || "";
-          if (event.results[index]?.isFinal) {
-            finalTranscript = `${finalTranscript} ${transcript}`.trim();
-          } else {
-            latestInterim = `${latestInterim} ${transcript}`.trim();
-          }
-        }
-        if (latestInterim) {
-          interimTranscript = latestInterim;
-        }
+        // Each event contains the whole result list, including revisions.
+        // A final prefix followed by interim words is still incomplete.
+        const results = Array.from(event.results);
+        const caption = normalizeTranscript(results.map(result => result[0]?.transcript || "").join(" "));
+        completed = results.every(result => result.isFinal) ? caption : "";
         if (typeof onUpdate === "function") {
           try {
-            onUpdate(normalizeTranscript(`${finalTranscript} ${latestInterim}`));
+            onUpdate(caption);
           } catch (_) {
             // Captions must never break recording.
           }
         }
       };
 
-      recognition.onerror = () => {
-        // Browser speech recognition is an acceleration path, not the source of truth.
-        // Whisper/server transcription remains the fallback.
-      };
-
+      recognition.onerror = () => { failed = true; };
       recognition.onend = () => {
         started = false;
-        resolveStop();
+        resolveStop(failed ? "" : completed);
       };
 
       recognition.start();
@@ -97,16 +82,16 @@ export function createBrowserSpeechTranscriber({ language = DEFAULT_LANGUAGE, on
     },
 
     stop({ graceMs = 700 } = {}) {
-      if (!recognition || !started) {
-        return Promise.resolve(bestTranscript());
-      }
+      // If recognition ended before the learner stopped, or did not finish
+      // in time, transcribe the complete recording rather than a fragment.
+      if (!recognition || !started) return Promise.resolve("");
       return new Promise((resolve) => {
         stopResolver = resolve;
-        fallbackTimer = window.setTimeout(resolveStop, graceMs);
+        fallbackTimer = window.setTimeout(() => this.cancel(), graceMs);
         try {
           recognition.stop();
         } catch (_) {
-          resolveStop();
+          this.cancel();
         }
       });
     },

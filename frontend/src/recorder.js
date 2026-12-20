@@ -131,10 +131,12 @@ class MediaRecorderAudioRecorder {
     return new Promise((resolve, reject) => {
       let recorderError = null;
       let settled = false;
+      let deadline;
 
       const finish = () => {
         if (settled) return;
         settled = true;
+        window.clearTimeout(deadline);
         const blobType = this.actualMimeType || this.chunks[0]?.type || "audio/webm";
         const blob = new Blob(this.chunks, { type: blobType });
         this.cleanupAfterStop();
@@ -156,11 +158,21 @@ class MediaRecorderAudioRecorder {
         });
       };
 
-      this.cancelStop = () => resolve(null);
+      this.cancelStop = () => {
+        window.clearTimeout(deadline);
+        settled = true;
+        resolve(null);
+      };
       mediaRecorder.onerror = (event) => {
         recorderError = event.error || new Error("Recording failed.");
       };
       mediaRecorder.onstop = finish;
+      // A missing stop event must not leave the microphone open or submit
+      // partial audio as a complete answer.
+      deadline = window.setTimeout(() => {
+        recorderError ||= new Error("Recording did not finish. Please record again.");
+        finish();
+      }, 5000);
 
       try {
         mediaRecorder.requestData?.();
@@ -170,6 +182,7 @@ class MediaRecorderAudioRecorder {
           mediaRecorder.stop();
         }
       } catch (error) {
+        window.clearTimeout(deadline);
         this.cleanupAfterStop();
         reject(error);
       }

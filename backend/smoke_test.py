@@ -68,7 +68,7 @@ def deterministic_call_model(messages: list[dict[str, str]], *_args, **_kwargs) 
         return "How might this issue influence people's choices in the future?"
     if "Rephrase the IELTS question" in joined:
         return "Could you explain that in a simpler way?"
-    if "Final IELTS Speaking Report" in joined or "IELTS Speaking test report" in joined:
+    if "IELTS Speaking practice report" in joined or "Final IELTS Speaking Report" in joined or "IELTS Speaking test report" in joined:
         return DETERMINISTIC_REPORT
     return "How might this topic change in the future?"
 
@@ -670,6 +670,50 @@ def restore_fake_tencent_sdk(originals: dict[str, object | None]) -> None:
         else:
             sys.modules[name] = module
 
+
+def assert_transcription_recovery(client: TestClient) -> None:
+    sample = b"0" * 4096
+
+    def upload():
+        return client.post("/api/transcribe", files={"file": ("answer.wav", sample, "audio/wav")})
+
+    unavailable = RuntimeError("private provider detail")
+    unavailable.status_code = 503
+    with (
+        patch.object(config, "API_KEY", "test"),
+        patch.object(config, "LOCAL_WHISPER_DIR", "optional-test-model"),
+        patch.object(audio_services, "_stt_retry_at", 0),
+        patch.object(audio_services, "get_client") as get_client,
+        patch.object(audio_services, "transcribe_locally", return_value="local") as local,
+        patch.object(audio_services.logger, "warning") as warning,
+    ):
+        options = get_client.return_value.with_options
+        create = options.return_value.audio.transcriptions.create
+        create.side_effect = [unavailable, types.SimpleNamespace(text="  recovered  ")]
+        assert upload().json()["text"] == "local"
+        options.assert_called_once_with(max_retries=0, timeout=10)
+        local.assert_called_once_with(sample, "optional-test-model")
+        assert "private provider detail" not in str(warning.call_args_list)
+        assert upload().json()["text"] == "local"
+        assert create.call_count == 1
+        audio_services._stt_retry_at = time.monotonic() - 1
+        assert upload().json()["text"] == "recovered"
+        assert create.call_count == 2 and local.call_count == 2
+
+        create.side_effect = [types.SimpleNamespace(text=""), unavailable, unavailable]
+        local.return_value = ""
+        assert upload().json()["text"] == ""
+        local.side_effect = audio_routes.RecordingTooLong()
+        assert upload().status_code == 413
+        assert audio_services._stt_retry_at == 0
+        with patch.object(config, "LOCAL_WHISPER_DIR", ""):
+            response = upload()
+            assert response.status_code == 502
+            assert "private provider detail" not in response.text
+            assert create.call_count == 5 and local.call_count == 4
+            assert "private provider detail" not in str(warning.call_args_list)
+
+
 def assert_tts_concurrency_controls(client: TestClient, original_transcribe_audio) -> None:
     original_synthesize_speech = audio_routes.synthesize_speech
     tts_originals = set_tts_config(
@@ -934,7 +978,7 @@ def assert_part3_clarification_flow(client: TestClient) -> None:
         session["candidate_answers"].append({"phase": "part3", "question": question, "answer": request})
         session["answer_stats"].append({"phase": "part3", "word_count": 5})
         empty_report = client.post("/api/report", json={"session": session})
-        assert empty_report.status_code == 200 and "No scored answers" in empty_report.json()["report"]
+        assert empty_report.status_code == 200 and "No answers yet" in empty_report.json()["report"]
         normal = "I don't understand why people avoid music when it can help them relax."
         finished = submit(normal, session)["session"]
         assert finished["phase"] == "complete" and finished["part3_index"] == 1
@@ -967,6 +1011,8 @@ def main() -> None:
     assert app.title == "Examiner Victoria API", app.title
     assert_llm_timing_logs_are_safe()
     client = TestClient(app)
+    assert_transcription_recovery(client)
+    rate_limit.clear_rate_limit_log()
     originals = install_deterministic_ai_stubs()
     assert_part3_clarification_flow(client)
     rate_limit.clear_rate_limit_log()
@@ -1617,6 +1663,7 @@ def main() -> None:
     assert "Report generation failed" not in report_text, report_text
     assert len(report_text) > 80, report_text
     assert "Session learning summary" in report_text, report_text
+    assert "Band 6.5" in report_text and "## Session statistics" not in report_text
 
     fallback_text = build_fallback_report(ExamSession.model_validate(session))
     for failure in (TimeoutError(), " "):
@@ -1624,13 +1671,16 @@ def main() -> None:
             fallback = client.post("/api/report", json={"session": session})
             model.assert_called_once()
             assert fallback.status_code == 200 and fallback.json()["report"] == fallback_text
-    assert "rule-based fallback" in fallback_text, fallback_text
-    assert "## Overall band estimate" in fallback_text, fallback_text
-    assert "## Skill breakdown" in fallback_text, fallback_text
-    assert "## Corrected examples" in fallback_text, fallback_text
-    assert "Next-session practice tasks" in fallback_text, fallback_text
+    assert fallback_text.startswith("## Session statistics"), fallback_text
+    assert "No score was generated" in fallback_text and "Evidence used" in fallback_text
+    assert "band" not in fallback_text.lower() and "Next-session focus" not in fallback_text
     assert "Session learning summary" in fallback_text, fallback_text
 
+    # Retry the same session after an outage, without resubmitting an answer.
+    with patch.object(report_service, "call_model", return_value=DETERMINISTIC_REPORT) as model:
+        recovered = client.post("/api/report", json={"session": session})
+        model.assert_called_once()
+        assert recovered.status_code == 200 and recovered.json()["report"] == report_text
     summary_text = build_session_learning_summary(ExamSession.model_validate(session))
     assert "Evidence used" in summary_text, summary_text
     assert "Next-session focus" in summary_text, summary_text

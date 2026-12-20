@@ -93,6 +93,7 @@ API_KEY = get_secret("API_KEY")
 BASE_URL = get_secret("BASE_URL", "https://api.gptsapi.net/v1")
 MODEL = get_secret("MODEL", "gpt-5.4-mini")
 TRANSCRIPTION_MODEL = get_secret("TRANSCRIPTION_MODEL", "whisper-1")
+LOCAL_WHISPER_DIR = (get_secret("LOCAL_WHISPER_DIR") or "").strip()
 TTS_CACHE_MAX_ITEMS = get_positive_int("TTS_CACHE_MAX_ITEMS", 64)
 TTS_PROVIDER = (get_secret("TTS_PROVIDER", "disabled") or "disabled").strip().lower()
 TTS_MODEL = (get_secret("TTS_MODEL", "tts-1") or "tts-1").strip()
@@ -124,6 +125,8 @@ ADMIN_TOKEN = get_secret("ADMIN_TOKEN", "")
 # V4: opt-in per-request timeout for chat completions. 0 keeps the SDK default
 # (unchanged provider behaviour). Recommended production value: 45-60.
 LLM_TIMEOUT_SECONDS = get_float("LLM_TIMEOUT_SECONDS", 0.0)
+# Only applies to progressive Practice requests, never reports, audio or scoring.
+FEEDBACK_STREAMING = get_secret("FEEDBACK_STREAMING", "true").strip().lower() in {"1", "true", "yes", "on"}
 # V4: only trust X-Forwarded-For when the app runs behind a known proxy
 # (e.g. CloudBase Run). Off by default so clients cannot spoof their IP.
 TRUST_PROXY_HEADERS = get_secret("TRUST_PROXY_HEADERS", "false").strip().lower() in {"1", "true", "yes", "on"}

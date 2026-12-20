@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict, deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
+from hashlib import sha256
 import logging
 import math
-from threading import BoundedSemaphore, Lock
+from threading import Lock
 import time
 
 from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
@@ -14,12 +15,16 @@ from fastapi.responses import Response
 from ..core import config
 from ..audio_services import (
     TTSProviderError,
+    TTSResult,
+    clean_tts_text,
     get_safe_tts_error_log_fields,
     get_tts_public_diagnostics,
     normalize_tts_provider_name,
 )
+from ..core.inflight import share_work
 from ..core.rate_limit import client_key, enforce_rate_limit
 from ..engine import synthesize_speech, transcribe_audio
+from ..local_transcription import RecordingTooLong
 from ..schemas import TTSRequest, TranscriptionResponse
 
 
@@ -29,8 +34,7 @@ TTS_EXECUTOR = ThreadPoolExecutor(
     max_workers=config.TTS_MAX_CONCURRENCY,
     thread_name_prefix="victoria-tts",
 )
-TTS_GLOBAL_SEMAPHORE = BoundedSemaphore(config.TTS_MAX_CONCURRENCY)
-TTS_SESSION_SEMAPHORES: dict[str, BoundedSemaphore] = {}
+TTS_PENDING: dict[tuple[str, str], tuple[str, Future[TTSResult]]] = {}
 TTS_RATE_LIMIT_LOG: defaultdict[str, deque[float]] = defaultdict(deque)
 TTS_ADMISSION_LOCK = Lock()
 
@@ -59,10 +63,8 @@ def _log_tts_failure(error: Exception, duration_ms: int) -> None:
 
 
 def _reset_tts_admission_state_for_tests() -> None:
-    global TTS_GLOBAL_SEMAPHORE
     with TTS_ADMISSION_LOCK:
-        TTS_GLOBAL_SEMAPHORE = BoundedSemaphore(config.TTS_MAX_CONCURRENCY)
-        TTS_SESSION_SEMAPHORES.clear()
+        TTS_PENDING.clear()
         TTS_RATE_LIMIT_LOG.clear()
 
 
@@ -90,45 +92,48 @@ def _session_rate_limited_locked(session_key: str) -> bool:
     return False
 
 
-async def _acquire_tts_admission(session_key: str) -> tuple[BoundedSemaphore | None, BoundedSemaphore | None, str]:
+async def _tts_job(session_key: str, text: str) -> tuple[Future[TTSResult] | None, str]:
+    # A replay can arrive before prefetch finishes. Apply rate limits to every
+    # request but count actual syntheses, not listeners, against capacity.
+    key = (normalize_tts_provider_name(), clean_tts_text(text))
     with TTS_ADMISSION_LOCK:
         if _session_rate_limited_locked(session_key):
-            return None, None, "rate_limited"
-        session_semaphore = TTS_SESSION_SEMAPHORES.get(session_key)
-        if session_semaphore is None:
-            session_semaphore = BoundedSemaphore(config.TTS_MAX_CONCURRENCY_PER_SESSION)
-            TTS_SESSION_SEMAPHORES[session_key] = session_semaphore
-        if not session_semaphore.acquire(blocking=False):
-            return None, None, "session_busy"
-        global_semaphore = TTS_GLOBAL_SEMAPHORE
+            return None, "rate_limited"
 
-    global_acquired = await asyncio.to_thread(
-        global_semaphore.acquire,
-        True,
-        config.TTS_QUEUE_TIMEOUT_SECONDS,
-    )
-    if not global_acquired:
-        session_semaphore.release()
-        return None, None, "queue_timeout"
-    return global_semaphore, session_semaphore, ""
+    deadline = time.monotonic() + config.TTS_QUEUE_TIMEOUT_SECONDS
+    while True:
+        with TTS_ADMISSION_LOCK:
+            if key in TTS_PENDING:
+                return TTS_PENDING[key][1], ""
+            active = sum(owner == session_key for owner, _ in TTS_PENDING.values())
+            if active >= config.TTS_MAX_CONCURRENCY_PER_SESSION:
+                return None, "session_busy"
+            if len(TTS_PENDING) < config.TTS_MAX_CONCURRENCY:
+                job = TTS_EXECUTOR.submit(synthesize_speech, text)
+                TTS_PENDING[key] = (session_key, job)
+                break
+        # A queued listener owns no slot and consumes no transcription thread.
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, "queue_timeout"
+        await asyncio.sleep(min(remaining, 0.05))
+
+    def release(done):
+        with TTS_ADMISSION_LOCK:
+            if key in TTS_PENDING and TTS_PENDING[key][1] is done:
+                del TTS_PENDING[key]
+
+    # Register outside the lock. A cache hit may have finished synchronously.
+    job.add_done_callback(release)
+    return job, ""
 
 
-def _run_tts_with_admission_release(
-    text: str,
-    global_semaphore: BoundedSemaphore,
-    session_semaphore: BoundedSemaphore,
-):
-    try:
-        return synthesize_speech(text)
-    finally:
-        try:
-            global_semaphore.release()
-        except ValueError:
-            logger.warning("TTS global semaphore release skipped: already released")
-        try:
-            session_semaphore.release()
-        except ValueError:
-            logger.warning("TTS session semaphore release skipped: already released")
+def _transcribe_once(data: bytes, mime: str, caller: str) -> str:
+    # A retry can arrive while the preceding upload is still being recognised.
+    # Hash off the event loop. Keep neither audio nor transcript after completion.
+    digest = sha256(data)
+    digest.update(("\0" + caller + "\0" + mime).encode())
+    return share_work(("transcribe", digest.digest()), lambda: transcribe_audio(data, mime))
 
 
 @router.post("/transcribe", response_model=TranscriptionResponse)
@@ -138,7 +143,7 @@ async def transcribe(
     content_type: str | None = Header(default=None),
 ) -> TranscriptionResponse:
     enforce_rate_limit(request)
-    audio_bytes = await file.read()
+    audio_bytes = await file.read(config.MAX_AUDIO_UPLOAD_BYTES + 1)
     if len(audio_bytes) < 1024:
         raise HTTPException(
             status_code=400,
@@ -153,25 +158,19 @@ async def transcribe(
             ),
         )
     mime_type = file.content_type or content_type or "audio/wav"
-    last_error: Exception | None = None
     started_at = time.perf_counter()
-    for attempt in range(2):
-        try:
-            text = await asyncio.to_thread(transcribe_audio, audio_bytes, mime_type)
-            break
-        except Exception as error:
-            last_error = error
-            logger.exception(
-                "Audio transcription failed: attempt=%s size=%s mime=%s error=%s",
-                attempt + 1,
-                len(audio_bytes),
-                mime_type,
-                error,
-            )
-            if attempt == 0:
-                await asyncio.sleep(0.8)
-    else:
-        raise HTTPException(status_code=502, detail=TRANSCRIPTION_FAILURE_MESSAGE) from last_error
+    try:
+        text = await asyncio.wait_for(
+            asyncio.to_thread(_transcribe_once, audio_bytes, mime_type, client_key(request)), timeout=75,
+        )
+    except RecordingTooLong:
+        raise HTTPException(status_code=413, detail="Recording is too long. Please record a shorter answer.") from None
+    except Exception as error:
+        logger.warning(
+            "Audio transcription failed: size=%s error_type=%s stt_duration_ms=%s",
+            len(audio_bytes), type(error).__name__, int((time.perf_counter() - started_at) * 1000),
+        )
+        raise HTTPException(status_code=502, detail=TRANSCRIPTION_FAILURE_MESSAGE) from None
     elapsed_ms = int((time.perf_counter() - started_at) * 1000)
     logger.info(
         "Audio transcription completed: size=%s mime=%s stt_duration_ms=%s",
@@ -196,8 +195,8 @@ async def tts(request_body: TTSRequest, request: Request) -> Response:
 
     started_at = time.perf_counter()
     session_key = _safe_tts_session_key(request_body, request)
-    global_semaphore, session_semaphore, admission_reason = await _acquire_tts_admission(session_key)
-    if session_semaphore is None or global_semaphore is None:
+    job, admission_reason = await _tts_job(session_key, text)
+    if job is None:
         elapsed_ms = int((time.perf_counter() - started_at) * 1000)
         admission_error = TTSProviderError(
             "TTS admission rejected",
@@ -213,15 +212,10 @@ async def tts(request_body: TTSRequest, request: Request) -> Response:
         raise HTTPException(status_code=status_code, detail=TTS_USER_FALLBACK_MESSAGE, headers=headers)
 
     try:
-        loop = asyncio.get_running_loop()
-        future = loop.run_in_executor(
-            TTS_EXECUTOR,
-            _run_tts_with_admission_release,
-            text,
-            global_semaphore,
-            session_semaphore,
-        )
-        result = await asyncio.wait_for(future, timeout=config.TTS_TIMEOUT_SECONDS)
+        # One listener timing out must not cancel another listener's audio.
+        future = asyncio.wrap_future(job)
+        future.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+        result = await asyncio.wait_for(asyncio.shield(future), timeout=config.TTS_TIMEOUT_SECONDS)
     except TimeoutError as error:
         elapsed_ms = int((time.perf_counter() - started_at) * 1000)
         timeout_error = TTSProviderError(

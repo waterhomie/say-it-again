@@ -1,5 +1,7 @@
 import { formatSecondsForRecord } from "./format.js";
 import { phaseNameForRecord } from "./labels.js";
+import { reportForDisplay } from "./reportView.js";
+import { retakeProgress } from "./retakeProgress.js";
 
 export function downloadTextFile(filename, content) {
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -31,7 +33,7 @@ export function buildTranscriptText(session) {
   return `${lines.join("\n").trim()}\n`;
 }
 
-export function buildPracticeRecordText(session, report) {
+export function buildPracticeRecordText(session, report, turns = []) {
   const answers = session?.candidate_answers || [];
   const stats = session?.answer_stats || [];
   const answeredStats = stats.filter((item) => item.phase !== "identity");
@@ -95,13 +97,28 @@ export function buildPracticeRecordText(session, report) {
     lines.push("No candidate answers saved yet.");
   }
 
+  const progress = retakeProgress(turns, session?.practice_mode ? "practice" : "mock");
+  if (progress) {
+    lines.push("", "## Retakes (practice only, excluded from assessment)",
+      "Total retakes: " + progress.total, "Latest three per answer shown.");
+    for (const { title, turn, attempts } of progress.entries) {
+      lines.push("", title + " — " + turn.question, "First answer: " + turn.answer);
+      for (const { number, text, label, result, before, after } of attempts) {
+        lines.push("Attempt " + number + ": " + text, label + (before ? " · " + before + " → " + after : ""));
+        if (result?.observation) lines.push(result.observation);
+        if (result?.new_error) lines.push("New fix: " + result.new_error + " → " + result.correction);
+        if (result?.next_step) lines.push("Next step: " + result.next_step);
+      }
+    }
+  }
+
   lines.push(
     "",
     "## Full transcript",
     buildTranscriptText(session).trim(),
     "",
     "## Report",
-    report?.trim() || "No recap yet. Finish the session to get one.",
+    reportForDisplay(report).trim() || "The recap was not ready when this record was saved.",
   );
 
   return `${lines.join("\n").replace(/\n{4,}/g, "\n\n\n").trim()}\n`;

@@ -77,9 +77,10 @@
 .recap-desktop :is(.criterion, .recap-block) { padding: 16px; min-width: 0; }
 .recap-desktop .cta { position: static; justify-content: flex-end; padding: 0 32px 26px; }
 .recap-desktop .cta .btn { flex: none; }
-.recap-loading.recap-desktop { max-width: 760px; }
-.recap-loading.recap-desktop .call-body { padding: 52px 32px; }
-.recap-loading.recap-desktop .spinner { margin-top: 0; }
+.recap-desktop :is(.first-fixes, .retake-summary) { grid-column: 1 / -1; }
+.recap-desktop .first-fixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recap-desktop .first-fixes .kicker { grid-column: 1 / -1; }
+.recap-desktop .retake-summary details { max-width: 75ch; }
 
 .app.is-desktop .overlay { align-items: center; }
 .app.is-desktop :is(.bottom-sheet, .error-card) {

@@ -41,13 +41,21 @@ export function previewLevels(samples, bars = 96) {
   return levels.map(level => 3 + Math.round(24 * Math.sqrt(level / max)));
 }
 
+// Reading and decoding share one optional budget. Neither is required
+// for uploading the original recording.
+const DECODE_TIMEOUT_MS = 2500;
+
 export async function recordingIsClearlySilent(blob, onDecoded) {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass || !blob?.arrayBuffer) return false;
-  let context;
+  let context, timer;
   try {
+    const deadline = new Promise(resolve => { timer = window.setTimeout(resolve, DECODE_TIMEOUT_MS); });
+    const bytes = await Promise.race([blob.arrayBuffer(), deadline]);
+    if (!bytes) return false;
     context = new AudioContextClass();
-    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const decoded = await Promise.race([context.decodeAudioData(bytes), deadline]);
+    if (!decoded) return false;
     const silent = isClearlySilentAudio(decoded);
     if (!silent && decoded.numberOfChannels) {
       previews.set(blob, previewLevels(decoded.getChannelData(0)));
@@ -57,8 +65,10 @@ export async function recordingIsClearlySilent(blob, onDecoded) {
   } catch (_) {
     return false;
   } finally {
+    window.clearTimeout(timer);
     if (context && context.state !== "closed") {
-      try { await context.close(); } catch (_) { /* Decoding remains best-effort. */ }
+      // Cleanup can itself stall in a WebView. Never wait for it to submit.
+      try { Promise.resolve(context.close()).catch(() => {}); } catch (_) { /* Already closed. */ }
     }
   }
 }

@@ -44,9 +44,20 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
       { label: "Record again", main: true, onClick: onRecordAgain },
       playbackUrl ? { label: "Play it back", onClick: playBack } : { label: "Type instead", onClick: onType },
     ];
+  } else if (error.kind === ERROR_KINDS.RATE_LIMIT && (hasPending || canRetryAudio)) {
+    tone = "neutral";
+    title = "Please wait a moment";
+    body = hasPending ? "Your answer is saved. Try sending it again shortly."
+      : "Your recording is still on this page. Try sending it again shortly.";
+    actions = [
+      { label: "Try again", main: true, onClick: hasPending ? onRetryPending : onRetryAudio },
+      hasPending ? { label: "Discard", onClick: onDiscard } : { label: "Record again", onClick: onRecordAgain },
+    ];
   } else if (error.kind === ERROR_KINDS.SUBMISSION_INTERRUPTED) {
     title = "Your answer is still here";
-    body = "The page refreshed before the answer was saved. You can send it again.";
+    body = error.message
+      ? "Clara couldn't finish checking your answer. You can send it again."
+      : "The page refreshed before the answer was saved. You can send it again.";
     actions = [
       { label: "Send again", main: true, onClick: onRetryPending },
       { label: "Discard", onClick: onDiscard },

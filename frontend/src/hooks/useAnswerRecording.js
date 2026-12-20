@@ -54,7 +54,8 @@ async function serverTranscribe(result, source, signal) {
   const upload = result.uploadBlob || result.blob;
   const transcription = await transcribeAudio(upload, signal);
   if (signal.aborted) return "";
-  const text = (transcription.text || "").trim();
+  if (typeof transcription?.text !== "string") throw new Error("Incomplete transcription response.");
+  const text = transcription.text.trim();
   if (!text) throw new Error("No clear speech was detected.");
   recordTranscriptionDiagnostic({
     stage: "transcription-completed", source, serverTotalMs: Date.now() - started,
@@ -108,17 +109,17 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     if (attempt.controller.signal.aborted) return;
     attempt.speech?.cancel();
     attempt.recorder?.cleanup();
-    attempt.phase = "idle";
     setPhase("idle");
-    recordTranscriptionDiagnostic({ stage: "transcription-failed", source: stage, error: String(error?.message || error) });
+    recordTranscriptionDiagnostic({ stage: "transcription-failed", source: stage, status: error?.status, error: error?.name });
     const recovery = transcriptionRecovery(error);
     const retry = Boolean(attempt.result?.blob && recovery.retryAudio);
+    attempt.phase = retry ? "retryable" : "idle";
     setCanRetry(retry);
     onError({ ...recovery, canRetry: retry });
   };
 
   async function start() {
-    if (!session || (active.current && active.current.phase !== "idle")) return false;
+    if (!session || (active.current && !["idle", "retryable"].includes(active.current.phase))) return false;
     resetRecording();
     const attempt = { controller: new AbortController(), phase: "starting", deliver: onTranscribed };
     const { signal } = attempt.controller;
@@ -158,10 +159,16 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
 
   async function deliver(attempt, text) {
     if (attempt.controller.signal.aborted) return;
-    attempt.phase = "idle";
+    // Once we have text, only the answer request may retry. Never upload
+    // the same recording again while that request is still pending.
+    attempt.phase = "submitting";
     setPhase("idle");
     setCanRetry(false);
-    await attempt.deliver(text, attempt.result.duration);
+    try {
+      await attempt.deliver(text, attempt.result.duration);
+    } finally {
+      attempt.phase = "idle";
+    }
   }
 
   async function stop() {
@@ -216,8 +223,9 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
 
   async function retryLast() {
     const attempt = active.current;
-    if (!attempt?.result || attempt.phase !== "idle") return;
+    if (!attempt?.result || attempt.phase !== "retryable") return;
     attempt.phase = "transcribing";
+    setCanRetry(false);
     setPhase("transcribing");
     try {
       await deliver(attempt, await serverTranscribe(attempt.result, "server-retry", attempt.controller.signal));

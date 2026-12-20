@@ -1,6 +1,4 @@
-// Parses the existing Markdown report (backend/report_service.py) into recap
-// cards. The report prompt and fallback are unchanged; if parsing fails the
-// recap screen falls back to showing the raw text.
+// Parse the report into recap cards. A statistics-only response is a retryable state.
 
 function sections(markdown) {
   const map = new Map();
@@ -86,18 +84,32 @@ function boldValue(lines, label) {
   return "";
 }
 
+// Old sessions can contain length-based estimates. Never expose these as
+// model assessments, including in a record downloaded after a refresh.
+export function reportForDisplay(markdown) {
+  const text = String(markdown || "");
+  if (!/The AI scoring model was temporarily unavailable, so this rule-based fallback/i.test(text)) return text;
+  const evidence = boldValue(find(sections(text), "session learning summary"), "Evidence used")
+    .replace(/scored answers?/i, "answers").replace(/^1 answers,/, "1 answer,");
+  return ["## Session statistics", "Assessment is unavailable. No score was generated.",
+    "## Session learning summary", evidence && "**Evidence used:** " + evidence].filter(Boolean).join("\n\n");
+}
+
 export function parseReport(markdown) {
-  const map = sections(markdown);
+  const map = sections(reportForDisplay(markdown));
+  const statisticsOnly = map.has("session statistics");
   const bandLines = find(map, "overall band");
   const summary = find(map, "session learning summary");
-  const problems = listItems(find(map, "recurring"));
+  const problems = listItems(find(map, "answer feedback", "recurring"));
   const tasks = listItems(find(map, "practice tasks"));
   const focus = boldValue(summary, "Next-session focus");
   const band = paragraph(bandLines);
   const oneThing = focus || problems[0] || tasks[0] || "";
   const parsed = {
+    statisticsOnly,
     band,
     oneThing,
+    reminder: boldValue(summary, "Practice reminder"),
     criteria: criteria(find(map, "skill breakdown")),
     problems,
     examples: examples(find(map, "corrected examples")),
