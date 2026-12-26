@@ -35,7 +35,7 @@ import { previewLevels } from "./src/utils/audioSilence.js";
 import { shouldReview, reviewForWorkspace, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips, retakePayload } from "./src/utils/feedbackView.js";
 import { parseReport } from "./src/utils/reportView.js";
 import { attemptsFor, retakeProgress } from "./src/utils/retakeProgress.js";
-import { answerFacts } from "./src/utils/feedbackView.js";
+import { answerFacts, reviewNotice } from "./src/utils/feedbackView.js";
 import { buildPracticeRecordText } from "./src/utils/downloads.js";
 import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
@@ -206,6 +206,42 @@ function assertFeedbackView() {
   const tipOnly = topFix({ ...PRACTICE_FEEDBACK, correction: null, tip: "Give one reason." });
   assert.equal(tipOnly.label, "Next step");
   assert.equal(topFix({ ...PRACTICE_FEEDBACK, coaching: false }), null, "mock answers never show a fix");
+  const notice = (status, overrides = {}) => reviewNotice({
+    available: true, coaching: true, natural_status: status, ...overrides,
+  });
+  assert.match(notice("already_natural"), /already sounds natural/);
+  assert.match(notice("not_provided"), /didn’t provide/);
+  assert.match(notice("withheld", { correction: PRACTICE_FEEDBACK.correction }), /keep your meaning/);
+  assert.match(notice("unavailable", { available: false }), /isn’t available/);
+  assert.match(notice(undefined), /No specific correction/, "legacy answers get no unearned praise");
+  assert.equal(notice("shown", { natural_version: "I live nearby." }), null);
+  assert.match(notice("disabled"), /No specific correction/);
+  for (const content of [
+    { correction: PRACTICE_FEEDBACK.correction }, { tip: "Give one reason." },
+    { content_tip: "Explain why." }, { edits: [{ op: "insert", text: "a", category: "correction" }] },
+    { hesitations: [{ word_index: 0, text: "um" }] },
+  ]) {
+    assert.equal(notice("disabled", content), null);
+    assert.equal(notice(undefined, content), null);
+  }
+  assert.equal(notice("not_provided", { coaching: false }), null);
+  const fixesOnly = {
+    available: true, coaching: true, natural_status: "not_provided", natural_version: null,
+    correction: { quote: "sister ride", replacement: "sister rides", quote_in_answer: true },
+    edits: [
+      { op: "equal", text: "My sister" },
+      { op: "replace", text: "ride", replacement: "rides", category: "correction" },
+      { op: "equal", text: "to work. Her brother" },
+      { op: "replace", text: "live", replacement: "lives", category: "correction" },
+      { op: "equal", text: "nearby." },
+    ],
+  };
+  assert.match(reviewNotice(fixesOnly), /didn’t provide/);
+  assert.equal(hasMarks(fixesOnly), true);
+  assert.equal(topFix(fixesOnly).to, "sister rides");
+  const fixes = transcriptSegments("My sister ride to work. Her brother live nearby.", fixesOnly);
+  assert.deepEqual(fixes.filter(s => s.type === "ins" && s.category === "correction").map(s => s.text),
+    ["rides", "lives"]);
   const chips = verdictChips(PRACTICE_FEEDBACK).map((chip) => chip.text);
   assert.ok(chips.includes("On topic"));
   for (const [coverage, label] of Object.entries({ direct: "Direct answer", partial: "Partially answered",

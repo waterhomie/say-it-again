@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { hasMarks, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
+import { hasMarks, reviewNotice, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
 import { MarkedText, TranscriptSheet } from "../TranscriptSheet.jsx";
 import { MarkingScreen } from "./MarkingScreen.jsx";
 import { RetakeHistory } from "../RetakeProgress.jsx";
@@ -39,6 +39,7 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children }) {
   const tab = tabs.includes(selectedTab) ? selectedTab : marks ? "Changes" : "Original";
   const chips = verdictChips(feedback);
   const fix = topFix(feedback);
+  const notice = partial ? null : reviewNotice(feedback);
   const tip = feedback?.content_tip || feedback?.tip;
   const segments = tab === "Changes" ? transcriptSegments(answer, feedback) : [];
   const categories = new Set(segments.map(segment => segment.category));
@@ -90,9 +91,6 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children }) {
             <Chip key={chip.text} tone={chip.tone}>{chip.icon && chip.icon + " "}{chip.text}</Chip>
           ))}</div>
         )}
-        {!feedback?.available ? (
-          <p className="notice">Feedback isn’t available for this answer. Your answer was saved.</p>
-        ) : !fix && !marks && !natural && !tip && <p className="notice">No specific correction was suggested for this answer.</p>}
         <FixCard fix={fix} onListen={audio?.listen} partial={partial} />
         {tip && (
           <section className={feedback.content_tip || fix?.label !== "Top fix" ? "suggestion priority" : "suggestion"}>
@@ -102,6 +100,7 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children }) {
             <p>{tip}</p>
           </section>
         )}
+        {notice && <p className="notice" data-testid="review-notice">{notice}</p>}
       </aside>}
       {children}
     </div>

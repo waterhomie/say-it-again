@@ -62,6 +62,7 @@ $requiredStructureFiles = @(
     ".\backend\feedback_quality.py",
     ".\backend\feedback_preview.py",
     ".\backend\fixtures\feedback_quality.json",
+    ".\backend\fixtures\feedback_challenges.json",
     ".\backend\quick_check.py",
     ".\backend\core\inflight.py",
     ".\backend\feedback_service.py",
@@ -308,6 +309,7 @@ foreach ($scriptFile in $scriptFiles) {
 
 Invoke-ProjectNative $python .\validate_question_bank.py
 Invoke-ProjectNative $python -m backend.answer_feedback_test
+Invoke-ProjectNative $python -m unittest backend.coaching_quality_test backend.feedback_corrections_test backend.natural_version_test backend.meaning_check_test
 Invoke-ProjectNative $python -m unittest backend.feedback_quality_test backend.quick_check_test backend.audio_reliability_test backend.recap_prompt_test
 Invoke-ProjectNative $python -m unittest backend.feedback_stream_test
 Invoke-ProjectNative $python -m backend.smoke_test

@@ -188,6 +188,9 @@ class AnswerHesitation(BaseModel):
     word_index: int
 
 
+NaturalStatus = Literal["shown", "already_natural", "not_provided", "withheld", "disabled", "unavailable"]
+
+
 class AnswerFeedback(BaseModel):
     """V4 structured view of the per-answer feedback (UI only, no new model call)."""
 
@@ -200,6 +203,7 @@ class AnswerFeedback(BaseModel):
     tip: str | None = None
     content_tip: str | None = None
     natural_version: str | None = None
+    natural_status: NaturalStatus | None = None
     edits: list[AnswerEdit] = Field(default_factory=list)
     hesitations: list[AnswerHesitation] = Field(default_factory=list)
     hesitation_count: int = 0

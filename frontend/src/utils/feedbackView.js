@@ -160,6 +160,27 @@ export function hasMarks(feedback) {
   return Boolean(feedback?.hesitations?.length || feedback?.edits?.some((edit) => edit.op !== "equal") || feedback?.correction?.quote_in_answer);
 }
 
+// A missing Natural tab alone says nothing about how good the answer was.
+export function reviewNotice(feedback) {
+  if (feedback?.coaching === false) return null;
+  if (!feedback?.available || feedback.natural_status === "unavailable") {
+    return "Feedback isn’t available for this answer. Your answer was saved.";
+  }
+  if (feedback.natural_version?.trim()) return null;
+  switch (feedback.natural_status) {
+    case "already_natural":
+      return "Clara thinks your wording already sounds natural.";
+    case "withheld":
+      return "Clara couldn’t verify that a full rewrite would keep your meaning.";
+    case "not_provided":
+      return "Clara didn’t provide a full rewrite this time.";
+    default:
+      // Disabled rewrites and older sessions share the neutral empty state.
+      return feedback.correction || hasMarks(feedback) || feedback.tip || feedback.content_tip
+        ? null : "No specific correction was suggested for this answer.";
+  }
+}
+
 // The one thing shown open on the review screen.
 export function topFix(feedback) {
   if (!feedback?.coaching) return null;

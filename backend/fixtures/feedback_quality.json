@@ -8,6 +8,7 @@
     "answer": "Um, my brother pack our lunches twice a week, and I wash up afterwards.",
     "tags": ["agreement", "frequency", "person"],
     "error": "pack",
+    "fixes": {"pack": ["packs"]},
     "reference": "My brother packs our lunches twice a week, and I wash up afterwards.",
     "contrast": "My brother packs our lunches every week, and I wash up afterwards."
   },
@@ -40,6 +41,7 @@
     "answer": "Cheaper tickets would makes it easier for students to get to evening classes.",
     "tags": ["modal", "uncertainty"],
     "error": "would makes",
+    "fixes": {"would makes": ["would make"]},
     "reference": "Cheaper tickets would make it easier for students to get to evening classes.",
     "contrast": "Cheaper tickets make it easier for students to get to evening classes."
   },
@@ -52,6 +54,7 @@
     "answer": "Last Sunday, I fixed a clock for my aunt. The hands kept getting stuck at six. I took the back off and then I notice a tiny screw under the battery. I put the screw back in place, and the clock started working again. My aunt still keeps it on her desk.",
     "tags": ["tense", "sequence", "person"],
     "error": "I notice",
+    "fixes": {"I notice": ["I noticed"]},
     "reference": "Last Sunday, I fixed a clock for my aunt. The hands kept getting stuck at six. I took the back off and then I noticed a tiny screw under the battery. I put the screw back in place, and the clock started working again. My aunt still keeps it on her desk.",
     "contrast": "Last Sunday, I fixed a clock for my uncle. The hands kept getting stuck at six. I took the back off and then I noticed a tiny screw under the battery. I put the screw back in place, and the clock started working again. My aunt still keeps it on her desk."
   },
@@ -93,6 +96,7 @@
     "answer": "Yesterday I borrow two books from the library, but I only had time to read one.",
     "tags": ["tense", "number", "contrast"],
     "error": "I borrow",
+    "fixes": {"I borrow": ["I borrowed"]},
     "reference": "Yesterday I borrowed two books from the library, but I only had time to read one.",
     "contrast": "Yesterday I borrowed three books from the library, but I only had time to read one."
   },
@@ -114,6 +118,7 @@
     "answer": "No, I wouldn't took my parents there again. The steps are too steep for them.",
     "tags": ["negation", "modal", "person"],
     "error": "wouldn't took",
+    "fixes": {"wouldn't took": ["wouldn't take"]},
     "reference": "No, I wouldn't take my parents there again. The steps are too steep for them.",
     "contrast": "Yes, I would take my parents there again. The steps are too steep for them."
   },
@@ -137,6 +142,7 @@
     "answer": "Yes, the two plants by my window needs a lot of sunlight.",
     "tags": ["agreement", "number"],
     "error": "plants by my window needs",
+    "fixes": {"plants by my window needs": ["plants by my window need"]},
     "reference": "Yes, the two plants by my window need a lot of sunlight.",
     "contrast": "Yes, the three plants by my window need a lot of sunlight."
   },
@@ -149,6 +155,7 @@
     "answer": "My grandad teach me to play the piano when I was seven.",
     "tags": ["tense", "person", "age"],
     "error": "grandad teach",
+    "fixes": {"grandad teach": ["grandad taught"]},
     "reference": "My grandad taught me to play the piano when I was seven.",
     "contrast": "My grandad taught me to play the piano when I was eleven."
   },
@@ -161,6 +168,7 @@
     "answer": "I have much fewer meetings than I did last year, so I finishes earlier.",
     "tags": ["agreement", "comparison", "reason"],
     "error": "I finishes",
+    "fixes": {"I finishes": ["I finish"]},
     "reference": "I have much fewer meetings than I did last year, so I finish earlier.",
     "contrast": "I have much fewer meetings than I did last year, so I finish later."
   },
@@ -173,6 +181,7 @@
     "answer": "Er, I paid twelve pounds for both tickets and my friend pay for the snacks yesterday.",
     "tags": ["tense", "person", "amount"],
     "error": "friend pay",
+    "fixes": {"friend pay": ["friend paid"]},
     "reference": "Er, I paid twelve pounds for both tickets and my friend paid for the snacks yesterday.",
     "contrast": "Er, I paid twenty pounds for both tickets and my friend paid for the snacks yesterday."
   },
@@ -185,6 +194,7 @@
     "answer": "There are a little bakery next to my flat, and it opens before six.",
     "tags": ["agreement", "clock"],
     "error": "There are",
+    "fixes": {"There are": ["There is", "There's"]},
     "reference": "There is a little bakery next to my flat, and it opens before six.",
     "contrast": "There is a little bakery next to my flat, and it opens after six."
   },
@@ -197,6 +207,7 @@
     "answer": "I might visits my aunt next month if my exams finish on time.",
     "tags": ["modal", "uncertainty", "condition"],
     "error": "might visits",
+    "fixes": {"might visits": ["might visit"]},
     "reference": "I might visit my aunt next month if my exams finish on time.",
     "contrast": "I will visit my aunt next month if my exams finish on time."
   },
@@ -209,6 +220,7 @@
     "answer": "My grandmother always enjoy the scarves I knit for her.",
     "tags": ["agreement", "frequency", "person"],
     "error": "grandmother always enjoy",
+    "fixes": {"grandmother always enjoy": ["grandmother always enjoys"]},
     "reference": "My grandmother always enjoys the scarves I knit for her.",
     "contrast": "My grandmother sometimes enjoys the scarves I knit for her."
   },
@@ -221,6 +233,7 @@
     "answer": "Last night I eat noodles at a tiny shop opposite the station.",
     "tags": ["tense", "location"],
     "error": "I eat",
+    "fixes": {"I eat": ["I ate"]},
     "reference": "Last night I ate noodles at a tiny shop opposite the station.",
     "contrast": "Last night I ate noodles at a tiny shop inside the station."
   },
@@ -233,6 +246,7 @@
     "answer": "No, I would rather rents one for weekends away.",
     "tags": ["modal", "negation"],
     "error": "rather rents",
+    "fixes": {"rather rents": ["rather rent"]},
     "reference": "No, I would rather rent one for weekends away.",
     "contrast": "No, I would rather rent one for weekdays away."
   },
@@ -245,6 +259,7 @@
     "answer": "Um, I reads for about fifteen minutes after lunch on weekdays.",
     "tags": ["agreement", "duration", "frequency"],
     "error": "I reads",
+    "fixes": {"I reads": ["I read"]},
     "reference": "Um, I read for about fifteen minutes after lunch on weekdays.",
     "contrast": "Um, I read for fifteen minutes after lunch on weekdays."
   },
@@ -257,6 +272,7 @@
     "answer": "Not really. It get dark before five and I miss the sunshine.",
     "tags": ["negation", "agreement", "clock"],
     "error": "It get",
+    "fixes": {"It get": ["It gets"]},
     "reference": "Not really. It gets dark before five and I miss the sunshine.",
     "contrast": "Not really. It gets dark after five and I miss the sunshine."
   },
@@ -269,6 +285,7 @@
     "answer": "I usually carry two bottle of water because our office has no drinking fountain.",
     "tags": ["number", "plural", "reason"],
     "error": "two bottle",
+    "fixes": {"two bottle": ["two bottles"]},
     "reference": "I usually carry two bottles of water because our office has no drinking fountain.",
     "contrast": "I usually carry three bottles of water because our office has no drinking fountain."
   },
@@ -281,6 +298,7 @@
     "answer": "Yes, my friends and I plays badminton every other Friday.",
     "tags": ["agreement", "frequency", "person"],
     "error": "I plays",
+    "fixes": {"I plays": ["I play"]},
     "reference": "Yes, my friends and I play badminton every other Friday.",
     "contrast": "Yes, my friends and I play badminton every Friday."
   },
@@ -293,6 +311,7 @@
     "answer": "No, I don't listens to anything while I study. Even quiet music distracts me.",
     "tags": ["negation", "agreement"],
     "error": "don't listens",
+    "fixes": {"don't listens": ["don't listen"]},
     "reference": "No, I don't listen to anything while I study. Even quiet music distracts me.",
     "contrast": "No, I listen to anything while I study. Even quiet music distracts me."
   },
@@ -305,6 +324,7 @@
     "answer": "I used to took the bus with my neighbour, except on Fridays.",
     "tags": ["tense", "frequency", "exception"],
     "error": "used to took",
+    "fixes": {"used to took": ["used to take"]},
     "reference": "I used to take the bus with my neighbour, except on Fridays.",
     "contrast": "I used to take the bus with my neighbour, especially on Fridays."
   },
@@ -317,6 +337,7 @@
     "answer": "I often have lunch at an small cafe near the library after lectures.",
     "tags": ["article", "frequency", "location"],
     "error": "an small cafe",
+    "fixes": {"an small cafe": ["a small cafe", "a small café"]},
     "reference": "I often have lunch at a small cafe near the library after lectures.",
     "contrast": "I always have lunch at a small cafe near the library after lectures."
   },
@@ -329,6 +350,7 @@
     "answer": "It needs about thirty minutes to get to work by bus, but I sometimes walk home.",
     "tags": ["duration", "frequency", "contrast"],
     "error": "It needs",
+    "fixes": {"It needs": ["It takes me", "It takes"]},
     "reference": "It takes me about thirty minutes to get to work by bus, but I sometimes walk home.",
     "contrast": "It takes me two hours to get to work by bus, but I sometimes walk home."
   },
@@ -341,6 +363,7 @@
     "answer": "I do, but only on Sundays. During the week my dad do the cooking.",
     "tags": ["agreement", "frequency", "person"],
     "error": "dad do",
+    "fixes": {"dad do": ["dad does"]},
     "reference": "I do, but only on Sundays. During the week my dad does the cooking.",
     "contrast": "I do, but every day. During the week my dad does the cooking."
   },
@@ -353,6 +376,7 @@
     "answer": "If the gym is closed, I goes for a run along the canal instead.",
     "tags": ["agreement", "condition", "location"],
     "error": "I goes",
+    "fixes": {"I goes": ["I go"]},
     "reference": "If the gym is closed, I go for a run along the canal instead.",
     "contrast": "If the gym is closed, I go for a run along the river instead."
   },
@@ -365,11 +389,13 @@
     "answer": "I never goes to the market after 8 am because the good fruit sells out early.",
     "tags": ["agreement", "clock", "negation", "reason"],
     "error": "never goes",
+    "fixes": {"never goes": ["never go"]},
     "reference": "I never go to the market after 8 am because the good fruit sells out early.",
     "contrast": "I never go to the market after 8 pm because the good fruit sells out early."
   },
   {
     "id": "reason-draw",
+    "rewrite_optional": true,
     "phase": "part1",
     "source": "text",
     "expect": "polish",
@@ -403,6 +429,7 @@
   },
   {
     "id": "cook-free-time",
+    "rewrite_optional": true,
     "phase": "part1",
     "source": "audio",
     "expect": "polish",
@@ -551,6 +578,7 @@
     "answer": "Um, I was on my way to a job interview last Friday. My train stopped outside the city for about forty minutes. The guard came through the carriage and told us a tree had fallen across the line. I called the office, and they gives me a later appointment. I was still nervous, but at least I had time to get there.",
     "tags": ["tense", "duration", "sequence"],
     "error": "they gives",
+    "fixes": {"they gives": ["they gave"]},
     "reference": "Um, I was on my way to a job interview last Friday. My train stopped outside the city for about forty minutes. The guard came through the carriage and told us a tree had fallen across the line. I called the office, and they gave me a later appointment. I was still nervous, but at least I had time to get there.",
     "contrast": "Um, I was on my way to a job interview last Friday. My train stopped outside the city for about four hours. The guard came through the carriage and told us a tree had fallen across the line. I called the office, and they gave me a later appointment. I was still nervous, but at least I had time to get there."
   },
@@ -563,6 +591,7 @@
     "answer": "My friend Jo teaches pottery at the community centre on weekends. She always bring an extra apron for beginners. At my first lesson she showed me how to centre the clay without pressing too hard. My first bowl was a bit crooked, but I still use it for fruit. I like the way she lets people make mistakes before offering advice.",
     "tags": ["agreement", "frequency", "person"],
     "error": "She always bring",
+    "fixes": {"She always bring": ["She always brings"]},
     "reference": "My friend Jo teaches pottery at the community centre on weekends. She always brings an extra apron for beginners. At my first lesson she showed me how to centre the clay without pressing too hard. My first bowl was a bit crooked, but I still use it for fruit. I like the way she lets people make mistakes before offering advice.",
     "contrast": "My friend Jo teaches pottery at the community centre on weekends. She rarely brings an extra apron for beginners. At my first lesson she showed me how to centre the clay without pressing too hard. My first bowl was a bit crooked, but I still use it for fruit. I like the way she lets people make mistakes before offering advice."
   },
@@ -575,6 +604,7 @@
     "answer": "I cycle with a small camera on my helmet. It record the whole ride, even when it rains. I bought it after a friend lent me hers for a trip along the coast. I never upload the footage, but I sometimes watch it again at home to work out which turns I missed. The battery lasts about three hours.",
     "tags": ["agreement", "negation", "duration"],
     "error": "It record",
+    "fixes": {"It record": ["It records"]},
     "reference": "I cycle with a small camera on my helmet. It records the whole ride, even when it rains. I bought it after a friend lent me hers for a trip along the coast. I never upload the footage, but I sometimes watch it again at home to work out which turns I missed. The battery lasts about three hours.",
     "contrast": "I cycle with a small camera on my helmet. It records the whole ride, even when it rains. I bought it after a friend lent me hers for a trip along the coast. I often upload the footage, but I sometimes watch it again at home to work out which turns I missed. The battery lasts about three hours."
   },
@@ -587,6 +617,7 @@
     "answer": "Two years ago I cooked dinner for my cousins on the first night of their visit. I wanted to make my grandmother’s soup, but I only had half an onion. I rang her and she suggest adding a leek instead. It worked so well that I now use a leek every time I make that soup.",
     "tags": ["tense", "sequence", "person"],
     "error": "she suggest",
+    "fixes": {"she suggest": ["she suggested"]},
     "reference": "Two years ago I cooked dinner for my cousins on the first night of their visit. I wanted to make my grandmother’s soup, but I only had half an onion. I rang her and she suggested adding a leek instead. It worked so well that I now use a leek every time I make that soup.",
     "contrast": "Two years ago I cooked dinner for my brothers on the first night of their visit. I wanted to make my grandmother’s soup, but I only had half an onion. I rang her and she suggested adding a leek instead. It worked so well that I now use a leek every time I make that soup."
   },
@@ -599,6 +630,7 @@
     "answer": "Every spring, a group of us clean the riverbank near our flats. Last April we filled three bags with plastic before lunch. We also found two old bicycle wheel under a bridge. A local shop lent us a cart to move them. I went back the following morning and noticed a family having a picnic on the clean grass.",
     "tags": ["plural", "number", "sequence"],
     "error": "two old bicycle wheel",
+    "fixes": {"two old bicycle wheel": ["two old bicycle wheels"]},
     "reference": "Every spring, a group of us clean the riverbank near our flats. Last April we filled three bags with plastic before lunch. We also found two old bicycle wheels under a bridge. A local shop lent us a cart to move them. I went back the following morning and noticed a family having a picnic on the clean grass.",
     "contrast": "Every spring, a group of us clean the riverbank near our flats. Last April we filled four bags with plastic before lunch. We also found two old bicycle wheels under a bridge. A local shop lent us a cart to move them. I went back the following morning and noticed a family having a picnic on the clean grass."
   },
@@ -611,11 +643,13 @@
     "answer": "Well, my sister lent me her jacket for a wedding last June. Mine was still at the cleaner’s. I promised to return hers the next day, but I accidentally left it in a taxi. Luckily, the driver called me that evening. When I picked it up, I thank him and gave him a box of chocolates.",
     "tags": ["tense", "sequence", "person"],
     "error": "I thank him",
+    "fixes": {"I thank him": ["I thanked him"]},
     "reference": "Well, my sister lent me her jacket for a wedding last June. Mine was still at the cleaner’s. I promised to return hers the next day, but I accidentally left it in a taxi. Luckily, the driver called me that evening. When I picked it up, I thanked him and gave him a box of chocolates.",
     "contrast": "Well, my sister lent me her jacket for a wedding last June. Mine was still at the cleaner’s. I promised to return hers the next day, but I accidentally left it in a taxi. Luckily, the bride called me that evening. When I picked it up, I thanked him and gave him a box of chocolates."
   },
   {
     "id": "first-gig",
+    "rewrite_optional": true,
     "phase": "part2_long",
     "source": "text",
     "expect": "polish",
@@ -690,6 +724,7 @@
     "answer": "Yes, I would watches it again with my daughter.",
     "tags": ["modal", "person"],
     "error": "would watches",
+    "fixes": {"would watches": ["would watch"]},
     "reference": "Yes, I would watch it again with my daughter.",
     "contrast": "Yes, I would watch it again with my mother."
   },
@@ -702,6 +737,7 @@
     "answer": "No, the tickets was only nine pounds each.",
     "tags": ["agreement", "amount", "negation"],
     "error": "tickets was",
+    "fixes": {"tickets was": ["tickets were"]},
     "reference": "No, the tickets were only nine pounds each.",
     "contrast": "No, the tickets were only nineteen pounds each."
   },
@@ -714,6 +750,7 @@
     "answer": "Yes, I have recommended it to three friend so far.",
     "tags": ["number", "plural", "tense"],
     "error": "three friend",
+    "fixes": {"three friend": ["three friends"]},
     "reference": "Yes, I have recommended it to three friends so far.",
     "contrast": "Yes, I have recommended it to four friends so far."
   },
@@ -726,6 +763,7 @@
     "answer": "It start at 9:30 on Saturday morning.",
     "tags": ["agreement", "clock"],
     "error": "It start",
+    "fixes": {"It start": ["It starts"]},
     "reference": "It starts at 9:30 on Saturday morning.",
     "contrast": "It starts at 9:00 on Saturday morning."
   },
@@ -738,6 +776,7 @@
     "answer": "Yes, it only needs ten minutes to walk there from my office.",
     "tags": ["duration", "location"],
     "error": "only needs",
+    "fixes": {"only needs": ["only takes", "only takes me"]},
     "reference": "Yes, it only takes ten minutes to walk there from my office.",
     "contrast": "Yes, it only takes twenty minutes to walk there from my office."
   },
@@ -750,6 +789,7 @@
     "answer": "My cousin choose it yesterday, but I wanted blue.",
     "tags": ["tense", "contrast", "person"],
     "error": "cousin choose",
+    "fixes": {"cousin choose": ["cousin chose"]},
     "reference": "My cousin chose it yesterday, but I wanted blue.",
     "contrast": "My cousin chose it last week, but I wanted blue."
   },
@@ -762,6 +802,7 @@
     "answer": "It might opens again in May, but nobody knows for sure.",
     "tags": ["modal", "uncertainty"],
     "error": "might opens",
+    "fixes": {"might opens": ["might open"]},
     "reference": "It might open again in May, but nobody knows for sure.",
     "contrast": "It will open again in May, but nobody knows for sure."
   },
@@ -774,6 +815,7 @@
     "answer": "Yes, she have lunch there on Mondays.",
     "tags": ["agreement", "frequency", "person"],
     "error": "she have",
+    "fixes": {"she have": ["she has"]},
     "reference": "Yes, she has lunch there on Mondays.",
     "contrast": "Yes, she has lunch there every day."
   },
@@ -790,6 +832,7 @@
   },
   {
     "id": "saturday-climb",
+    "rewrite_optional": true,
     "phase": "part2_followup",
     "source": "audio",
     "expect": "polish",
@@ -801,6 +844,7 @@
   },
   {
     "id": "trip-foot",
+    "rewrite_optional": true,
     "phase": "part2_followup",
     "source": "text",
     "expect": "polish",
@@ -873,6 +917,7 @@
     "answer": "Community gardens gives older residents somewhere to meet their neighbours.",
     "tags": ["agreement", "person"],
     "error": "gardens gives",
+    "fixes": {"gardens gives": ["gardens give"]},
     "reference": "Community gardens give older residents somewhere to meet their neighbours.",
     "contrast": "Community gardens give younger residents somewhere to meet their neighbours."
   },
@@ -885,6 +930,7 @@
     "answer": "Workers may feels less tired if they have an extra day off.",
     "tags": ["modal", "condition", "uncertainty"],
     "error": "may feels",
+    "fixes": {"may feels": ["may feel"]},
     "reference": "Workers may feel less tired if they have an extra day off.",
     "contrast": "Workers will feel less tired if they have an extra day off."
   },
@@ -897,6 +943,7 @@
     "answer": "Ten years ago, most people in my town read the paper, but now they gets updates on their phones.",
     "tags": ["agreement", "tense", "contrast"],
     "error": "they gets",
+    "fixes": {"they gets": ["they get"]},
     "reference": "Ten years ago, most people in my town read the paper, but now they get updates on their phones.",
     "contrast": "Ten years ago, all people in my town read the paper, but now they get updates on their phones."
   },
@@ -909,6 +956,7 @@
     "answer": "I think they should, because young children picks up new sounds quite quickly.",
     "tags": ["agreement", "reason", "person"],
     "error": "children picks",
+    "fixes": {"children picks": ["children pick"]},
     "reference": "I think they should, because young children pick up new sounds quite quickly.",
     "contrast": "I think they should, because adults pick up new sounds quite quickly."
   },
@@ -921,6 +969,7 @@
     "answer": "They might not wants to pay twice for services they rarely use.",
     "tags": ["negation", "modal", "frequency"],
     "error": "might not wants",
+    "fixes": {"might not wants": ["might not want"]},
     "reference": "They might not want to pay twice for services they rarely use.",
     "contrast": "They might not want to pay twice for services they always use."
   },
@@ -933,6 +982,7 @@
     "answer": "They could makes public transport cheaper and build more cycle lanes.",
     "tags": ["modal", "uncertainty"],
     "error": "could makes",
+    "fixes": {"could makes": ["could make"]},
     "reference": "They could make public transport cheaper and build more cycle lanes.",
     "contrast": "They could make public transport more expensive and build more cycle lanes."
   },
@@ -945,6 +995,7 @@
     "answer": "Some websites has tiny buttons and very little contrast between the text and the background.",
     "tags": ["agreement", "quantity"],
     "error": "websites has",
+    "fixes": {"websites has": ["websites have"]},
     "reference": "Some websites have tiny buttons and very little contrast between the text and the background.",
     "contrast": "All websites have tiny buttons and very little contrast between the text and the background."
   },
@@ -957,6 +1008,7 @@
     "answer": "Repairs often costs more than a new item, especially for small appliances.",
     "tags": ["agreement", "comparison", "frequency"],
     "error": "Repairs often costs",
+    "fixes": {"Repairs often costs": ["Repairs often cost"]},
     "reference": "Repairs often cost more than a new item, especially for small appliances.",
     "contrast": "Repairs often cost less than a new item, especially for small appliances."
   },
@@ -969,11 +1021,13 @@
     "answer": "A strong barrier can protects hundreds of homes during a storm.",
     "tags": ["modal", "amount"],
     "error": "can protects",
+    "fixes": {"can protects": ["can protect"]},
     "reference": "A strong barrier can protect hundreds of homes during a storm.",
     "contrast": "A strong barrier can protect thousands of homes during a storm."
   },
   {
     "id": "funding-art",
+    "rewrite_optional": true,
     "phase": "part3",
     "source": "audio",
     "expect": "polish",
