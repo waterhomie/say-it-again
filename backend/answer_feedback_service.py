@@ -7,8 +7,8 @@ that the V4 review screen can render (diff marks, top fix, verdict chips).
 
 Everything here is deterministic and local:
 - correction anchors reuse ``correction_text_anchors`` shared with the Part 1 service;
-- edits are a word-level difflib diff between the transcript and the natural
-  version (only when a natural version was already produced);
+- edits compare the transcript to the natural version, or use verified
+  corrections on their own when a full rewrite wasn't safe;
 - hesitations are counted from a fixed filler list + immediate word repeats;
 - pace is a label derived from words per minute (audio answers only).
 """
@@ -18,8 +18,9 @@ from __future__ import annotations
 import re
 
 from .feedback_edits import build_edits
+from .feedback_explanation import repair_reason
 from .feedback_service import CoachingNotes, FILLER_WORDS
-from .feedback_guard import correction_text_anchors, part2_sentence_anchors
+from .feedback_guard import confirmed_usage_pairs, spoken_correction_anchors
 from .schemas import AnswerCorrection, AnswerFeedback, AnswerHesitation
 
 
@@ -54,16 +55,7 @@ def pace_label(words_per_minute: float | None) -> str | None:
 def build_correction(correction: str | None, answer: str, phase: str) -> AnswerCorrection | None:
     if not correction:
         return None
-    anchors = correction_text_anchors(correction)
-    if not anchors and phase in {"part2_long", "part2_followup", "part3"}:
-        # Preserve the model's reason in sentence, and only anchor a verbatim quote.
-        change, separator, _ = correction.partition(" because ")
-        if separator:
-            pair = correction_text_anchors(change)
-            if pair and re.search(rf"(?<!\w){re.escape(pair[0])}(?!\w)", answer, re.I):
-                anchors = pair
-    if not anchors and phase == "part2_long":
-        anchors = part2_sentence_anchors(correction, answer)
+    anchors = spoken_correction_anchors(correction, answer, phase)
     if not anchors:
         return AnswerCorrection(sentence=correction)
     quote, replacement = anchors
@@ -106,10 +98,28 @@ def build_answer_feedback(
             coverage = notes.coverage
     fix = build_correction(correction, answer, phase) if coaching else None
     errors = notes.errors if coaching and feedback_available else ()
+    if coaching and feedback_available and natural_version:
+        errors += confirmed_usage_pairs(answer, natural_version)
     if fix and fix.quote_in_answer and fix.quote and fix.replacement:
         fix.reason = notes.why if feedback_available else None
+        if feedback_available and coverage in {"direct", "partial"}:
+            # Only compare the explanation with the model's own quoted
+            # errors, not broader spans recovered locally for display.
+            fix.reason = repair_reason(answer, fix.quote, fix.replacement, fix.reason, errors=notes.errors)
         errors += ((fix.quote, fix.replacement),)
     hesitations = find_hesitations(answer) if source == "audio" else []
+    status = None
+    edits = []
+    if coaching:
+        status = notes.natural_status if feedback_available else "unavailable"
+        edits = build_edits(answer, natural_version, errors, include_single=not (fix and fix.quote_in_answer))
+        # A paraphrase can subsume a verified repair ("did a suggestion"
+        # -> "made a suggestion" -> "suggested"). Keep the actual repairs
+        # in Changes when the Natural tab uses different wording.
+        if notes.preserve_repairs and feedback_available and natural_version:
+            repairs = build_edits(answer, None, errors, include_single=True)
+            if sum(e.category == "correction" for e in repairs) > sum(e.category == "correction" for e in edits):
+                edits = repairs
     return AnswerFeedback(
         mode="practice" if practice_mode else "mock",
         coaching=coaching,
@@ -120,7 +130,8 @@ def build_answer_feedback(
         tip=tip if coaching else None,
         content_tip=notes.content_tip if coaching and feedback_available else None,
         natural_version=natural_version if coaching else None,
-        edits=build_edits(answer, natural_version, errors) if coaching else [],
+        natural_status=status,
+        edits=edits,
         hesitations=hesitations,
         hesitation_count=len(hesitations),
         word_count=word_count,

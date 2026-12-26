@@ -7,9 +7,10 @@ import logging
 import re
 
 from . import feedback_service as legacy
-from .feedback_edits import confirmed_pairs
+from .feedback_edits import confirmed_pairs, corrected_text
 from .feedback_guard import (
-    GRAMMAR_WORDS, content_roots, correction_text_anchors, normalize_spoken_text_for_similarity, wording_only,
+    GRAMMAR_WORDS, accepted_pairs, content_roots, correction_text_anchors,
+    normalize_spoken_text_for_similarity, ungrounded_pair_reason, wording_only,
 )
 from .feedback_prompts import feedback_messages
 from .natural_version import INTERNAL_MARKERS, _literal_guard_reason, rewrite_guard_reason, select_natural
@@ -114,7 +115,7 @@ def correction_from_single_inflection(answer: str, rewrite: str) -> str | None:
 
 
 def feedback_field_state(result: str, label: str) -> str:
-    pattern = rf"(?im)^{re.escape(label)}\s*:\s*(.*?)(?=\n[A-Z_ ]+\s*:|\Z)"
+    pattern = rf"(?im)^[ \t]*{re.escape(label)}[ \t]*:[ \t]*(.*?)(?=\n[A-Z_ ]+\s*:|\Z)"
     match = re.search(pattern, result, re.S)
     if not match:
         return "parse_failed"
@@ -129,7 +130,7 @@ def _check_pair(answer: str, quote: str | None, replacement: str | None) -> tupl
     if not quote or not replacement:
         return None, "missing_anchor"
     if (max(len(quote), len(replacement)) > 80
-            or re.search(r"[;\n]|\b(?:also|and change)\b", replacement, re.I)):
+            or re.search(r"[;\n]|\band change\b", replacement, re.I)):
         return None, "invalid_replacement"
     matches = list(re.finditer(rf"(?<!\w){re.escape(quote)}(?!\w)", answer, re.I))
     if len(matches) != 1:
@@ -171,7 +172,7 @@ def correction_guard_reason(answer: str, candidate: str) -> str | None:
         return reason
     if wording_only(answer, candidate):
         return "unchanged"
-    return None
+    return ungrounded_pair_reason(answer, candidate)
 
 
 def correction_from_pairs(answer: str, pairs: tuple[tuple[str, str], ...]) -> str | None:
@@ -270,7 +271,8 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
     anchor_states = {label: feedback_field_state(result, label) if re.search(rf"(?im)^{label}\s*:", result)
                      else "not_requested" for label in ("CORRECTION_QUOTE", "CORRECTION_REPLACEMENT")}
     invalid_fields = [label for label, value in field_states.items() if value in {"parse_failed", "empty"}]
-    if invalid_fields:
+    missing_upgrade = invalid_fields == ["UPGRADED_ANSWER"]
+    if invalid_fields and not missing_upgrade:
         logger.info(
             "Part1 feedback outcome: adaptation=%s support_state=%s input_source=%s "
             "outcome=field_parse_failed fields=%s",
@@ -293,7 +295,18 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
         model_kind = parsed.coverage
     kind = kind or model_kind
     kind = kind if kind in VALID_KINDS else "unknown"
-    raw_correction, raw_tip, raw_rewrite = get("CORRECTION"), get("EXPRESSION_TIP"), get("UPGRADED_ANSWER")
+    raw_correction, raw_tip = get("CORRECTION"), get("EXPRESSION_TIP")
+    if missing_upgrade:
+        # Only recover independently verified corrections from an incomplete reply.
+        raw_rewrite = minimal = None
+        status = "not_provided" if include_upgrade else "disabled"
+    else:
+        raw_rewrite, minimal, status = legacy.rewrite_fields(
+            result, include_upgrade, answer=answer,
+            has_issue=bool(raw_correction or parsed.errors or parsed.content_tip
+                           or get("CORRECTION_QUOTE") or get("CORRECTION_REPLACEMENT")),
+            direct=parsed.coverage == "direct" and get("GROUNDED") == "YES",
+        )
     correction, correction_filter, correction_guard, rejected_pair = _primary_fix(
         answer, raw_correction, get("CORRECTION_QUOTE"), get("CORRECTION_REPLACEMENT")
     )
@@ -315,6 +328,9 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
     if tip and correction and tip.lower() == correction.lower():
         tip = None
         tip_filter = "duplicate_correction"
+    errors = ()
+    if kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
+        errors = accepted_pairs(answer, parsed.errors)
     rewrite_guard = None
     if not include_upgrade:
         rewrite_state = "disabled"
@@ -325,12 +341,18 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
     elif get("GROUNDED") != "YES":
         rewrite_state = "model_not_grounded"
     else:
+        fix = correction_text_anchors(correction)
+        baseline = corrected_text(answer, errors + ((fix,) if fix else ()))
         rewrite, rewrite_state, rewrite_guard = select_natural(
-            answer, raw_rewrite, get("MINIMAL_REWRITE"), source, correction_text_anchors(correction), question=question,
+            answer, raw_rewrite, minimal, source, fix, baseline=baseline, question=question,
             style_tip=tip if not raw_correction and not parsed.errors else None,
+            verified_repairs=parsed.coverage == "direct" and fix in errors and errors == parsed.errors,
+            style_pair=legacy.style_anchor(answer, rejected_pair, parsed, raw_rewrite) if not correction else None,
+            allow_original_sentences=(parsed.coverage == "direct" and not raw_correction and not parsed.errors
+                                      and not get("CORRECTION_QUOTE") and not get("CORRECTION_REPLACEMENT")),
         )
     if not correction and kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
-        pairs = tuple(confirmed_pairs(answer, rewrite, parsed.errors)) if rewrite else parsed.errors
+        pairs = tuple(confirmed_pairs(answer, rewrite, errors)) if rewrite else errors
         correction = correction_from_pairs(answer, pairs)
         if correction:
             correction_filter = "error_pair_fallback"
@@ -347,6 +369,9 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
             if tip:
                 tip = None
                 tip_filter = "replaced_by_correction"
+    if missing_upgrade and (not correction or kind != "relevant" or len(answer) > MAX_ANSWER_CHARS
+                            or parsed.coverage not in {"direct", "partial"} or get("GROUNDED") not in {"YES", "NO"}):
+        return Part1Feedback((None, None, None, False))
     if correction and rewrite:
         correction = _complete_correction(answer, rewrite, correction)
     logger.info(
@@ -372,7 +397,9 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
         notes = legacy.CoachingNotes(
             parsed.why if correction_filter in {"shown", "text_anchor_fallback"} else None,
             useful_expression_tip(answer, parsed.content_tip) if parsed.coverage != "direct" else None,
-            tuple((old, new) for old, new in parsed.errors if grounded_correction_candidate(answer, old, new)),
+            errors,
             parsed.coverage,
+            "shown" if rewrite else status,
+            preserve_repairs=rewrite_state == "repair_paraphrase",
         )
     return Part1Feedback((correction, tip, rewrite, True), observation, kind, notes)

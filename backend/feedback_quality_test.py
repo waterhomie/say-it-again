@@ -4,18 +4,24 @@ import unittest
 from unittest.mock import mock_open, patch
 from pathlib import Path
 
+from .feedback_edits import build_edits
 from .feedback_guard import normalize_spoken_text_for_similarity as normalize, supported_pair, wording_only
-from .feedback_quality import assess, guard_report, load_cases, result_report
+from .feedback_quality import assess, correction_coverage, guard_report, load_cases, result_report
 from .natural_version import rewrite_guard_reason, select_natural
 
 
 CASES = load_cases()
+CORE = load_cases(include_challenges=False)
 BY_ID = {case["id"]: case for case in CASES}
 
 
 class FeedbackQualityTests(unittest.TestCase):
     def test_corpus(self):
-        self.assertGreaterEqual(len(CASES), 100)
+        self.assertGreaterEqual(len(CASES), 200)
+        self.assertGreaterEqual(sum(len(c.get("fixes", {})) > 1 for c in CASES), 40)
+        for phase, words, minimum in (("part1", 25, 30), ("part2_long", 120, 12), ("part3", 25, 20)):
+            count = sum(c["phase"] == phase and len(c["answer"].split()) >= words for c in CASES)
+            self.assertGreaterEqual(count, minimum, phase)
         self.assertEqual(len(BY_ID), len(CASES))
         self.assertEqual(len({normalize(c["answer"]) for c in CASES}), len(CASES))
         report = guard_report(CASES)
@@ -41,6 +47,8 @@ class FeedbackQualityTests(unittest.TestCase):
                 if needs_rewrite:
                     versions = {normalize(case[key]) for key in ("answer", "reference", "contrast")}
                     self.assertEqual(len(versions), 3)
+                if case.get("rewrite_optional"):
+                    self.assertEqual(case["expect"], "polish")
                 self.assertEqual(case["expect"] == "fix", "error" in case)
                 if "error" in case:
                     self.assertEqual(case["answer"].count(case["error"]), 1)
@@ -49,11 +57,106 @@ class FeedbackQualityTests(unittest.TestCase):
                     }))
 
     def test_rewrite_guard_rejects_meaning_changes(self):
-        # The full list of good rewrites the guard still misses is diagnostic.
-        # Do not reward a guard that just rejects every proposal.
-        report = guard_report(CASES)
-        self.assertEqual(report["accepted_contrasts"], [])
-        self.assertEqual(report["missed_references"], [])
+        # Retain all original positive and negative controls. New, more freely
+        # paraphrased references are diagnostic, not a whitelist for production.
+        self.assertEqual(len(CORE), 100)
+        self.assertEqual(guard_report(CASES)["accepted_contrasts"], [])
+        self.assertEqual(guard_report(CORE)["missed_references"], [])
+
+    def test_labelled_repairs(self):
+        for case in CASES:
+            with self.subTest(case=case["id"]):
+                if case["expect"] != "fix":
+                    self.assertNotIn("fixes", case)
+                    continue
+                self.assertIn(case["error"], case["fixes"])
+                for quote, replacements in case["fixes"].items():
+                    self.assertEqual(case["answer"].count(quote), 1)
+                    self.assertIsInstance(replacements, list)
+                    self.assertTrue(replacements)
+                    self.assertIn(normalize(replacements[0]), normalize(case["reference"]))
+                    for replacement in replacements:
+                        feedback = {"available": True, "correction": {"quote": quote, "replacement": replacement}}
+                        self.assertEqual(correction_coverage(case, feedback)["top"], 1)
+                # Full alignment, including insertions and contractions.
+                pairs = tuple((before, options[0]) for before, options in case["fixes"].items())
+                marks = build_edits(case["answer"], case["reference"], pairs)
+                coverage = correction_coverage(case, {"available": True, "edits": [e.model_dump() for e in marks]})
+                self.assertEqual(coverage["inline"], len(pairs))
+                self.assertEqual(coverage["unverified"], 0)
+
+    def test_challenges_keep_facts_and_reference_repairs_consistent(self):
+        for case in CASES[len(CORE):]:
+            if "reference" not in case:
+                continue
+            with self.subTest(case=case["id"]):
+                self.assertTrue(case["facts"])
+                for group in case["facts"]:
+                    self.assertIsInstance(group, list)
+                    self.assertTrue(group)
+                if case.get("fixes"):
+                    repaired = case["answer"]
+                    for before, alternatives in case["fixes"].items():
+                        repaired = repaired.replace(before, alternatives[0])
+                    self.assertEqual(normalize(repaired), normalize(case["reference"]))
+                reference = {"available": True, "natural_version": case["reference"]}
+                contrast = {"available": True, "natural_version": case["contrast"] + " Well."}
+                self.assertNotIn("check_rewrite_facts", assess(case, reference))
+                self.assertIn("check_rewrite_facts", assess(case, contrast))
+
+    def test_wrong_fix_does_not_pass_with_correct_rewrite(self):
+        case = BY_ID["cafe-reopen"]
+        feedback = {"available": True, "coverage": "direct", "natural_version": case["reference"],
+                    "correction": {"quote": "might opens", "replacement": "might opening"}}
+        self.assertEqual(assess(case, feedback), ["check_replacement"])
+        self.assertEqual(correction_coverage(case, feedback)["covered"], 0)
+        feedback["correction"] = {"quote": "It might opens again", "replacement": "It might open again"}
+        self.assertEqual(assess(case, feedback), [])
+        feedback["natural_version"] = "It might opening again in May, but nobody knows for sure."
+        self.assertEqual(assess(case, feedback), ["check_rewrite_repair"])
+        feedback["natural_version"] = case["reference"]
+        feedback["correction"] = {"quote": "opens", "replacement": "open", "reason": None}
+        self.assertEqual(assess(case, feedback), ["missing_explanation"])
+        feedback["correction"]["quote_in_answer"] = False
+        self.assertEqual(correction_coverage(case, feedback)["covered"], 0)
+
+    def test_multiple_repairs_are_local_and_deduplicated(self):
+        case = BY_ID["keys-by-door"]
+        marks = build_edits(case["answer"], case["reference"], tuple(
+            (quote, options[0]) for quote, options in case["fixes"].items()
+        ))
+        feedback = {"available": True, "coverage": "direct", "natural_version": case["reference"],
+                    "correction": {"quote": "leave", "replacement": "left"},
+                    "edits": [edit.model_dump() for edit in marks]}
+        self.assertEqual(assess(case, feedback), [])
+        self.assertEqual(correction_coverage(case, feedback), {
+            "expected": 3, "top": 1, "inline": 3, "covered": 3, "unverified": 0,
+        })
+        corrections = [e for e in feedback["edits"] if e["category"] == "correction"]
+        corrections[0]["category"] = "suggestion"
+        self.assertEqual(assess(case, feedback), ["missing_error_marks"])
+        corrections[-1]["replacement"] = "days"
+        self.assertIn("check_inline_correction", assess(case, feedback))
+        self.assertEqual(correction_coverage(case, feedback)["covered"], 1)
+        # Don't trust a free-floating change absent an aligned source.
+        feedback["edits"] = [corrections[1]]
+        self.assertEqual(correction_coverage(case, feedback)["inline"], 0)
+        feedback["natural_version"] = case["reference"].replace("two hours", "two days")
+        self.assertIn("check_rewrite_facts", assess(case, feedback))
+
+    def test_insertions_do_not_count_as_residual_errors(self):
+        case = {"id": "insert", "answer": "I listen music.", "expect": "fix", "fixes": {"listen": ["listen to"]}}
+        response = {"available": True, "coverage": "direct", "natural_version": "I listen to music.",
+                    "correction": {"quote": "listen", "replacement": "listen to"}}
+        self.assertEqual(assess(case, response), [])
+        response["natural_version"] = "I listen music. I listen to music."
+        self.assertIn("check_residual_error", assess(case, response))
+
+    def test_inline_count_includes_the_rendered_single_fix_fallback(self):
+        case = BY_ID["bakery-shift"]
+        fix = {"quote": "brother pack", "replacement": "brother packs", "quote_in_answer": True}
+        result = correction_coverage(case, {"available": True, "correction": fix, "edits": []})
+        self.assertEqual((result["top"], result["inline"], result["covered"]), (1, 1, 1))
 
     def test_different_quote_size_and_alternative_rewrite(self):
         case = BY_ID["bakery-shift"]
@@ -75,6 +178,7 @@ class FeedbackQualityTests(unittest.TestCase):
     def test_correction_is_independent_of_natural_version(self):
         feedback = {"available": True, "coverage": "direct"}
         self.assertEqual(assess(BY_ID["quiet-train"], feedback), ["missing_rewrite"])
+        self.assertEqual(assess(BY_ID["saturday-climb"], feedback), [])
         self.assertEqual(assess(BY_ID["camera-loan"], feedback), [])
         self.assertEqual(assess(BY_ID["library-visit"], feedback), ["missing_top_fix", "missing_rewrite"])
         feedback["edits"] = [{"category": "correction"}]
@@ -87,6 +191,15 @@ class FeedbackQualityTests(unittest.TestCase):
             "available": True, "kind": "relevant", "coverage": "partial",
         }), ["missing_content_tip"])
         self.assertIn("check_coverage", assess(BY_ID["uncertain-art"], {"available": True, "kind": "relevant"}))
+
+    def test_rewrite_status_does_not_mask_missing_multiple_repairs(self):
+        row = '{"id":"keys-by-door","feedback":{"available":true,"natural_status":"withheld"}}'
+        with patch.object(Path, "open", mock_open(read_data=row)):
+            report = result_report(CASES, Path("unused"))["default"]
+        self.assertEqual(report["repairs"]["expected"], 3)
+        self.assertEqual(report["repairs"]["covered"], 0)
+        self.assertEqual(report["multi_error"], {"answers": 1, "fully_marked": 0})
+        self.assertEqual(report["rewrite_outcomes"], {"withheld": 1})
 
     def test_result_groups_keep_repeats_and_failures(self):
         data = '{"variant":"A","id":"wet-morning","feedback":{"available":true,"coverage":"direct"}}\n'

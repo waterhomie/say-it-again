@@ -3,6 +3,7 @@
 import re
 
 from .feedback_guard import VERB_ROOTS, content_roots, normalize_spoken_text_for_similarity
+from .spoken_register import REGISTER, reduce_wordiness
 
 _HOURS = "one two three four five six seven eight nine ten eleven twelve".split()
 _CLOCK = re.compile(
@@ -16,7 +17,7 @@ _ADJUNCT = re.compile(
 
 # Canonical forms are comparison keys only. Keep the verb's arguments in order
 # and never replace arbitrary nouns based on similarity or a percentage match.
-_PHRASES = (
+_PHRASES = REGISTER + (
     (r"favourite", "favorite"),
     (r"much (fewer|more|less)", r"far \1"),
     (r"(teach|teaches|taught) (me|him|her|us|them) how to (?=play |ride |swim\b|cook\b|drive\b)", r"\1 \2 to "),
@@ -32,18 +33,27 @@ _PHRASES = (
     (r"before i go to sleep", "before bed"),
     (r"although (i|we|they|he|she|it) (do|does|did) not", r"but \1 \2 not"),
     (r"(?:every single|each) (day|morning|evening|night|week|weekend|month|year)", r"every \1"),
-    (r"for the reason that", "because"),
+    (r"approximately (?=\d|once |twice |[a-z]+ (?:minutes?|hours?|days?|weeks?)\b)", "about "),
+    (r"(?:like|enjoy) the way (?=(?:i|we|he|she|they|it|you) )", "like how "),
+    (r"i am really into (?=[a-z]+ing\b)", "i really like "),
+    (r"(i|we|they|you) make use of", r"\1 use"),
+    (r"(i|we|they|you) have a tendency to", r"\1 tend to"),
+    (r"for the purpose of (?=[a-z]+ing\b)", "to "),
+    (r"the introduction of (?=(?:a|an|the) )", "introducing "),
+    (r"result in a reduction in", "reduce"),
+    (r"((?:waiting|journey|travel|processing) times?) for ([a-z]+s)", r"\2 \1"),
+    (r"(extend(?:s|ing|ed)? it) to the (entire|whole)", r"\1 across the \2"),
+    (r"(i|we|they|you) do this (?=on a |every |daily |weekly |monthly |yearly )", r"\1 do it "),
+    (r"somewhere to (?=[a-z]+\b)", "a place to "),
     (r"(i|we|they|you) make a phone call to (?=(?:my|our|your|their|the) )", r"\1 call "),
     (r"i am of the opinion that", "i think"),
     (r"we are of the opinion that", "we think"),
+    # A second possessive can be implicit only for a short, parallel pair.
+    (r"(carry|pack|store|keep|hold) (my|our|your|their|his|her) ([a-z]+) and \2 ([a-z]+)", r"\1 \2 \3 and \4"),
     (r"(?:when i have|during my|in my) (?:free|spare|leisure) time", "in my free time"),
     (r"lots of", "a lot of"),
     (r"speak(s|ing)? (to|with)", r"talk\1 \2"),
     (r"normally", "usually"),
-    # Compare light verbs only with the same activity and modifiers.
-    (r"((?:i|we|they|you) (?:(?:always|usually|often|sometimes|never) )?)"
-     r"(?:engage in|go for) (a (?:(?:short|long|quick|brisk|slow) )?(?:walk|stroll|hike|swim))",
-     r"\1take \2"),
     (r"(watch(?:es|ing|ed)?|see|saw) films", r"\1 movies"),
     (r"on my own", "by myself"),
     (r"eat (a (?:nice |good )?)?(breakfast|lunch|dinner)", r"have \1\2"),
@@ -56,12 +66,65 @@ _PHRASES = (
 )
 
 
+_DURATION = re.compile(
+    r"\bthe (?:amount of )?time (it takes (?:me|us|them|him|her|you)) to "
+    r"((walk|cycle|drive|travel)(?: (?:to|from) (?:the |my |our )?[a-z]+| home| there)?) "
+    r"is ((?:approximately |about )?)(\d+|[a-z]+) (minutes?|hours?)\b", re.I,
+)
+
+
+def _short_journey(text: str) -> str:
+    def duration(m: re.Match[str]) -> str:
+        actor = m[1].capitalize() if m[0][0].isupper() else m[1]
+        return f"{actor} {'about ' if m[4] else ''}{m[5]} {m[6]} to {m[2]}"
+
+    text = _DURATION.sub(duration, text)
+    # Resolve "there" only for an adjacent statement of distance from
+    # home with exactly the same named destination in both sentences.
+    return re.sub(r"\b(there is (?:a|an) ([a-z]+)) (?:near|in close proximity to) "
+                  r"((?:my|our|their|your) (?:home|house|flat|office|school)\. "
+                  r"it takes (?:me|us|them|him|her|you) (?:about )?\w+ (?:minutes?|hours?) "
+                  r"to (?:walk|cycle|drive|travel)) to the \2\b", r"\1 near \3 there", text, flags=re.I)
+
+
+def register_suggestion(answer: str, proposal: str) -> str | None:
+    """Shorten only phrases the proposal targeted. Never import an unverified clause."""
+    result = reduce_wordiness(answer, proposal)
+    # Keep the speaker's purpose, using only an infinitive that appeared
+    # in the proposal and denotes the same action as the original gerund.
+    purpose = re.search(r"\bfor the purpose of ([a-z]+ing)\b(?= ([a-z]+)\b)", result, re.I)
+    if purpose and not re.match(r"[^.!?;]*\b(?:and|or) \w+ing\b", result[purpose.end():], re.I):
+        actions = [v for v in re.findall(rf"\bto ([a-z]+) {purpose[2].lower()}\b", proposal.lower())
+                   if purpose[1].lower() in {v + "ing", v.removesuffix("e") + "ing", v + v[-1] + "ing"}]
+        if len(actions) == 1:
+            link = "To " if purpose[0][0].isupper() else "to "
+            result = result[:purpose.start()] + link + actions[0] + result[purpose.end():]
+    for pattern, spoken in REGISTER:
+        old = re.compile(rf"\b{pattern}\b", re.I)
+        if not old.search(answer) or len(old.findall(answer)) != 1 or old.search(proposal):
+            continue
+        new = re.compile(rf"\b{spoken}\b", re.I)
+        if not new.search(answer) and len(new.findall(proposal)) == 1:
+            result = old.sub(lambda m: spoken.capitalize() if m[0][0].isupper() else spoken, result)
+    # An impersonal duration in the suggestion must not erase the speaker.
+    m = _DURATION.search(answer)
+    if m and re.search(rf"\b{m[5]}[- ]{m[6].rstrip('s')} {m[3]}\b", proposal, re.I):
+        result = _short_journey(result)
+    if result == answer:
+        return None
+    if not re.search(r"\b(?:once|twice|times)\b", answer, re.I):
+        result = re.sub(r"\bon a (daily|weekly|monthly|yearly) basis\b",
+                        lambda m: "every " + _FREQUENCIES[m[1]], result)
+    return reduce_wordiness(result)
+
+
 _FREQUENCIES = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year"}
 _DESTINATION = r"(?:work|school|college|university|(?:the|my) [a-z]+)"
 _TRIPS = (
     (r"(?:cycl(?:e|es|ed|ing)|bik(?:e|es|ed|ing)|(?:ride|rides|rode|riding) a (?:bike|bicycle))", "by bike"),
     (r"walk(?:s|ed|ing)?", "on foot"),
     (r"(?:take|takes|took|taking) the (bus|train|subway|metro)", r"by \1"),
+    (r"(?:take|takes|took|taking) a (taxi|cab)", r"by \1"),
 )
 
 
@@ -101,6 +164,8 @@ def _habits(text: str) -> str:
                   r"(?: basis\b|(?=$| (?:and|but|because|although|if|when|so|i|we|they|he|she|"
                   r"usually|often|sometimes|typically)\b))", frequency, text)
     text = re.sub(r"\bby bicycle\b", "by bike", text)
+    text = re.sub(r"\b(one time|two times) (?=(?:a|per) (?:day|week|month|year)\b)",
+                  lambda m: "once " if m[1] == "one time" else "twice ", text)
     text = re.sub(rf"\b(?:go|goes|went|going|travel(?:s|led|ed|ling|ing)?) to ({_DESTINATION}) "
                   r"(?:(every \w+) )?(by \w+|on foot)\b",
                   lambda m: f"go to {m[1]} {m[3]}" + (f" {m[2]}" if m[2] else ""), text)
@@ -150,7 +215,12 @@ def _clause_order(text: str) -> str:
 
 def spoken_predicates(text: str) -> str:
     """Compare non-possessive 'have' and reason clauses before counting finite verbs."""
-    text = re.sub(r"\b(i|we|you|they) have a preference for\b", r"\1 prefer", text, flags=re.I)
+    text = reduce_wordiness(_short_journey(text))
+    # Compare light verbs before the role check: "go for a walk" does
+    # not assign a beneficiary. Retain the actor, activity and modifiers.
+    text = re.sub(r"\b((?:i|we|they|you) (?:(?:always|usually|often|sometimes|never) )?)"
+                  r"(?:engage in|go for) (a (?:(?:short|long|quick|brisk|slow) )?(?:walk|stroll|hike|swim))\b",
+                  r"\1take \2", text, flags=re.I)
     # Only omit an identical subject repeated within a short, coordinated action.
     text = re.sub(r"\b(i|we) ((?:(?!he |she |they |we |i |you |and |but |or )\w+ ){1,9})and then \1 ",
                   r"\1 \2and then ", text, flags=re.I)
@@ -170,6 +240,20 @@ def spoken_predicates(text: str) -> str:
 
 
 def _spoken_clauses(text: str) -> str:
+    # A habitual sport can be named as the activity itself. Preserve
+    # the frequency and keep directed trips ("go running to ...") apart.
+    sports = {"swimming": "swim", "running": "run", "jogging": "jog", "skiing": "ski", "walking": "walk"}
+    text = re.sub(
+        r"\b(i|we|they|you) ((?:often |sometimes |usually |always )?)go (swimming|running|jogging|skiing|walking)"
+        r"(?= (?:once|twice|every|three times|four times|each|most|on (?:saturdays|sundays))\b)",
+        lambda m: m[1] + " " + m[2] + sports[m[3]], text,
+    )
+    text = re.sub(r"\b(talk|chat) with (him|her|them|us|me|you)(?= while | when |$)", r"talk with \2", text)
+    # An impersonal journey duration can also be expressed as a walk.
+    # Keep a named traveller, the estimate and the starting place intact.
+    text = re.sub(r"\bit (?:takes (?:only )?|only takes )((?:(?:about|around) )?(?:\d+|[a-z]+)) "
+                  r"minutes to walk there from\b",
+                  lambda m: "it is " + ("only " if "only" in m[0].split() else "") + m[1] + " minute walk from", text)
     text = re.sub(r"\bthe things i need (?:in (?:my )?daily life|every day|day to day)\b",
                   "the things i need day to day", text)
     text = re.sub(r"\b(easy|convenient) for me to (buy|get|find) (?=the things i need\b)", r"\1 to \2 ", text)
@@ -191,7 +275,10 @@ def _canonical(text: str, morning: bool, fillers: set[str]) -> tuple[str, ...]:
             period = "a" if spoken == "in the morning" else "p"
         if hour in _HOURS:
             hour = str(_HOURS.index(hour) + 1)
-        if not period and morning and hour != "12":
+        # An unrelated mention of morning doesn't fix the time of an
+        # appointment elsewhere in the answer. Only recover a wake-up time.
+        waking = re.search(r"\b(?:get up|wake up|(?:get|got) out of bed) $", match.string[:match.start()])
+        if not period and morning and waking and hour != "12":
             period = "a"
         return f"{prep} {hour}{period + 'm' if period else ''}"
 
@@ -215,10 +302,15 @@ def _canonical(text: str, morning: bool, fillers: set[str]) -> tuple[str, ...]:
 def ordered_roots(words: list[str]) -> tuple[str, ...]:
     """Retain relationships and alternatives even when they use grammar words."""
     roots = []
-    for word in words:
+    for i, word in enumerate(words):
         if word in {"very", "really"}:
             roots.append("really")
-        elif word in {"and", "or", "but", "with", "by", "sometimes"}:
+        elif (word == "so" and i + 1 < len(words) and words[i + 1] in {"i", "we", "they", "you", "he", "she"}
+              and "instead" in words[i + 2:i + 7]):
+            # A short sentence stating the alternative can be joined with
+            # "so ... instead". Keep "so" in ordinary cause/result pairs.
+            continue
+        elif word in {"and", "or", "but", "so", "with", "by", "sometimes"}:
             roots.append(word)
         else:
             roots.extend(content_roots([word]))
