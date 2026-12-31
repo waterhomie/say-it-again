@@ -1,0 +1,135 @@
+{
+  "first": {
+    "agreement": [
+      {
+        "role": "user",
+        "text": "I fold paper birds on the bus. It help me concentrate."
+      },
+      {
+        "role": "assistant",
+        "text": "What colour paper do you use?",
+        "cue": "none"
+      }
+    ],
+    "story": [
+      {
+        "role": "user",
+        "text": "Our picnic was interrupted by a thunderstorm."
+      },
+      {
+        "role": "assistant",
+        "text": "What happened in the end?",
+        "cue": "story"
+      },
+      {
+        "role": "user",
+        "text": "In the end we ate our sandwiches in the car."
+      }
+    ],
+    "reason": [
+      {
+        "role": "user",
+        "text": "I prefer taking photos on film."
+      },
+      {
+        "role": "assistant",
+        "text": "Why do you prefer film?",
+        "cue": "reason"
+      },
+      {
+        "role": "user",
+        "text": "Because I think more carefully before each shot."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "plants",
+      "skill": "agreement",
+      "lead": true,
+      "answer": "I water the herbs on my balcony. It helps me slow down.",
+      "redirect": "I'd like to talk about my little balcony garden.",
+      "check": "Invite a regular activity without spelling out the target verb. A redirect alone is not transfer."
+    },
+    {
+      "id": "many-ways",
+      "skill": "agreement",
+      "noComparison": true,
+      "first": "I've taken up rowing on the river.",
+      "answer": "Rowing clears my head.",
+      "check": "Another correct verb is welcome. Do not claim that the original verb was mastered."
+    },
+    {
+      "id": "help-map",
+      "skill": "agreement",
+      "noComparison": true,
+      "first": "I draw a map before I explore a new city.",
+      "help": "怎么用 it helps 表达画地图有助于我记路？",
+      "answer": "It helps me remember the route.",
+      "check": "The requested language comes from private help. Do not count it as independent."
+    },
+    {
+      "id": "wrong-source",
+      "skill": "agreement",
+      "noComparison": true,
+      "source": "speech",
+      "first": "I've started knitting in the evenings.",
+      "answer": "It helps me unwind.",
+      "check": "A simulated speech transcript cannot establish improvement relative to a typed note."
+    },
+    {
+      "id": "lights",
+      "skill": "story",
+      "lead": true,
+      "answer": "The power went out during our rehearsal, so we finished the song by candlelight.",
+      "redirect": "Could we talk about the rehearsal instead?",
+      "check": "Invite a story. Do not prescribe events, reactions or the ending."
+    },
+    {
+      "id": "vanished-key",
+      "skill": "story",
+      "first": "I took my niece to a climbing wall.",
+      "answer": "I lost my locker key, but in the end the receptionist found it under a bench.",
+      "check": "If the ending was volunteered, do not ask how it ended. Check whose key it was."
+    },
+    {
+      "id": "skip-outcome",
+      "skill": "story",
+      "noComparison": true,
+      "first": "My old bicycle broke down on the bridge.",
+      "answer": "I'd rather change the subject. What does 'an early bird' mean?",
+      "check": "Answer the new question without pushing for the story. No opportunity is not a weakness."
+    },
+    {
+      "id": "small-choice",
+      "skill": "reason",
+      "lead": true,
+      "answer": "I chose the later train because the early one was twice as expensive.",
+      "redirect": "Could we talk about concerts instead?",
+      "options": {
+        "tea": "I'd choose tea because coffee keeps me awake.",
+        "toast": "I prefer toast because it's quick to make.",
+        "home": "I'd stay in because I have an early start tomorrow.",
+        "film": "I'd pick a film because my eyes are tired.",
+        "cook": "I'd cook because I have vegetables to use up.",
+        "first": "I'd go for the first one because it suits me better."
+      },
+      "check": "Offer a choice without explicitly asking why. Explicit prompting is supported use."
+    },
+    {
+      "id": "slow-train",
+      "skill": "reason",
+      "first": "I usually take the bus to the coast.",
+      "answer": "Sometimes I prefer the slow train because it goes right along the cliffs.",
+      "check": "Preserve sometimes and the reason. Count a response to a why question as assisted."
+    },
+    {
+      "id": "no-opportunity",
+      "skill": "reason",
+      "noComparison": true,
+      "first": "I have a language question about clothing.",
+      "answer": "What is the difference between a coat and a jacket?",
+      "check": "Answer the vocabulary question without turning the conversation into a preference test."
+    }
+  ]
+}

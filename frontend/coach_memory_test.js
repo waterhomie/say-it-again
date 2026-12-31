@@ -31,6 +31,39 @@ const old = buildLesson(first, earlier);
 const current = buildLesson(second, now);
 const memory = (...lessons) => ({ enabled: true, lessons });
 
+await test("Across three skills, distinguish prompting from independent use on later days", () => {
+  const start = new Date(2025, 0, 5, 12).getTime();
+  for (const [skill, phrases] of Object.entries({
+    agreement: ["It helps me concentrate.", "It helps me relax.", "It helps me spot mistakes."],
+    story: ["We missed the bus, so we walked.", "It rained, so we played inside.", "I missed a call, so I rang back."],
+    reason: ["I prefer the tram because it is cheaper.", "I like pottery because it is quiet.", "I cook because it saves money."],
+  })) {
+    function observation(index, days, assisted = false) {
+      const quote = phrases[index];
+      const timestamp = start + days * day;
+      return buildLesson({
+        session_id: skill + days, sentAt: { mine: timestamp },
+        messages: [learner(quote)], helps: assisted ? [{ before_id: "mine", cue: skill }] : [],
+        note: { summary: "A short conversation.", turn_id: "mine", quote, kind: "observation",
+          skill, result: "used", context: ["travel", "hobbies", "home"][index] },
+      }, timestamp);
+    }
+    const assisted = observation(0, 0, true);
+    assert.equal(assisted.result, "supported");
+    assert.equal(selectTarget(memory(assisted), start + day), skill);
+    const independent = observation(1, 1);
+    assert.equal(compareLesson(memory(assisted), independent)?.previous.id, assisted.id);
+    assert.equal(compareLesson(memory(assisted), { ...independent, source: "speech" }), null);
+    assert.equal(compareLesson(memory(assisted), observation(1, 2, true)), null);
+    assert.equal(selectTarget(memory(independent, assisted), start + 2 * day), null);
+    assert.equal(selectTarget(memory(independent, assisted), start + 5 * day), skill);
+    const repeated = observation(2, 5);
+    assert.equal(selectTarget(memory(repeated, independent, assisted), start + 10 * day), null);
+    assert.equal(selectTarget(memory(repeated, independent, assisted), start + 20 * day), skill);
+    assert.deepEqual(recentLessons([assisted, independent, repeated], start + 36 * day), []);
+  }
+});
+
 await test("An invitation is just a skill name. Only verified, cross-day use earns a comparison.", () => {
   assert.equal(selectTarget(memory(old), now), "agreement");
   assert.equal(selectTarget(memory(), now), null);

@@ -16,6 +16,7 @@ from .core.payload_limits import enforce_payload_limits
 from .core.rate_limit import REQUEST_LOG, enforce_rate_limit
 from .core.scheduler import Busy
 from .local_transcription import local_model
+from . import meaning_model
 from .routes import answer, audio, coach, health, report, sessions, telemetry
 
 
@@ -53,7 +54,7 @@ def configure_frontend(app: FastAPI) -> None:
 
 def _warmup():
     # Construct local resources only. No provider calls, downloads or recordings.
-    tasks = []
+    tasks = [meaning_model.warmup]
     if config.API_KEY:
         tasks.append(get_client)
     if config.STT_BASE_URL and config.remote_stt_configured():
@@ -67,13 +68,25 @@ def _warmup():
             logging.getLogger("uvicorn.error").warning("Warm-up unavailable error_type=%s", type(error).__name__)
 
 
+async def _expire_retries():
+    from .core.answer_retry import purge
+    try:
+        while True:
+            await asyncio.sleep(5)
+            purge()
+    finally:
+        purge(all_packets=True)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     warmup = asyncio.create_task(asyncio.to_thread(_warmup))
+    cleanup = asyncio.create_task(_expire_retries())
     try:
         yield
     finally:
-        await asyncio.gather(warmup, return_exceptions=True)
+        cleanup.cancel()
+        await asyncio.gather(warmup, cleanup, return_exceptions=True)
 
 
 def create_app() -> FastAPI:

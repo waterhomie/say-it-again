@@ -3,11 +3,11 @@
 from functools import lru_cache
 from hashlib import sha256
 import logging
+import os
 from pathlib import Path
 from threading import Lock
 
 
-MODEL_DIR = Path(__file__).resolve().parents[1] / "tmp" / "meaning" / "deberta-xsmall"
 REPOSITORY = "MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary"
 REVISION = "b80e2b3219194b8685948dedfb73d594ed088732"
 MODEL = "onnx/model_quantized.onnx"
@@ -17,6 +17,32 @@ FILES = {
 }
 _lock = Lock()
 logger = logging.getLogger(__name__)
+LEGACY_DIR = Path(__file__).resolve().parents[1] / "tmp" / "meaning" / "deberta-xsmall"
+SHARED_DIR = Path.home() / ".cache" / "say-it-again" / "meaning" / REVISION
+
+
+def model_directory() -> Path:
+    if custom := os.environ.get("LOCAL_MEANING_DIR", "").strip():
+        return Path(custom).expanduser()
+    if not SHARED_DIR.exists() and all((LEGACY_DIR / name).is_file() for name in FILES):
+        return LEGACY_DIR
+    return SHARED_DIR
+
+
+MODEL_DIR = model_directory()
+
+
+def model_status() -> str:
+    """Report what this process has loaded without triggering inference or a download."""
+    if _load.cache_info().currsize:
+        return "ready" if _load() else "unavailable"
+    return "loading" if all((MODEL_DIR / name).is_file() for name in FILES) else "missing"
+
+
+def warmup():
+    if model_status() == "loading":
+        with _lock:
+            _load()
 
 
 def verified(path: Path, expected: str) -> bool:

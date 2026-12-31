@@ -13,7 +13,8 @@ import re
 from time import monotonic
 
 from .feedback_guard import (
-    VERB_ROOTS, changes_motion_or_emphasis, introduces_usage_error, normalize_spoken_text_for_similarity, wording_only,
+    VERB_ROOTS, changes_definite_number, changes_motion_or_emphasis, content_roots, introduces_usage_error,
+    normalize_spoken_text_for_similarity, wording_only,
 )
 from .feedback_morphology import gerund_base
 from .meaning_model import entailment
@@ -397,6 +398,14 @@ def _same_spoken_frame(left: str, right: str) -> bool:
     Only one frame may change. The rest of the sentence must still match,
     including the alternatives, action, participants and any restrictions.
     """
+    # A scheduling request by phone can contract two light verbs at once.
+    # Keep the recipient, channel, modality and any conditions unchanged.
+    appointment = re.sub(r"\bmake an appointment\b", "book an appointment", left, count=1)
+    if appointment != left and right in {
+        appointment,
+        re.sub(r"\bmake a phone call\b", "call", appointment, count=1),
+    }:
+        return True
     # A universal object may be expressed as one word. Keep its
     # restriction verbatim and avoid a plural subject or quantified people.
     universal = re.sub(r"\b(fits?|holds?|contains?|includes?|keeps?|kept|carr(?:y|ies|ied)|packed|bought|found|got) all the things "
@@ -574,6 +583,17 @@ def _isolated_change(a: str, b: str) -> bool:
     # Articles can move within a noun phrase ("the people living nearby"
     # vs "local people"), so only flag a separate content-word swap here.
     x, y = a.split(), b.split()
+    # Inflections elsewhere must not camouflage a one-word substitution
+    # or a swap of two actions. Use stems to detect a risk, never to
+    # establish equivalence. Explicitly verified paraphrases still apply.
+    if len(x) == len(y):
+        edits = [(u, v) for u, v in zip(x, y) if u != v]
+        if len(edits) > 1:
+            roots = [(content_roots([u]), content_roots([v])) for u, v in edits]
+            changed = [(u, v) for u, v in roots if u != v]
+            if (len(changed) == 1 and all(changed[0])
+                    or len(changed) == 2 and all(changed[0]) and changed[0] == changed[1][::-1]):
+                return True
     if 0 < len(x) - len(y) <= 3 and len(x) <= 256:
         edits = [e for e in SequenceMatcher(None, x, y, autojunk=False).get_opcodes() if e[0] != "equal"]
         if (len(edits) == 2 and any(op == "delete" for op, *_ in edits)
@@ -617,7 +637,7 @@ def _support(before: str, after: str, *, previous: str = "") -> float:
         return 1.
     if (not before or not after or _names(before) != _names(after)
             or _VALUES.findall(before) != _VALUES.findall(after)
-            or introduces_usage_error(before, after)):
+            or changes_definite_number(before, after) or introduces_usage_error(before, after)):
         return 0.
     # "Personal" repeats "my". Normalise this redundant modifier before
     # comparing the two first-person hedges, keeping the confidence check.
@@ -635,11 +655,23 @@ def _support(before: str, after: str, *, previous: str = "") -> float:
         return _strong_support(before, after)
     if a == b:
         return 1.
+    # A surviving clause can be perfectly fluent and still be incomplete.
+    # Check both directions so adding an unrelated clause also fails.
+    for longer, shorter in ((a, b), (b, a)):
+        for link in re.finditer(r" (?:and|but|or|so|because|although) ", longer):
+            if longer[:link.start()] == shorter or longer[link.end():] == shorter:
+                return 0.
     # Deciding to act and doing it are different. Match the rest of the
     # claim so equivalent wording like "made up my mind" remains eligible.
     # Check each marker separately, including nested "plan to try to".
     if any(left[:m.start()] + left[m.end():] == right
            for left, right in ((a, b), (b, a)) for m in _INTENT.finditer(left)):
+        return 0.
+    # The chance to do something does not guarantee that it happens.
+    # Only possession is at risk here. Giving someone the opportunity
+    # can also be expressed as letting them do something.
+    opportunity = r"\b(?:get|gets|got|have|has|had) (?:the|a|an) (?:chance|opportunity) to\b"
+    if len(re.findall(opportunity, a)) != len(re.findall(opportunity, b)):
         return 0.
     if conflicting_shortening(before, after):
         return 0.
@@ -663,6 +695,16 @@ def _support(before: str, after: str, *, previous: str = "") -> float:
     if emphatic != before and emphatic == after:
         return _strong_support(before, after)
     action = action_alignment(a, b)
+    if action is False:
+        # A comma after a fronted time phrase can move only one side of
+        # the comparison through _clause_order. Retry the exact action
+        # alignment with that same phrase in its original position.
+        intro = r"^((?:before|after) (?:the|my|our) [a-z]+),?(?= (?:i|we|he|she|they|you) )"
+        left, right = (re.match(intro, s, re.I) for s in (before, after))
+        if (left and right and left[1].lower() == right[1].lower()
+                and left[0].endswith(",") != right[0].endswith(",")):
+            same_order = (_normal(re.sub(intro, r"\1", s, flags=re.I)) for s in (before, after))
+            action = action_alignment(*same_order) is True
     if action is not None:
         return _strong_support(before, after) if action else 0.
     feelings, revised_feelings = _feelings(a), _feelings(b)

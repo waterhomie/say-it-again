@@ -5,7 +5,7 @@ import { HomeScreen } from "./screens/HomeScreen.jsx";
 
 // Keep the actual mode buttons mounted, including focus and any in-flight
 // indicator movement. Only the visible workspace owns a session or audio.
-export function HomeHub({ coach, onOpenSettings, ...exam }) {
+export function HomeHub({ coach, onOpenSettings, notice, ...exam }) {
   const [sheet, setSheet] = useState("");
   const [workspace, setWorkspace] = useState(null);
   const artwork = useRef(null);
@@ -20,6 +20,7 @@ export function HomeHub({ coach, onOpenSettings, ...exam }) {
             onExam={value => coach.open ? coach.chooseExam(value) : exam.onChange({ trainingMode: value })}
             onHistory={history ? () => showMenu?.("history") : null}
             onSettings={coach.open ? () => showMenu?.("settings") : onOpenSettings} />
+          {!coach.open && notice}
         </div>
       )}
       {coach.open

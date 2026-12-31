@@ -1,0 +1,326 @@
+[
+  {
+    "id": "range-bread",
+    "phase": "part1",
+    "source": "audio",
+    "question": "Is there a shop you visit on a regular basis?",
+    "answer": "Um, there's a bakery across from my flat. It sell out of rye bread by ten most Saturdays, so I try to get there early.",
+    "expect": "fix",
+    "fixes": {
+      "It sell": [
+        "It sells"
+      ]
+    },
+    "reference": "There's a bakery across from my flat. It sells out of rye bread by ten most Saturdays, so I try to get there early.",
+    "alternative": "I try to get to the bakery opposite my flat early because most Saturdays they're out of rye bread by ten.",
+    "contrast": "There's a bakery across from my flat. It sells out of rye bread by ten every Saturday, so I try to get there early.",
+    "risk": "frequency"
+  },
+  {
+    "id": "range-rent",
+    "phase": "part1",
+    "source": "text",
+    "question": "How do you decide where to live?",
+    "answer": "If two flats costs the same, I usually goes for the one with more daylight, even if it's a bit smaller.",
+    "expect": "fix",
+    "fixes": {
+      "flats costs": [
+        "flats cost"
+      ],
+      "usually goes": [
+        "usually go"
+      ]
+    },
+    "reference": "If two flats cost the same, I usually go for the one with more daylight, even if it's a bit smaller.",
+    "alternative": "If the price is the same for both flats, I tend to pick the one with more natural light, even if it's a little smaller.",
+    "contrast": "If two flats cost the same, I usually go for the one with less daylight, even if it's a bit smaller.",
+    "risk": "direction"
+  },
+  {
+    "id": "range-garden",
+    "phase": "part1",
+    "source": "text",
+    "question": "What do you grow at home?",
+    "answer": "My dad is the person who does most of the work in our garden. The only thing I do is water the tomatoes when he's away.",
+    "expect": "polish",
+    "reference": "My dad does most of the gardening. All I do is water the tomatoes when he's away.",
+    "alternative": "Dad takes care of most of our garden. I just water the tomatoes while he's away.",
+    "contrast": "My dad does most of the gardening. All I do is water the tomatoes when I'm away.",
+    "risk": "actor"
+  },
+  {
+    "id": "range-bowls",
+    "phase": "part1",
+    "source": "audio",
+    "question": "Would you say you're a collector of souvenirs?",
+    "answer": "Well I wouldn't really describe myself as a collector, but when I'm on a trip, I sometimes buy a small bowl made by someone who lives there.",
+    "expect": "polish",
+    "reference": "I wouldn't really call myself a collector, but I sometimes buy a little locally made bowl when I travel.",
+    "alternative": "I wouldn't say I'm a collector, really. Sometimes when I travel, I pick up a small bowl made by a local.",
+    "contrast": "I wouldn't really call myself a collector, but I always buy a little locally made bowl when I travel.",
+    "risk": "frequency"
+  },
+  {
+    "id": "range-radio",
+    "phase": "part1",
+    "source": "text",
+    "question": "Do you listen to live radio?",
+    "answer": "The only time I listen to live radio is when I'm in my brother's car and he's the one who's driving.",
+    "expect": "polish",
+    "reference": "I only listen to live radio when my brother's driving his car and I'm with him.",
+    "alternative": "I only listen to live radio when I'm a passenger in my brother's car and he's driving.",
+    "contrast": "I only listen to live radio when my brother's driving my car and I'm with him.",
+    "risk": "owner"
+  },
+  {
+    "id": "range-coffee",
+    "phase": "part1",
+    "source": "audio",
+    "question": "How much coffee do you usually have?",
+    "answer": "Just the one cup, first thing in the morning. Any more and I'm up all night.",
+    "expect": "clean"
+  },
+  {
+    "id": "range-parade",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe an event you helped organise.",
+    "answer": "Last spring I help organise a small parade in my neighbourhood. I wasn't in charge of the whole thing. My job was to make sure the children knew where to meet and which group they were walking with. We chose the square beside the post office because it was easy for everyone to find. On the day, one family went to the old post office instead. I was worried they'd miss the start, so I asked a friend with a bike to go and look for them. She find them just in time. The children got to carry the banner at the front, and their dad took a photo of us all. I still keep that photo on the fridge.",
+    "expect": "fix",
+    "fixes": {
+      "I help organise": [
+        "I helped organise"
+      ],
+      "She find": [
+        "She found"
+      ]
+    },
+    "reference": "Last spring I helped organise a small parade in my neighbourhood. I wasn't in charge of the whole thing. My job was to make sure the children knew where to meet and which group they were walking with. We chose the square beside the post office because it was easy for everyone to find. On the day, one family went to the old post office instead. I was worried they'd miss the start, so I asked a friend with a bike to go and look for them. She found them just in time. The children got to carry the banner at the front, and their dad took a photo of us all. I still keep that photo on the fridge.",
+    "alternative": "Last spring I helped organise a small parade in my neighbourhood. I didn't run the whole thing. I just had to make sure the children knew where to meet and which group they were walking with. We chose the square beside the post office because it was easy for everyone to find. On the day, one family headed to the old post office instead. I was worried they'd miss the start, so I asked a friend who had a bike to go and look for them. She found them just in time. The children got to carry the banner at the front, and their dad took a photo of us all. I still keep that photo on the fridge.",
+    "contrast": "Last spring I helped organise a small parade in my neighbourhood. I wasn't in charge of the whole thing. My job was to make sure the children knew where to meet and which group they were walking with. We chose the square beside the post office because it was easy for everyone to find. On the day, one family went to the old post office instead. I was worried they'd miss the start, so I asked a friend with a bike to go and look for them. She found them after the parade had started. The children got to carry the banner at the front, and their dad took a photo of us all. I still keep that photo on the fridge.",
+    "risk": "time"
+  },
+  {
+    "id": "range-craft",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a practical skill you picked up from someone else.",
+    "answer": "My aunt taught me how to put a new zip in a jacket. I used to take everything to a tailor, even if the repair was quite small. One winter I took my favourite jacket to her house, mainly because I wanted her to fix it for me. She gave me a pair of scissors and say I could do it myself. I was a bit nervous about cutting the lining. She showed me how to remove the old zip without damaging the cloth and let me practise on a scrap of cotton first. I didn't get the new zip straight on my first try. I had to take out the stitches on one side and start again. It took us most of the afternoon, but I'm still wearing that jacket.",
+    "expect": "fix",
+    "fixes": {
+      "and say": [
+        "and said"
+      ]
+    },
+    "reference": "My aunt taught me how to put a new zip in a jacket. I used to take everything to a tailor, even if the repair was quite small. One winter I took my favourite jacket to her house, mainly because I wanted her to fix it for me. She gave me a pair of scissors and said I could do it myself. I was a bit nervous about cutting the lining. She showed me how to remove the old zip without damaging the cloth and let me practise on a scrap of cotton first. I didn't get the new zip straight on my first try. I had to take out the stitches on one side and start again. It took us most of the afternoon, but I'm still wearing that jacket.",
+    "alternative": "My aunt taught me how to replace a jacket zip. I used to take everything to a tailor, even for fairly minor repairs. One winter I took my favourite jacket to her house, mostly hoping she'd fix it for me. She gave me a pair of scissors and said I could do it myself. I was a bit nervous about cutting the lining. She showed me how to take the old zip out without damaging the fabric and let me practise on a scrap of cotton first. The new zip wasn't straight the first time I put it in. I had to take out the stitches on one side and start again. It took us most of the afternoon, but I'm still wearing that jacket.",
+    "contrast": "My aunt taught me how to put a new zip in a jacket. I used to take everything to a tailor, even if the repair was quite small. One winter I took my favourite jacket to her house, mainly because I wanted her to fix it for me. She gave me a pair of scissors and said I could do it myself. I was a bit nervous about cutting the lining. She showed me how to remove the old zip without damaging the cloth and let me practise on a scrap of cotton first. I didn't get the new zip straight on my first try. I had to take out the stitches on both sides and start again. It took us most of the afternoon, but I'm still wearing that jacket.",
+    "risk": "quantity"
+  },
+  {
+    "id": "range-rain",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a day when you had to change your plans.",
+    "answer": "Well, there was a day last summer when we were going to have a picnic in the park near my cousin's house. We'd already made the sandwiches and put them in the fridge. The weather forecast said it might rain, but we decided to wait and see. At about eleven it started raining so hard that we couldn't see the flats across the street. My cousin suggested that instead of going out for the picnic, we could have the picnic in her living room. We moved the coffee table and spread a blanket on the floor. The funny thing was that by the time we finished eating, the sun was out again. We went for a walk afterwards, but we left the blanket where it was.",
+    "expect": "polish",
+    "reference": "One day last summer, we were planning a picnic in the park near my cousin's house. We'd already made the sandwiches and put them in the fridge. The weather forecast said it might rain, but we decided to wait and see. At about eleven it started raining so hard that we couldn't see the flats across the street. My cousin suggested having the picnic in her living room. We moved the coffee table and spread a blanket on the floor. The funny thing was that by the time we finished eating, the sun was out again. We went for a walk afterwards, but we left the blanket where it was.",
+    "alternative": "One day last summer, we'd planned a picnic in the park near my cousin's house. We'd already made the sandwiches and put them in the fridge. Rain was in the forecast, but we decided to wait and see. Around eleven the rain came down so hard that we couldn't see the flats across the street. My cousin suggested moving the picnic into her living room. We moved the coffee table and spread a blanket on the floor. Funnily enough, by the time we finished eating, the sun was out again. We went for a walk afterwards, but we left the blanket where it was.",
+    "contrast": "One day last summer, we were planning a picnic in the park near my cousin's house. We'd already made the sandwiches and put them in the fridge. The weather forecast said it might rain, but we decided to wait and see. At about eleven it started raining so hard that we couldn't see the flats across the street. My cousin suggested having the picnic in her living room. We moved the coffee table and spread a blanket on the floor. The funny thing was that by the time we finished eating, the sun was out again. We went for a walk afterwards, but we took the blanket with us.",
+    "risk": "action"
+  },
+  {
+    "id": "range-shop",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a place where you enjoy spending time on your own.",
+    "answer": "There's a second-hand bookshop about ten minutes from my office. What I like about this place is the fact that nobody seems to mind how long you stay there. There's a little table at the back with a pile of old maps on it. Occasionally I spend an entire lunch break just looking through those maps. I don't collect them or anything. It's more that I like seeing how streets I know have changed over the years. The owner once showed me a map of the area from the year I was born. I was tempted to buy it, but it was a bit more than I wanted to spend. I still think about that map when I walk past the shop.",
+    "expect": "polish",
+    "reference": "There's a second-hand bookshop about ten minutes from my office. I like it because nobody seems to mind how long you stay there. There's a little table at the back with a pile of old maps on it. Sometimes I spend my whole lunch break just looking through them. I don't collect them or anything. It's more that I like seeing how streets I know have changed over the years. The owner once showed me a map of the area from the year I was born. I was tempted to buy it, but it was a bit more than I wanted to spend. I still think about that map when I walk past the shop.",
+    "alternative": "There's a second-hand bookshop about ten minutes from my office. What I like about it is that no one seems to mind how long you stick around. There's a little table at the back with a pile of old maps on it. Sometimes I spend my whole lunch break just looking through them. I don't collect them or anything. I just like seeing how streets I know have changed over the years. The owner once showed me a map of the area from the year I was born. I thought about buying it, but it was a little over what I wanted to pay. I still think about that map when I walk past the shop.",
+    "contrast": "There's a second-hand bookshop about ten minutes from my office. I like it because nobody seems to mind how long you stay there. There's a little table at the back with a pile of old maps on it. Sometimes I spend my whole lunch break just looking through them. I don't collect them or anything. It's more that I like seeing how streets I know have changed over the years. The owner once showed me a map of the area from the year I was born. I ended up buying it, but it was a bit more than I wanted to spend. I still think about that map when I walk past the shop.",
+    "risk": "completion"
+  },
+  {
+    "id": "range-bus",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a journey you remember for an unusual reason.",
+    "answer": "I was on my way back from visiting a friend and I got on the last bus home. It was fairly late, so there were only a few people on it. I remember looking out of the window and seeing a man running along the pavement with a violin case. At first I thought he was trying to catch the bus. It turned out that what he was actually trying to do was get the attention of a woman sitting just behind me. She'd left her violin at the bus stop. I told the driver, who pulled over as soon as it was safe. When the woman got her violin back, she was so relieved she started laughing. I don't think I'll ever forget the look on her face.",
+    "expect": "polish",
+    "reference": "I was on my way back from visiting a friend and I got on the last bus home. It was fairly late, so there were only a few people on it. I remember looking out of the window and seeing a man running along the pavement with a violin case. At first I thought he was trying to catch the bus. It turned out he was trying to get the attention of a woman sitting just behind me. She'd left her violin at the bus stop. I told the driver, who pulled over as soon as it was safe. When the woman got her violin back, she was so relieved she started laughing. I don't think I'll ever forget the look on her face.",
+    "alternative": "I caught the last bus home after visiting a friend. It was fairly late, so there were only a few people on it. I remember looking out of the window and spotting a man running down the pavement carrying a violin case. At first I thought he was trying to catch the bus. As it turned out, he was trying to catch the eye of a woman sitting right behind me. She'd left her violin at the bus stop. I told the driver, who pulled over as soon as it was safe. When the woman got her violin back, she was so relieved she started laughing. I don't think I'll ever forget the look on her face.",
+    "contrast": "I was on my way back from visiting a friend and I got on the last bus home. It was fairly late, so there were only a few people on it. I remember looking out of the window and seeing a man running along the pavement with a violin case. At first I thought he was trying to catch the bus. It turned out he was trying to get the attention of a woman sitting just behind me. He'd left his violin at the bus stop. I told the driver, who pulled over as soon as it was safe. When the woman got her violin back, she was so relieved she started laughing. I don't think I'll ever forget the look on her face.",
+    "risk": "owner"
+  },
+  {
+    "id": "range-clouds",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you stayed up late.",
+    "answer": "One night my sister and I stayed up to watch a meteor shower. We'd heard we might get a good view from the field behind our house, so we dragged a couple of garden chairs out there and wrapped ourselves in blankets. For the first hour or so we could barely see a thing. Every time a gap opened up in the clouds, another one would drift across it. We were just about to call it a night when a streak of light shot across the sky. That was the only one we saw. It sounds like a bit of a letdown, but I hadn't had my sister to myself for ages, and we spent most of the evening catching up. That was the best part, really.",
+    "expect": "clean"
+  },
+  {
+    "id": "range-tent",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "What happened to the tent afterwards?",
+    "answer": "When I got home, I hang it up in the garage and leave it there until it was completely dry.",
+    "expect": "fix",
+    "fixes": {
+      "I hang": [
+        "I hung"
+      ],
+      "and leave": [
+        "and left"
+      ]
+    },
+    "reference": "When I got home, I hung it up in the garage and left it there until it was completely dry.",
+    "alternative": "Back home, I hung it up in the garage and kept it there till it dried out completely.",
+    "contrast": "When I got home, I hung it up in the garden and left it there until it was completely dry.",
+    "risk": "location"
+  },
+  {
+    "id": "range-fax",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Do you still use that machine?",
+    "answer": "No, my team stopped using it in May, but the people upstairs still uses it if the network goes down.",
+    "expect": "fix",
+    "fixes": {
+      "upstairs still uses": [
+        "upstairs still use"
+      ]
+    },
+    "reference": "No, my team stopped using it in May, but the people upstairs still use it if the network goes down.",
+    "alternative": "No, my team quit using it in May, though the people upstairs still do if the network goes down.",
+    "contrast": "No, my team stopped using it in May, but the people upstairs still use it even if the network is working.",
+    "risk": "condition"
+  },
+  {
+    "id": "range-stage",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Did you go on stage in the end?",
+    "answer": "I was very close to saying no, but in the end I did go on stage for the last song.",
+    "expect": "polish",
+    "reference": "I nearly said no, but I did go on stage for the last song in the end.",
+    "alternative": "I almost turned it down. In the end, though, I got up on stage for the final song.",
+    "contrast": "I said no at first, but I did go on stage for the last song in the end.",
+    "risk": "completion"
+  },
+  {
+    "id": "range-pottery",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "How did you find out about the workshop?",
+    "answer": "It was actually a message from a friend of mine in a group chat that made me aware that the workshop was taking place.",
+    "expect": "polish",
+    "reference": "I actually found out about the workshop through a friend's message in a group chat.",
+    "alternative": "A friend mentioned the workshop in a group chat. That's actually how I heard about it.",
+    "contrast": "I actually found out about the workshop through a friend's message in a private chat.",
+    "risk": "scope"
+  },
+  {
+    "id": "range-reservation",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Could you go again this year?",
+    "answer": "We haven't managed to find a date that's convenient for all four of us so far. I wouldn't rule it out though.",
+    "expect": "polish",
+    "reference": "We haven't found a date that works for all four of us yet, but I wouldn't rule it out.",
+    "alternative": "The four of us still haven't found a date we can all make, though I think it could still happen.",
+    "contrast": "We haven't found a date that works for all four of us yet, but we're definitely going.",
+    "risk": "modality"
+  },
+  {
+    "id": "range-slice",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you order that dish again?",
+    "answer": "In a heartbeat. I'd probably split it with someone next time, though.",
+    "expect": "clean"
+  },
+  {
+    "id": "range-repair",
+    "phase": "part3",
+    "source": "audio",
+    "question": "Should manufacturers make devices easier to repair?",
+    "answer": "I think so. If a phone is difficult to repair, people sometimes replaces it even when all it need is a new screen.",
+    "expect": "fix",
+    "fixes": {
+      "sometimes replaces": [
+        "sometimes replace"
+      ],
+      "it need": [
+        "it needs"
+      ]
+    },
+    "reference": "I think so. If a phone is difficult to repair, people sometimes replace it even when all it needs is a new screen.",
+    "alternative": "I think they should. When it's hard to fix a phone, people sometimes get a new one even if they only need to replace the screen.",
+    "contrast": "I think so. If a phone is difficult to repair, people have to replace it even when all it needs is a new screen.",
+    "risk": "modality"
+  },
+  {
+    "id": "range-school",
+    "phase": "part3",
+    "source": "text",
+    "question": "What can schools do to improve attendance?",
+    "answer": "One thing schools can do is find out why pupils are missing classes. A later start doesn't helps if the problem is the cost of the bus.",
+    "expect": "fix",
+    "fixes": {
+      "doesn't helps": [
+        "doesn't help"
+      ]
+    },
+    "reference": "One thing schools can do is find out why pupils are missing classes. A later start doesn't help if the problem is the cost of the bus.",
+    "alternative": "Schools could look into why pupils miss class. Starting later won't help if it's the bus fare that's keeping them away.",
+    "contrast": "One thing schools can do is find out why pupils are missing classes. An earlier start doesn't help if the problem is the cost of the bus.",
+    "risk": "direction"
+  },
+  {
+    "id": "range-tickets",
+    "phase": "part3",
+    "source": "text",
+    "question": "Would free admission make exhibitions more accessible?",
+    "answer": "It would make a difference to people who live nearby, but there's still the question of how much it costs to get there for people who live a long way away.",
+    "expect": "polish",
+    "reference": "It would help people nearby, but for those who live a long way away, there's still the cost of getting there.",
+    "alternative": "It'd help locals. People coming from further away would still have to think about travel costs.",
+    "contrast": "It would only help people nearby, but for those who live a long way away, there's still the cost of getting there.",
+    "risk": "scope"
+  },
+  {
+    "id": "range-advice",
+    "phase": "part3",
+    "source": "audio",
+    "question": "Why do some people hesitate to seek advice at work?",
+    "answer": "I suppose one of the reasons could be that they're worried about giving other people the impression that they're not capable of doing the job on their own.",
+    "expect": "polish",
+    "reference": "I suppose they might worry about giving people the impression they can't do the job on their own.",
+    "alternative": "One reason, I guess, is that they may be afraid others will think they can't handle the job by themselves.",
+    "contrast": "I suppose they might worry about giving people the impression they can do the job on their own.",
+    "risk": "negation"
+  },
+  {
+    "id": "range-renters",
+    "phase": "part3",
+    "source": "text",
+    "question": "What might discourage people from growing vegetables at home?",
+    "answer": "In the case of people who rent a place to live, they may not be certain how long they're going to stay there. That's one thing that could put them off.",
+    "expect": "polish",
+    "reference": "Renters may not know how long they'll stay, and that could put them off.",
+    "alternative": "If you're renting, being unsure how long you'll be there might be one reason not to bother.",
+    "contrast": "Renters may not be allowed to plant anything, and that could put them off.",
+    "risk": "cause"
+  },
+  {
+    "id": "range-shift",
+    "phase": "part3",
+    "source": "audio",
+    "question": "Do flexible working hours suit every job?",
+    "answer": "Not really. It's one thing to move a meeting, but you can't just leave a shop unattended.",
+    "expect": "clean"
+  }
+]

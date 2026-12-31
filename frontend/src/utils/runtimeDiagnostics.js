@@ -74,10 +74,11 @@ export function getDownloadSupport(overrides = {}) {
   };
 }
 
-export function checkLocalStorage(storage = typeof localStorage !== "undefined" ? localStorage : null) {
-  if (!storage) return { available: false, message: "localStorage is not available." };
+export function checkLocalStorage(storage) {
   const key = "ev-runtime-diagnostics-test";
   try {
+    if (storage === undefined) storage = globalThis.localStorage;
+    if (!storage) return { available: false, message: "localStorage is not available." };
     storage.setItem(key, "1");
     storage.removeItem(key);
     return { available: true, message: "localStorage can write and clean up a test key." };
@@ -91,6 +92,24 @@ export function checkLocalStorage(storage = typeof localStorage !== "undefined" 
   }
 }
 
+export function runtimeRows(payload) {
+  if (!payload || payload.status !== "ok") return [];
+  const states = new Map([
+    ["ready", "Ready"], ["missing", "Not installed"], ["disabled", "Off"],
+    ["loading", "Loading…"], ["unavailable", "Unavailable"],
+  ]);
+  const configured = flag => flag === true ? "Configured" : flag === false ? "Not configured" : "Unknown";
+  const version = /^v5-local-([0-9a-f]{16})$/.exec(payload.app_version)?.[1];
+  const commit = /^[0-9a-f]{7,12}$/.test(payload.git_sha_short) ? payload.git_sha_short : null;
+  return [
+    ["Build", [commit, version?.slice(0, 8)].filter(Boolean).join(" · ") || "Unknown"],
+    ["Feedback", configured(payload.llm_configured)],
+    ["Clara’s voice", configured(payload.tts_configured)],
+    ["Local speech recognition", states.get(payload.local_stt_status) || "Unknown"],
+    ["Local meaning check", states.get(payload.meaning_model_status) || "Unknown"],
+  ];
+}
+
 export function buildDiagnosticCopyText(snapshot) {
   const environment = snapshot.environment || {};
   const recording = snapshot.recording || {};
@@ -100,7 +119,6 @@ export function buildDiagnosticCopyText(snapshot) {
   const lines = [
     "Say It Again runtime diagnostics",
     `Time: ${snapshot.time || new Date().toISOString()}`,
-    `User agent: ${environment.userAgent || "unknown"}`,
     `Device: ${environment.deviceType || "unknown"}`,
     `WeChat: ${environment.isWeChat ? "yes" : "no"}`,
     `iOS: ${environment.isIOS ? "yes" : "no"}`,
@@ -108,6 +126,7 @@ export function buildDiagnosticCopyText(snapshot) {
     `HTTPS: ${environment.https ? "yes" : "no"}`,
     `Secure context: ${environment.secureContext ? "yes" : "no"}`,
     `API: ${api.status || "not tested"}${api.elapsedMs != null ? ` (${api.elapsedMs} ms)` : ""}`,
+    ...runtimeRows(api.runtime).map(([label, value]) => `${label}: ${value}`),
     `Recording mediaDevices: ${recording.mediaDevices ? "yes" : "no"}`,
     `Recording getUserMedia: ${recording.getUserMedia ? "yes" : "no"}`,
     `Recording MediaRecorder: ${recording.mediaRecorder ? "yes" : "no"}`,

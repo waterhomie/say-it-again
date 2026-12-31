@@ -25,6 +25,7 @@ from ..core.inflight import share_work
 from ..core.rate_limit import client_key, enforce_rate_limit, record_hit
 from ..core.scheduler import Busy
 from ..engine import synthesize_speech, transcribe_audio
+from ..core.measurements import measure
 from ..local_transcription import RecordingTooLong
 from ..schemas import TTSRequest, TranscriptionResponse
 
@@ -127,12 +128,17 @@ async def _tts_job(session_key: str, text: str, *, prefetch: bool = False) -> tu
     return job, ""
 
 
-def _transcribe_once(data: bytes, mime: str, caller: str) -> str:
+def _transcribe_once(data: bytes, mime: str, caller: str) -> tuple[str, str | None, int]:
     # A retry can arrive while the preceding upload is still being recognised.
     # Hash off the event loop. Keep neither audio nor transcript after completion.
     digest = sha256(data)
     digest.update(("\0" + caller + "\0" + mime).encode())
-    return share_work(("transcribe", digest.digest()), lambda: transcribe_audio(data, mime))
+    def recognise():
+        with measure() as timing:
+            text = transcribe_audio(data, mime)
+        return text, timing.recognition, round(timing.queue_seconds * 1000)
+
+    return share_work(("transcribe", digest.digest()), recognise)
 
 
 @router.post("/transcribe", response_model=TranscriptionResponse)
@@ -159,7 +165,7 @@ async def transcribe(
     mime_type = file.content_type or content_type or "audio/wav"
     started_at = time.perf_counter()
     try:
-        text = await asyncio.wait_for(
+        text, recognition, queue_ms = await asyncio.wait_for(
             asyncio.to_thread(_transcribe_once, audio_bytes, mime_type, client_key(request)), timeout=75,
         )
     except RecordingTooLong:
@@ -181,7 +187,8 @@ async def transcribe(
         mime_type,
         elapsed_ms,
     )
-    return TranscriptionResponse(text=text, elapsed_ms=elapsed_ms, stt_duration_ms=elapsed_ms)
+    return TranscriptionResponse(text=text, elapsed_ms=elapsed_ms, stt_duration_ms=elapsed_ms,
+                                 recognition=recognition, queue_ms=queue_ms)
 
 
 @router.post("/tts")

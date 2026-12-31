@@ -19,7 +19,7 @@ export function Sheet({ title, onClose, children, testId, swipe }) {
   );
 }
 
-export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe, inline = false, reviewing = false }) {
+export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe, notice, inline = false, reviewing = false }) {
   const inputRef = useRef(null);
   const selection = useRef(null);
   const words = countWords(text);
@@ -52,6 +52,7 @@ export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe
           {count}
         </header>
       ) : <p className="type-question">{question}</p>}
+      {notice}
       <textarea
         ref={inputRef}
         id={inline ? "desktop-answer" : undefined}

@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 import re
 
 from .feedback_morphology import (
-    DIFFICULTY, IRREGULAR_PLURAL as _IRREGULAR_PLURAL, IRREGULAR_ROOTS, SIMPLE_PAST, morphology_candidates,
+    DIFFICULTY, IRREGULAR_PLURAL as _IRREGULAR_PLURAL, IRREGULAR_ROOTS, SIMPLE_PAST, morphology_candidates, past_form,
     regular_plural as _plural,
 )
 
@@ -84,6 +84,10 @@ def changes_facts(before: str, after: str) -> bool:
 
 def comparable_words(text: str) -> list[str]:
     text = normalize_spoken_text_for_similarity(text)
+    # "I like it quiet" already has a valid object complement. Adding
+    # "to be" here is optional, unlike "I want to be quiet".
+    text = re.sub(r"\b(like[sd]?|prefer(?:s|red)?) it to be "
+                  r"(?=(?:quiet|warm|hot|cold|cool|dark|bright|simple|clean|spicy|sweet)\b)", r"\1 it ", text)
     text = re.sub(r"\bon my own\b", "by myself", text)
     text = re.sub(r"\bat weekends\b", "on weekends", text)
     text = re.sub(r"\bsuccessful at (?=[a-z]+ing\b)", "successful in ", text)
@@ -194,6 +198,25 @@ def _protected_details(raw: str, text: str) -> tuple:
         # become the complement in "which song the best is".
         re.findall(r"\b(?:which|what) \w+ (is|are|was|were) (?:the|my|your|our|their|his|her)\b", text),
     )
+
+
+_DEFINITE_HEAD = re.compile(
+    r"\b(?<!of )(?<!both )the ([a-z]+)(?=$|[.,!?;]| (?:in|on|at|by|under|with|without|"
+    r"to|from|for|before|after|because|and|or|but)\b)"
+)
+
+
+def changes_definite_number(before: str, after: str) -> bool:
+    """Stemming can hide a change to the number of specific objects."""
+    # Compare only an identifiable head, never a noun modifier ("the
+    # ticket office"). Counted groups and subject agreement need their
+    # own evidence. An unmodified "the ticket" provides none.
+    a, b = (Counter(_DEFINITE_HEAD.findall(t.casefold())) for t in (before, after))
+    if a == b:
+        return False
+    lost, added = a - b, b - a
+    return any(_IRREGULAR_PLURAL.get(n, _plural(n)) in other
+               for nouns, other in ((lost, added), (added, lost)) for n in nouns)
 
 
 _SPECIFIC_SUBJECT = re.compile(
@@ -325,7 +348,54 @@ def _single_verb_repair(words: list[str], index: int, replacement: str) -> bool:
     return VERB_ROOTS.get(replacement) == verb or replacement == verb + ("d" if verb.endswith("e") else "ed")
 
 
-def _narrative_time(before: list[str], verb: str, after: list[str]) -> bool:
+_CONTINUING = {
+    "live", "work", "study", "know", "own", "like", "prefer", "believe", "want", "love", "need",
+    "use", "keep", "have", "understand", "remember", "miss", "hate", "wear",
+}
+_SHARED_ACTION = re.compile(
+    r"([a-z]+) (?:it )?(?:(?!(?:i|you|we|he|she|it|they|to|or|and|that|if|when|which|who|how|but|because|not) )"
+    r"[a-z]+ ){0,8}and$"
+)
+
+
+def _linked_event(prefix: str, verb: str, replacement: str) -> bool:
+    """The same subject must own both actions, with local past evidence."""
+    if verb in _CONTINUING or SIMPLE_PAST.get(verb) != replacement:
+        return False
+    dated = re.fullmatch(r"when (i|we|they|he|she) (\w+)(?: home| there| back| inside| outside)? \1(.*)", prefix)
+    if dated and dated[2] in _PAST_EVENTS:
+        if not dated[3]:
+            return True
+        first = _SHARED_ACTION.fullmatch(dated[3].strip())
+    elif prefix.startswith(("he ", "she ")):
+        first = _SHARED_ACTION.fullmatch(prefix.split(" ", 1)[1])
+    else:
+        return False
+    # A causative or perception verb can govern two bare verbs. Their
+    # subject may be the object of the first verb ("helped us cook and eat").
+    if not first or first[1] in {
+        "see", "saw", "watch", "watched", "hear", "heard", "feel", "felt", "make", "made",
+        "have", "had", "help", "helped", "find", "found", "was", "were", "do", "did",
+    }:
+        return False
+    return first[1] in _PAST_EVENTS or bool(dated and first[1] in SIMPLE_PAST)
+
+
+def _dated_action(prefix: str, verb: str, suffix: str, replacement: str) -> bool:
+    """The action must be dated by a linked past verb in its own sentence."""
+    if (verb not in SIMPLE_PAST or SIMPLE_PAST[verb] != replacement or verb in _CONTINUING
+            or not re.fullmatch(r"(?:my|our|the|a|an) [a-z]+", prefix)):
+        return False
+    if re.match(r"(?:before|after) (?:i|we|he|she|they|you) did\b", suffix):
+        return True
+    # A request and its explicit reply. Don't date the verb from an unrelated
+    # past event later in the sentence, e.g. "I work here and I moved in May".
+    return verb in {"ask", "invite", "tell"} and bool(re.match(
+        r"(?:me|him|her|us|them) to \w+(?: \w+){0,5} and (?:i|we|he|she|they) "
+        r"(?:said|agreed|accepted|refused|replied)\b", suffix))
+
+
+def _narrative_time(before: list[str], verb: str, after: list[str], replacement: str) -> bool:
     """Require local evidence. A preceding anecdote alone cannot move a present habit into the past."""
     parts = " ".join(before).rsplit("sentencebreak", 2)
     prefix = parts[-1].strip()
@@ -334,12 +404,17 @@ def _narrative_time(before: list[str], verb: str, after: list[str]) -> bool:
     sentence = f"{prefix} {suffix}"
     if re.search(r"\b(?:now|today|always|usually|normally|often|every|weekly|daily|still|will|tomorrow|currently|these days)\b", sentence):
         return False
+    if not re.search(r"\b(?:sometimes|whenever|regularly|generally|each|never|might|could have)\b", sentence):
+        if _linked_event(prefix, verb, replacement):
+            return True
     if re.search(r"\b(?:i|you|we|they|he|she|it) last$", prefix):
         return True
     if re.match(r"(?:the (?:first|last) time|on the day) ", prefix) and _past_markers(prefix.split()):
         return True
     previous = parts[-2] if len(parts) > 1 else ""
     past_before = _past_markers(previous.split())
+    if past_before and _dated_action(prefix, verb, suffix, replacement):
+        return True
     # "One of them" needs a singular finite verb. A just completed
     # group event can date a follow-up action, never a continuing state.
     if (past_before and re.fullmatch(r"(?:one of (?:them|us)|he|she)(?: even| also)?", prefix)
@@ -354,13 +429,44 @@ def _narrative_time(before: list[str], verb: str, after: list[str]) -> bool:
     # bracketed by two past actions, or a coordinated action in this clause.
     if re.search(r"\b(?:he|she|it)$", prefix) and (verb.endswith("s") or verb == "is"):
         return False  # "He lives in Leeds" is valid background in a past story.
-    if prefix in {"i", "we", "they", "you"} and verb in {
-        "live", "work", "study", "know", "own", "like", "prefer", "believe", "want", "love", "need",
-    }:
+    if prefix in {"i", "we", "they", "you"} and verb in _CONTINUING:
         # A continuing state needs its own time cue. A past event in a
         # different clause (e.g. "and moved here last May") cannot supply it.
         return False
     following = rest[1].strip() if len(rest) > 1 else ""
+    if (SIMPLE_PAST.get(verb) == replacement and verb not in _CONTINUING
+            and not re.search(r"\b(?:if|but|next|each|regularly|sometimes|generally|never|again|whenever)\b", suffix)):
+        # A weekday alone can also mean next week. Require both preceding
+        # past narration and a past-perfect explanation immediately after.
+        if (past_before and re.fullmatch(
+                r"on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday) (?:i|we|they)", prefix)
+                and re.match(r"(?:(?:a|an|the|my|our) )?\w+ had (?:\w+ed|been|found|lost|left|seen|sent|taken)\b",
+                             following)):
+            return True
+        # A completed trip with an explicit purpose and its duration.
+        actor = {"we": "us", "i": "me", "they": "them"}.get(prefix)
+        if (past_before and actor and verb in {"go", "walk", "drive", "ride", "cycle"}
+                and re.match(r"to (?:the|an?) (?:[a-z]+ ){1,3}to [a-z]+\b", suffix)
+                and re.match(rf"it (?:only )?took {actor} .{{1,35}}\b(?:minutes?|hours?) to\b", following)):
+            return True
+        # A singular giver + bare verb is ungrammatical. A one-off gift
+        # and the recipient's account of first using it disambiguate the
+        # tense. Do not use a birthday, by itself, to date a recurring gift.
+        if (verb in {"give", "buy", "bring", "send"} and re.fullmatch(rf"my {_PERSON}", prefix)
+                and re.fullmatch(r"me (?:a|an) [a-z ]{1,50} for my (?:birthday|graduation|wedding)", suffix)
+                and re.search(r"\bthe first time i (?:tried|used|wore|opened|read) (?:it|them)\b",
+                              " ".join(after)[:700])):
+            return True
+    # An action on a previously introduced object can be dated by its own
+    # past-tense explanation, bracketed by completed events on both sides.
+    # No tense inference from an anecdote alone, or from a change of verb.
+    if (prefix in {"i", "we"} and past_before and _past_markers(following.split())
+            and (past_form(verb) == replacement
+                 or (re.fullmatch(r"[a-z]*[aeiou][bdgmnprt]", verb) and replacement == verb + verb[-1] + "ed"))
+            and not re.search(r"\b(?:if|but|whenever|usually|sometimes|regularly|generally|each|always)\b", suffix)
+            and re.match(r"(?:them|it) (?:[a-z]+ ){0,6}because (?:i|we|they|he|she|it|one|both|the [a-z]+) "
+                         r"(?:had|was|were|did)\b", suffix)):
+        return True
     if past_before and _past_markers(following.split()) and (
         prefix.startswith("then ") or prefix in {"he", "she", "it"}
         or (prefix in {"i", "we"} and suffix.startswith("to ") and re.match(r"there (?:was|were) ", previous.strip()))
@@ -448,8 +554,14 @@ def _different_complement(before: str, after: str) -> bool:
 
 
 _CLAUSE_VERB = re.compile(
-    r"\b(i|we|they|you|he|she|it) (?:(?:usually|often|always|sometimes|never|only|also|really|still) )*([a-z]+)\b"
+    rf"\b(i|we|they|you|he|she|it|(?:my|our|your|their|his|her) {_PERSON}) "
+    r"(?:(?:usually|often|always|sometimes|never|only|also|really|still) )*([a-z]+)\b", re.I,
 )
+# Only known present-tense stems can supply an otherwise ambiguous -ses
+# ending. Past forms such as "chose" and "rose" also end in -se.
+_SE_VERBS = {word for word in SIMPLE_PAST if word.endswith("se")} | {
+    "cause", "close", "decrease", "increase", "promise", "propose", "raise", "refuse",
+}
 
 
 def _breaks_agreement(original: str, updated: str) -> bool:
@@ -500,7 +612,7 @@ def introduces_usage_error(answer: str, rewrite: str) -> bool:
 
 
 def changes_predicate(answer: str, rewrite: str) -> bool:
-    if introduces_usage_error(answer, rewrite):
+    if changes_definite_number(answer, rewrite) or introduces_usage_error(answer, rewrite):
         return True
     original, updated = (normalize_spoken_text_for_similarity(t) for t in (answer, rewrite))
     if _protected_details(answer, original) != _protected_details(rewrite, updated):
@@ -553,7 +665,7 @@ def changes_predicate(answer: str, rewrite: str) -> bool:
             continue
         if _past_markers(before[i:j]):
             return True
-        if j == i + 1 and m == k + 1 and _narrative_time(before[:i], before[i], before[j:]):
+        if j == i + 1 and m == k + 1 and _narrative_time(before[:i], before[i], before[j:], after[k]):
             continue
         # Allow past-tense repairs only with evidence near this verb. A past
         # event after "but" cannot relocate an earlier present-day claim.
@@ -623,6 +735,10 @@ _COUNTED_NOUN = re.compile(
     rf"({'|'.join(map(re.escape, _IRREGULAR_PLURAL))})"
     r"(?=$|[.,!?;:]| (?:in|at|on|with|for|who|which|are|were|have|\w+ing)\b)", re.I,
 )
+_TWO_PEOPLE = re.compile(
+    rf"\b(both (?:my|our|your|their|his|her) )({_PERSON}|parent|cousin|uncle|aunt|classmate|colleague)"
+    r"(?=$|[.!?;]| (?:because|are|were|have)\b)", re.I,
+)
 _COMPARATIVE = re.compile(
     r"(?<!more )(?<!less )\b(?:cheap|fast|slow|short|long|high|low|old|young|tall|small)\b"
     r"(?=(?: (?:at|on|in) (?:the |my |our )?[a-z]+)? than \w)", re.I,
@@ -679,6 +795,9 @@ _ASSOCIATE = re.compile(
 # E.g. "since two years ago", "three times a day" and "the cost is
 # familiar to me" must not be treated as errors.
 _USAGE_PATTERNS = tuple((re.compile(pattern, re.I), new) for pattern, new in (
+    # Compare only unambiguous silent h nouns. A broader spelling rule
+    # would mislabel "a hotel" or regional pronunciations of "herb".
+    (r"\ba (hour|heir|honou?r)\b", r"an \1"),
     (rf"\bsince ((?:(?:about|around|nearly|almost|over|roughly) )?{_DURATION})"
      r"(?=$|[.,;!?]| (?:and|but|now|already)\b)", r"for \1"),
     (r"\bwithout have to(?= [a-z])", "without having to"),
@@ -777,6 +896,11 @@ def _usage_candidates(original: str):
             yield match, verbs[match[1].lower()] + " " + match[2]
     for match in _COUNTED_NOUN.finditer(original):
         yield match, match[1] + _IRREGULAR_PLURAL[match[2].lower()]
+    # "Both my sister and my brother" already has two heads. Never
+    # generalise this agreement rule to an ordinary possessive.
+    for match in _TWO_PEOPLE.finditer(original):
+        if not re.match(r"[^.!?;]*\band\b", original[match.end():], re.I):
+            yield match, match[0] + "s"
     for match in _COMPARATIVE.finditer(original):
         if re.search(r"\brather\b[^.!?;]*$", original[:match.start()], re.I):
             continue
@@ -818,6 +942,35 @@ def confirmed_usage_pairs(answer: str, natural: str) -> tuple[tuple[str, str], .
     for match, phrase in _complement_matches(answer, natural):
         pairs.append((match[0].rstrip(), phrase.rstrip()))
     return accepted_pairs(answer, tuple(pairs))
+
+
+def misquoted_usage_pairs(
+    answer: str, proposal: str | None, reported: tuple[tuple[str, str], ...],
+) -> tuple[tuple[str, str], ...]:
+    """Salvage a local repair when the model quoted one extra boundary word.
+
+    Match the exact edit independently in the original and in the proposed
+    replacement. This is for annotations only, never to authorise a rewrite.
+    """
+    if not proposal or not reported:
+        return ()
+
+    def contains(text, phrase):
+        return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text, re.I) is not None
+
+    missing = [(old, new) for old, new in reported if not contains(answer, old) and contains(proposal, new)]
+    if not missing:
+        return ()
+    recovered = []
+    for old, new in confirmed_usage_pairs(answer, proposal):
+        for quote, replacement in missing:
+            for fragment in (quote.partition(" ")[2], quote.rpartition(" ")[0]):
+                if not fragment or not contains(answer, fragment):
+                    continue
+                fixed, count = re.subn(rf"(?<!\w){re.escape(old)}(?!\w)", lambda _: new, fragment, flags=re.I)
+                if count == 1 and fixed.casefold() == replacement.casefold():
+                    recovered.append((old, new))
+    return tuple(dict.fromkeys(recovered))
 
 
 _CONTACT_OBJECT = r"(?=(?:the )?(?:(?:real|outside) world|reality)\b)"
@@ -869,6 +1022,23 @@ def _contact_repairs(answer: str, candidate: str) -> tuple[str, str]:
 def contextual_repairs(answer: str, candidate: str) -> tuple[str, str]:
     """Normalise only evidenced one-way repairs for comparison, never for display."""
     original, updated = map(_usage_repairs, _contact_repairs(answer, candidate))
+
+    # Generic suffix stripping reads promises as promis + es. Resolve
+    # agreement against the actual base word and the same finite subject
+    # instead of admitting arbitrary pairs of similar-looking nouns.
+    def agreement(match: re.Match) -> str:
+        plural = match[1].lower() in {"i", "we", "they", "you"}
+        verb = match[2]
+        base = verb.removesuffix("s") if plural else verb
+        if base.lower() not in _SE_VERBS or (plural and base == verb):
+            return match[0]
+        proposed = match[0][:-len(verb)] + (base if plural else base + "s")
+        if re.search(rf"\b{re.escape(proposed)}\b", updated, re.I) and not re.search(
+                rf"\b{re.escape(match[0])}\b", updated, re.I):
+            return proposed
+        return match[0]
+
+    original = _CLAUSE_VERB.sub(agreement, original)
     matches = sorted(_usage_matches(original, updated), key=lambda pair: pair[0].start(), reverse=True)
     limit = len(original)
     for match, phrase in matches:
@@ -895,7 +1065,7 @@ def contextual_repairs(answer: str, candidate: str) -> tuple[str, str]:
 _SILENT_E = {form: verb for verb in (
     "live like give make take write move arrive leave believe love use save change decide"
     " practise practice dance drive ride improve prepare share choose complete create receive"
-    " manage provide notice realise realize hope invite phone organise organize care lose close"
+    " manage provide notice realise realize hope invite phone organise organize care lose close replace"
 ).split() for form in (verb + "d", verb[:-1] + "ing")}
 
 

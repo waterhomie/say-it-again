@@ -26,7 +26,26 @@ python -m scripts.prepare_meaning
 python -m scripts.prepare_meaning --check
 ```
 
-The setup command downloads the pinned [quantized English entailment model](https://huggingface.co/MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary) and tokenizer to the ignored `tmp/meaning` directory and verifies both checksums. The last command only checks local files. Restart the backend after setup. A new checkout needs its own files. Neither setup nor the check sends any learner data.
+Setup verifies the pinned [quantized English entailment model](https://huggingface.co/MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary) and tokenizer against both checksums. The default installation is shared across checkouts at `~/.cache/say-it-again/meaning/<revision>`. Set `LOCAL_MEANING_DIR` to choose a specific directory. If neither an override nor the shared directory exists, the runtime can use a complete legacy `tmp/meaning/deberta-xsmall` installation. To migrate offline, run `python -m scripts.prepare_meaning --from-dir <existing-dir>` with a directory containing the tokenizer and `onnx/` files. The `--check` command tests local entailment in both directions on two synthetic pairs. Restart the backend after setup and check the loaded model state under **System check**. Neither setup nor the check sends learner data.
+
+## Repeatable comparisons
+
+Use the [Practice benchmark](PRACTICE_BENCHMARK.md) for same-question comparisons, controlled meaning changes, frozen transfer cases and exact completion replay. The twelve examples below have already informed development. Treat them as regression cases.
+
+The [previous holdout](../backend/fixtures/feedback_holdout.json) remains separate from the default benchmark. The first command checks references and altered controls offline. The second sends the synthetic questions and answers to the configured provider and incurs charges. After it completes, the last two commands score the latest review run offline.
+
+```powershell
+python -m backend.feedback_quality --holdout
+python -m backend.feedback_benchmark --live --holdout --stream --review
+$latest = Get-ChildItem tmp -Filter 'feedback-*.review.jsonl' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+python -m backend.feedback_quality --holdout ($latest.FullName.Replace('.review.jsonl', '.jsonl'))
+```
+
+Open the shuffled `.review.jsonl` file first. Judge meaning against the original, checking who did what, timing, numbers, negation, conditions and certainty. Mark ambiguous cases separately. Only then compare spoken naturalness for pairs that preserve meaning. Consult `.key.jsonl` last. Identical drafts and final versions share an entry. Controls stay out of generation prompts. The CLI captures pre-filter drafts only for synthetic holdout review. Keep the files in the ignored `tmp/` directory.
+
+The aggregate report separates proposals, selection paths, guard reasons, response versions and corrections visible in the returned feedback. An initial guard rejection can still end in a successful recovery. Count the final outcome before calling it a lost rewrite. Check actual rendering through browser diagnostics. Independent human review is needed to assess learning quality. Retire any example used to tune a rule from future independent evaluations.
+
+## How the selector checks meaning
 
 Practice still requests a single coaching completion. If the literal check rejects a paraphrase, the selector checks concrete details such as who did what, numbers, time, stance, conditions and exceptions. Some straightforward changes can be verified locally by rule. Less literal alternatives require model support in both directions. A high score cannot override a conflicting detail. Comparing a proposal with the original in only one direction can miss an omitted fact or an invented one.
 

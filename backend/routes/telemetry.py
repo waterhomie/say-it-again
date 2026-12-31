@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Response
 
 from ..core import config
 from ..schemas import TelemetryEvent
@@ -25,13 +25,8 @@ def require_admin_token(
 
 
 @router.post("/telemetry", status_code=204)
-def telemetry(request_body: TelemetryEvent, request: Request) -> Response:
-    record_telemetry_event(
-        request_body.event,
-        request_body.details,
-        client_host=request.client.host if request.client else "unknown",
-        user_agent=request.headers.get("user-agent", ""),
-    )
+def telemetry(request_body: TelemetryEvent) -> Response:
+    record_telemetry_event(request_body.event, request_body.details)
     return Response(status_code=204)
 
 

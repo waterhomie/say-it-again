@@ -104,7 +104,7 @@ function FirstAnswerFixes({ turns }) {
   );
 }
 
-function RecapPage({ desktop, testId, actions, children }) {
+function RecapPage({ desktop, testId, actions, notice, children }) {
   return (
     <main className={"screen paper recap" + (desktop ? " recap-desktop" : "")} data-testid={testId}>
       {desktop && (
@@ -112,7 +112,7 @@ function RecapPage({ desktop, testId, actions, children }) {
           <div><Logo /><div className="cta">{actions}</div></div>
         </header>
       )}
-      <div className="paper-scroll recap-scroll">{children}</div>
+      <div className="paper-scroll recap-scroll">{notice}{children}</div>
       {!desktop && <footer className="cta">{actions}</footer>}
     </main>
   );
@@ -206,7 +206,7 @@ export function RecapScreen({ state, startedAt, voiceNotice, desktop = false, on
 
   if (reportStatus === "loading") {
     return (
-      <RecapPage desktop={desktop} testId="recap-loading" actions={<>
+      <RecapPage desktop={desktop} testId="recap-loading" notice={voiceNotice} actions={<>
         <button className="btn ghost" type="button" onClick={onDownload}>Save answers</button>
         <button className="btn main" type="button" onClick={onHome} data-testid="recap-home">Home</button>
       </>}>
@@ -220,7 +220,7 @@ export function RecapScreen({ state, startedAt, voiceNotice, desktop = false, on
 
   if (!report) {
     return (
-      <RecapPage desktop={desktop} testId="recap-failed" actions={<>
+      <RecapPage desktop={desktop} testId="recap-failed" notice={voiceNotice} actions={<>
         <button className="btn ghost" type="button" onClick={onHome}>Home</button>
         <button className="btn main" type="button" onClick={onRetry}>Try again</button>
       </>}>
@@ -241,7 +241,7 @@ export function RecapScreen({ state, startedAt, voiceNotice, desktop = false, on
 
   if (parsed.statisticsOnly) {
     return (
-      <RecapPage desktop={desktop} testId="recap-statistics" actions={<>
+      <RecapPage desktop={desktop} testId="recap-statistics" notice={voiceNotice} actions={<>
         <button className="btn ghost" type="button" onClick={onDownload}>Save</button>
         <button className="btn main" type="button" onClick={onHome}>Home</button>
       </>}>

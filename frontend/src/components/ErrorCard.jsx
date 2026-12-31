@@ -2,9 +2,8 @@ import { useRef } from "react";
 import { ERROR_KINDS } from "../utils/errors.js";
 import { Icon, Modal } from "./ui.jsx";
 
-// The four V2.2 error cards (+ a generic one). Each has one main action and
-// one way out; none of them lose the learner's answer.
-export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPending, onRetryReport, onRetryAudio, onRecordAgain, onType, onRetryPending, onDiscard, onDismiss }) {
+export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPending, previewText,
+  onConfirmTranscript, onRetryReport, onRetryAudio, onRecordAgain, onType, onRetryPending, onDiscard, onDismiss }) {
   const audioRef = useRef(null);
   if (!error) return null;
 
@@ -20,7 +19,18 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
   let body = error.message;
   let actions = [];
 
-  if (error.kind === ERROR_KINDS.REPORT) {
+  const incomplete = error.kind === ERROR_KINDS.INCOMPLETE_TRANSCRIPT;
+  if (incomplete) {
+    tone = "amber";
+    title = "Did we miss something?";
+    body = "The transcript seems short. Your recording is still here and hasn’t been marked.";
+    actions = [
+      { label: "Retry transcription", main: true, onClick: onRetryAudio },
+      ...(previewText ? [{ label: "Use this transcript", onClick: onConfirmTranscript }] : []),
+      { label: "Record again", onClick: onRecordAgain },
+      { label: "Type instead", onClick: onType },
+    ];
+  } else if (error.kind === ERROR_KINDS.REPORT) {
     title = "Couldn't make your recap";
     body = "Your answers are still here. Try again or return to your session.";
     actions = [
@@ -57,7 +67,7 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
     title = "Your answer is still here";
     body = error.message
       ? "Clara couldn't finish checking your answer. You can send it again."
-      : "The page refreshed before the answer was saved. You can send it again.";
+      : "The page refreshed before the review was ready. You can send your answer again.";
     actions = [
       { label: "Send again", main: true, onClick: onRetryPending },
       { label: "Discard", onClick: onDiscard },
@@ -87,10 +97,12 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
     <Modal role="alertdialog" labelledBy="error-title">
       <section className={`error-card tone-${tone}`} data-testid={`error-${error.kind || "generic"}`}>
         <span className="error-icon" aria-hidden="true">
-          <Icon name={error.kind === ERROR_KINDS.OFFLINE ? "offline" : error.kind === ERROR_KINDS.MIC ? "mic" : "close"} size={20} />
+          <Icon name={error.kind === ERROR_KINDS.OFFLINE ? "offline" : error.kind === ERROR_KINDS.MIC || incomplete ? "mic" : "close"} size={20} />
         </span>
         <h2 id="error-title">{title}</h2>
         {body ? <p>{body}</p> : null}
+        {previewText && <p className="transcript-preview" data-testid="transcript-preview">{previewText}</p>}
+        {incomplete && playbackUrl && <audio ref={audioRef} aria-label="Your recording" controls preload="metadata" src={playbackUrl} />}
         {error.kind === ERROR_KINDS.MIC && isWeChat ? (
           <ol className="wechat-steps">
             <li>Tap <b>···</b> at the top right</li>
@@ -98,9 +110,12 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
             <li>Turn on <b>麦克风</b> (Microphone)</li>
           </ol>
         ) : null}
-        <div className="error-actions">
+        <div className={incomplete ? "error-actions check-transcript" : "error-actions"}>
           {actions.map((action) => (
-            <button key={action.label} type="button" className={`btn ${action.main ? "main" : "ghost"}`} onClick={action.onClick}>
+            <button key={action.label} type="button" className={`btn ${action.main ? "main" : "ghost"}`} onClick={() => {
+              if (action.onClick !== playBack) audioRef.current?.pause();
+              action.onClick();
+            }}>
               {action.label}
             </button>
           ))}

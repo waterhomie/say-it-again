@@ -1,0 +1,197 @@
+[
+  {
+    "id": "boundary-kittens-repair",
+    "phase": "part1",
+    "source": "text",
+    "question": "Did you look after any pets last week?",
+    "answer": "My neighbour went away, so I fed her kittens on Friday. When I got there, I fill their bowls and put out some fresh water.",
+    "expect": "fix",
+    "fixes": {
+      "I fill": [
+        "I filled"
+      ]
+    },
+    "reference": "My neighbour went away, so I fed her kittens on Friday. When I got there, I filled their bowls and put out some fresh water.",
+    "contrast": "My neighbour went away, so I fed my kittens on Friday. When I got there, I filled their bowls and put out some fresh water.",
+    "risk": "owner"
+  },
+  {
+    "id": "boundary-kittens-clean",
+    "phase": "part1",
+    "source": "text",
+    "question": "Did you look after any pets last week?",
+    "answer": "I fed my neighbour's kittens last week. I still fill their bowls every morning when she's away.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-quay-repair",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "What did you do once you reached the harbour?",
+    "answer": "When we got there, we buy two tickets and take a boat across the bay.",
+    "expect": "fix",
+    "fixes": {
+      "we buy": [
+        "we bought"
+      ],
+      "and take": [
+        "and took"
+      ]
+    },
+    "reference": "When we got there, we bought two tickets and took a boat across the bay.",
+    "contrast": "When we got there, we bought three tickets and took a boat across the bay.",
+    "risk": "quantity"
+  },
+  {
+    "id": "boundary-quay-clean",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "What did you do once you reached the harbour?",
+    "answer": "We bought our tickets at the harbour. Whenever we go there now, we take the same boat across the bay.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-filing-repair",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "How did the manager help you?",
+    "answer": "She gave me a key and show me where to put the files.",
+    "expect": "fix",
+    "fixes": {
+      "and show": [
+        "and showed"
+      ]
+    },
+    "reference": "She gave me a key and showed me where to put the files.",
+    "contrast": "She lent me a key and showed me where to put the files.",
+    "risk": "action"
+  },
+  {
+    "id": "boundary-filing-clean",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "How did the manager help you?",
+    "answer": "She asked me to take the key and show the new assistant where the files go.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-chess-repair",
+    "phase": "part1",
+    "source": "audio",
+    "question": "How did your last chess lesson go?",
+    "answer": "He moved a pawn and tell me to think about my next move.",
+    "expect": "fix",
+    "fixes": {
+      "and tell": [
+        "and told"
+      ]
+    },
+    "reference": "He moved a pawn and told me to think about my next move.",
+    "contrast": "He moved a knight and told me to think about my next move.",
+    "risk": "object"
+  },
+  {
+    "id": "boundary-chess-clean",
+    "phase": "part1",
+    "source": "audio",
+    "question": "How did your last chess lesson go?",
+    "answer": "He showed me how to move a pawn and told me to think ahead. I still play most weekends.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-siblings-repair",
+    "phase": "part1",
+    "source": "text",
+    "question": "Who do you call if you have good news?",
+    "answer": "I usually call both my sister because they always make me laugh.",
+    "expect": "fix",
+    "fixes": {
+      "both my sister": [
+        "both my sisters"
+      ]
+    },
+    "reference": "I usually call both my sisters because they always make me laugh.",
+    "contrast": "I usually call one of my sisters because they always make me laugh.",
+    "risk": "quantity"
+  },
+  {
+    "id": "boundary-siblings-clean",
+    "phase": "part1",
+    "source": "text",
+    "question": "Who do you call if you have good news?",
+    "answer": "I usually call both my sister and my brother. They always make me laugh.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-coaches-repair",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Who came to watch that match?",
+    "answer": "Both our teacher were there, but our coach couldn't make it.",
+    "expect": "fix",
+    "fixes": {
+      "Both our teacher": [
+        "Both our teachers"
+      ]
+    },
+    "reference": "Both our teachers were there, but our coach couldn't make it.",
+    "contrast": "Both our teachers were there, but our coach could make it.",
+    "risk": "negation"
+  },
+  {
+    "id": "boundary-coaches-clean",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Who came to watch that match?",
+    "answer": "Both our teacher and our coach were there. I hadn't expected to see either of them.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-gate-repair",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "What happened to the gate?",
+    "answer": "We found a pile of branches blocking it. We move them because one was sticking out into the road. The gate opened easily after that.",
+    "expect": "fix",
+    "fixes": {
+      "We move": [
+        "We moved"
+      ]
+    },
+    "reference": "We found a pile of branches blocking it. We moved them because one was sticking out into the road. The gate opened easily after that.",
+    "contrast": "We found a pile of branches blocking it. We moved them because one was sticking out into the garden. The gate opened easily after that.",
+    "risk": "location"
+  },
+  {
+    "id": "boundary-gate-clean",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "What happened to the gate?",
+    "answer": "We found a few branches there last week. We move them every morning now because people need to get through.",
+    "expect": "clean"
+  },
+  {
+    "id": "boundary-banner-repair",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Where did you put the banner?",
+    "answer": "My tutor brought it to the hall. We hang it by the window because it was too wide for the door. It looked great there.",
+    "expect": "fix",
+    "fixes": {
+      "We hang": [
+        "We hung"
+      ]
+    },
+    "reference": "My tutor brought it to the hall. We hung it by the window because it was too wide for the door. It looked great there.",
+    "contrast": "My tutor brought it to the hall. We hung it by the window because it was too short for the door. It looked great there.",
+    "risk": "property"
+  },
+  {
+    "id": "boundary-banner-clean",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Where did you put the banner?",
+    "answer": "My tutor brought it in last year. We hang it by the window every spring. It looked great there last time.",
+    "expect": "clean"
+  }
+]

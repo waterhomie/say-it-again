@@ -1,0 +1,201 @@
+[
+  {
+    "id": "held-kites",
+    "phase": "part1",
+    "source": "text",
+    "expect": "fix",
+    "question": "Who repairs your toys?",
+    "answer": "My neighbour fix my kites, but I mend the strings myself.",
+    "reference": "My neighbour fixes my kites, but I mend the strings myself.",
+    "contrast": "My neighbour fixes my kites and mends the strings for me.",
+    "facts": [
+      ["neighbour", "neighbor"],
+      ["kites"],
+      ["myself", "my own", "I mend", "I fix"]
+    ],
+    "error": "fix",
+    "fixes": {
+      "fix": ["fixes"]
+    }
+  },
+  {
+    "id": "held-pottery",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "fix",
+    "question": "What did you buy at the market?",
+    "answer": "last sunday i buy two bowl for my uncle and kept neither of them",
+    "reference": "Last Sunday I bought two bowls for my uncle and kept neither of them.",
+    "contrast": "Last Sunday I bought two bowls for my uncle and kept one of them.",
+    "facts": [
+      ["last sunday"],
+      ["two bowls", "2 bowls"],
+      ["uncle"],
+      ["neither", "didn't keep", "did not keep"]
+    ],
+    "error": "buy",
+    "fixes": {
+      "buy": ["bought"],
+      "bowl": ["bowls"]
+    }
+  },
+  {
+    "id": "held-seeds",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "fix",
+    "question": "Describe something you grew for the first time.",
+    "answer": "In April my aunt sent me six bean seeds. I plant them in a mug because I didn't have a pot. Only two grew, and I gave both plants to my downstairs neighbour.",
+    "reference": "In April my aunt sent me six bean seeds. I planted them in a mug because I didn't have a pot. Only two grew, and I gave both plants to my downstairs neighbour.",
+    "contrast": "In April my aunt sent me six bean seeds. I planted them in a mug because I didn't have a pot. All six grew, and I gave two plants to my downstairs neighbour.",
+    "facts": [
+      ["april"],
+      ["aunt"],
+      ["six", "6"],
+      ["mug"],
+      ["two", "2"],
+      ["both", "the two"],
+      ["downstairs"]
+    ],
+    "error": "plant",
+    "fixes": {
+      "plant": ["planted"]
+    }
+  },
+  {
+    "id": "held-ferry",
+    "phase": "part2_followup",
+    "source": "audio",
+    "expect": "fix",
+    "question": "Would you take that ferry again?",
+    "answer": "i would take it again if the tickets was cheaper but only in summer",
+    "reference": "I'd take it again if the tickets were cheaper, but only in summer.",
+    "contrast": "I'd take it again if the tickets were cheaper, even in winter.",
+    "facts": [
+      ["if"],
+      ["cheaper", "less expensive", "cost less"],
+      ["only in summer", "only during the summer", "only in the summer", "only do it in summer"]
+    ],
+    "error": "was",
+    "fixes": {
+      "was": ["were"]
+    }
+  },
+  {
+    "id": "held-lockers",
+    "phase": "part3",
+    "source": "text",
+    "expect": "fix",
+    "question": "Should more stations provide lockers?",
+    "answer": "Small stations needs more lockers because passengers often carries heavy bags. Large stations already have enough.",
+    "reference": "Small stations need more lockers because passengers often carry heavy bags. Large stations already have enough.",
+    "contrast": "Both small and large stations need more lockers because passengers often carry heavy bags.",
+    "facts": [
+      ["small", "smaller"],
+      ["often", "frequently"],
+      ["heavy"],
+      ["large", "larger", "big"],
+      ["enough", "plenty"]
+    ],
+    "error": "needs",
+    "fixes": {
+      "needs": ["need"],
+      "carries": ["carry"]
+    }
+  },
+  {
+    "id": "held-portraits",
+    "phase": "part1",
+    "source": "text",
+    "expect": "polish",
+    "question": "When do you take photos?",
+    "answer": "The only occasion on which I take a photo is when my parrot falls asleep on my shoulder.",
+    "reference": "I only take photos when my parrot falls asleep on my shoulder.",
+    "contrast": "I often take photos, especially when my parrot falls asleep on my shoulder.",
+    "facts": [
+      ["only"],
+      ["parrot"],
+      ["shoulder"],
+      ["asleep", "sleeps", "dozes off"]
+    ]
+  },
+  {
+    "id": "held-sourdough",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Why did you stop baking bread?",
+    "answer": "the reason i stopped baking bread was that my oven broke and it still hasn't been fixed",
+    "reference": "I stopped baking bread because my oven broke and it still hasn't been fixed.",
+    "contrast": "I stopped baking bread because my oven broke, but it's working again now.",
+    "facts": [
+      ["oven"],
+      ["broke", "broken", "stopped working"],
+      ["still", "hasn't", "has not", "yet"]
+    ]
+  },
+  {
+    "id": "held-violin",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "polish",
+    "question": "Describe a gift you did not expect.",
+    "answer": "My cousin gave me her old violin in June. I was surprised by the fact that she remembered my wish to learn. I still haven't taken a lesson, but I tune it every Friday.",
+    "reference": "My cousin gave me her old violin in June. I was surprised she remembered I wanted to learn. I still haven't had a lesson, but I tune it every Friday.",
+    "contrast": "My cousin gave me her old violin in June. I was surprised she remembered I wanted to learn. I've started lessons and tune it every Friday.",
+    "facts": [
+      ["cousin"],
+      ["violin"],
+      ["june"],
+      ["remembered"],
+      ["haven't", "not", "yet", "never"],
+      ["friday", "fridays"]
+    ]
+  },
+  {
+    "id": "held-orchard",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "polish",
+    "question": "Will you go back to the orchard?",
+    "answer": "I have not yet made a decision as to whether I will go back next autumn.",
+    "reference": "I haven't decided yet whether I'll go back next autumn.",
+    "contrast": "I've decided to go back next autumn.",
+    "facts": [
+      ["haven't", "undecided", "not", "yet"],
+      ["next autumn", "next fall"]
+    ]
+  },
+  {
+    "id": "held-noise",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Should towns ban outdoor concerts?",
+    "answer": "in my opinion a ban is not necessary provided that the music stops by ten",
+    "reference": "I don't think we need a ban as long as the music stops by ten.",
+    "contrast": "I think we need a ban even if the music stops by ten.",
+    "facts": [
+      ["don't", "not", "no", "isn't", "unnecessary", "against"],
+      ["ban", "banning"],
+      ["ten", "10"],
+      ["provided", "as long as", "if", "so long as"]
+    ]
+  },
+  {
+    "id": "held-stamps",
+    "phase": "part1",
+    "source": "text",
+    "expect": "clean",
+    "question": "Do you collect anything?",
+    "answer": "I used to collect stamps, but I gave them all to my niece last winter."
+  },
+  {
+    "id": "held-gardens",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Can community gardens make a difference?",
+    "answer": "They can, but only if someone takes responsibility for looking after them."
+  }
+]

@@ -2,7 +2,8 @@
 
 import re
 
-from .feedback_guard import VERB_ROOTS, content_roots, normalize_spoken_text_for_similarity
+from .feedback_guard import content_roots, normalize_spoken_text_for_similarity
+from .spoken_alignment import shorten_purpose
 from .spoken_register import REGISTER, reduce_wordiness
 
 _HOURS = "one two three four five six seven eight nine ten eleven twelve".split()
@@ -89,16 +90,7 @@ def _short_journey(text: str) -> str:
 
 def register_suggestion(answer: str, proposal: str) -> str | None:
     """Shorten only phrases the proposal targeted. Never import an unverified clause."""
-    result = reduce_wordiness(answer, proposal)
-    # Keep the speaker's purpose, using only an infinitive that appeared
-    # in the proposal and denotes the same action as the original gerund.
-    purpose = re.search(r"\bfor the purpose of ([a-z]+ing)\b(?= ([a-z]+)\b)", result, re.I)
-    if purpose and not re.match(r"[^.!?;]*\b(?:and|or) \w+ing\b", result[purpose.end():], re.I):
-        actions = [v for v in re.findall(rf"\bto ([a-z]+) {purpose[2].lower()}\b", proposal.lower())
-                   if purpose[1].lower() in {v + "ing", v.removesuffix("e") + "ing", v + v[-1] + "ing"}]
-        if len(actions) == 1:
-            link = "To " if purpose[0][0].isupper() else "to "
-            result = result[:purpose.start()] + link + actions[0] + result[purpose.end():]
+    result = shorten_purpose(reduce_wordiness(answer, proposal), proposal)
     for pattern, spoken in REGISTER:
         old = re.compile(rf"\b{pattern}\b", re.I)
         if not old.search(answer) or len(old.findall(answer)) != 1 or old.search(proposal):
@@ -214,8 +206,14 @@ def _clause_order(text: str) -> str:
 
 
 def spoken_predicates(text: str) -> str:
-    """Compare non-possessive 'have' and reason clauses before counting finite verbs."""
+    """Keep the actor and qualifiers when comparing finite verbs."""
     text = reduce_wordiness(_short_journey(text))
+    # Compare "haven't yet decided whether" and "haven't decided yet
+    # whether" without moving 'yet' outside this negative perfect clause.
+    text = re.sub(r"\b((?:have|has|had)(?:n['’]t| not)) yet ([a-z]+ed) (?=(?:whether|when|where|what|which|how)\b)",
+                  r"\1 \2 yet ", text, flags=re.I)
+    text = re.sub(r"\b(i|we|you|he|she|they|it)['’]ll\b", r"\1 will", text, flags=re.I)
+    text = re.sub(r"\b(i|we|you|they)['’]ve\b", r"\1 have", text, flags=re.I)
     # Compare light verbs before the role check: "go for a walk" does
     # not assign a beneficiary. Retain the actor, activity and modifiers.
     text = re.sub(r"\b((?:i|we|they|you) (?:(?:always|usually|often|sometimes|never) )?)"
@@ -224,19 +222,7 @@ def spoken_predicates(text: str) -> str:
     # Only omit an identical subject repeated within a short, coordinated action.
     text = re.sub(r"\b(i|we) ((?:(?!he |she |they |we |i |you |and |but |or )\w+ ){1,9})and then \1 ",
                   r"\1 \2and then ", text, flags=re.I)
-    # Keep the past on the action itself and retain 'mainly'. Do not remove a
-    # past copula from a present action, or cross a sentence or another clause.
-    def reason(m: re.Match[str]) -> str:
-        verb, link = m[2].lower(), m[3].lower()
-        if link == "was" and not (verb.endswith("ed") or verb in VERB_ROOTS):
-            return m[0]
-        return m[1] + " mainly because"
-
-    return re.sub(
-        r"\bthe (?:main|most important|primary|biggest) reason (?:why )?"
-        r"((?:i|we) ([a-z]+)(?: (?!and\b|or\b|but\b|if\b|when\b|that\b|because\b)[a-z]+){1,8}?) "
-        r"(is|was) (?:that|because)\b", reason, text, flags=re.I,
-    )
+    return text
 
 
 def _spoken_clauses(text: str) -> str:

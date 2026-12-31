@@ -279,7 +279,7 @@ class TranscriptionTests(unittest.TestCase):
             routes, "transcribe_audio", side_effect=recognise,
         ) as worker, ThreadPoolExecutor(2) as pool:
             tasks = [pool.submit(routes._transcribe_once, *args) for _ in range(2)]
-            self.assertEqual([task.result(timeout=3) for task in tasks], ["ok", "ok"])
+            self.assertEqual([task.result(timeout=3) for task in tasks], [("ok", None, 0)] * 2)
             worker.assert_called_once()
             routes._transcribe_once(*args)
             self.assertEqual(worker.call_count, 2)

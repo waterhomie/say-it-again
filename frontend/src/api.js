@@ -1,3 +1,5 @@
+import { DESKTOP_QUERY } from "./config/appConfig.js";
+
 const API_BASE = import.meta.env?.VITE_API_BASE || "";
 const DEFAULT_TIMEOUT_MS = 30000;
 export const ANSWER_TIMEOUT_MS = 90000;
@@ -37,71 +39,86 @@ async function request(path, options = {}) {
         ...(fetchOptions.headers || {}),
       },
     });
-    // Headers can arrive long before the last byte of a report or error body.
-    if (response.ok && readSuccess) return await readSuccess(response);
-    if (!response.ok) {
-      try {
-        detail = (await response.json())?.detail;
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        // Some endpoints return plain text or binary.
-      }
+    // Await the body here so finally keeps both the deadline and cancellation
+    // active after headers arrive, including for the default JSON reader.
+    if (response.ok) return await (readSuccess ? readSuccess(response) : response.json());
+    try {
+      detail = (await response.json())?.detail;
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      // Some endpoints return plain text or binary.
     }
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (error?.name === "AbortError") {
+    if (controller.signal.aborted || error?.name === "AbortError") {
       const timeoutError = new Error(timeoutMessage || "Request timed out. Please try again.");
       timeoutError.name = "TimeoutError";
       throw timeoutError;
     }
+    // Plain JSON callers previously received decoding errors directly.
+    if (response?.ok && !readSuccess) throw error;
     throw new Error("Clara's server is not reachable. Please check the backend service and VITE_API_BASE.");
   } finally {
     signal?.removeEventListener("abort", cancel);
     window.clearTimeout(timeoutId);
   }
 
-  if (!response.ok) {
-    let message = `${response.status} ${response.statusText}`;
-    if (detail) message = typeof detail === "string" ? detail : JSON.stringify(detail);
-    const error = new Error(message);
-    error.status = response.status;
-    const retrySeconds = Number(response.headers?.get?.("Retry-After"));
-    if (retrySeconds > 0 && retrySeconds <= 60) error.retryAfterMs = retrySeconds * 1000;
-    throw error;
-  }
+  let message = `${response.status} ${response.statusText}`;
+  if (detail) message = typeof detail === "string" ? detail : JSON.stringify(detail);
+  const error = new Error(message);
+  error.status = response.status;
+  const retrySeconds = Number(response.headers?.get?.("Retry-After"));
+  if (retrySeconds > 0 && retrySeconds <= 60) error.retryAfterMs = retrySeconds * 1000;
+  throw error;
+}
 
-  return response;
+// The timer covers body reads too. Never include the path, payload or error
+// text (which may contain part of a conversation) in an event.
+async function timedRequest(event, path, options, validate) {
+  const start = performance.now();
+  const details = { outcome: "success" };
+  try {
+    const data = await request(path, options);
+    validate?.(data);
+    return data;
+  } catch (error) {
+    details.outcome = options.signal?.aborted ? "cancelled" : "failed";
+    details.kind = details.outcome === "cancelled" ? "cancelled" : error?.name === "TimeoutError"
+      ? "timeout" : error?.status ? "http" : "generic";
+    details.status = error?.status;
+    throw error;
+  } finally {
+    sendTelemetryEvent(event, { ...details, total_duration_ms: Math.round(performance.now() - start) });
+  }
 }
 
 export function requestCoach(action, body, signal) {
-  return request("/api/coach/" + action, {
+  const event = action === "note" ? "coach-note" : action === "help" ? "coach-help" : "coach-turn";
+  return timedRequest(event, "/api/coach/" + action, {
     method: "POST", signal, body: JSON.stringify(body),
     timeoutMs: action === "note" ? 20000 : 12000,
     readSuccess: response => response.json(),
   });
 }
 
-export async function healthCheck() {
-  const response = await request("/api/health", { timeoutMs: 8000 });
-  return response.json();
+export function healthCheck(signal) {
+  return request("/api/health", { timeoutMs: 8000, signal });
 }
 
-export async function fetchPracticeOptions() {
-  const response = await request("/api/practice-options", { timeoutMs: 8000 });
-  return response.json();
+export function fetchPracticeOptions(signal) {
+  return request("/api/practice-options", { timeoutMs: 8000, signal });
 }
 
-
-export async function fetchRuntimeDiagnostics() {
-  const response = await request("/api/diagnostics/runtime", { timeoutMs: 8000 });
-  return response.json();
+export function fetchRuntimeDiagnostics(signal) {
+  return request("/api/diagnostics/runtime", { timeoutMs: 8000, signal });
 }
-export async function startSession(settings) {
-  const response = await request("/api/sessions", {
+
+export async function startSession(settings, signal) {
+  return request("/api/sessions", {
     method: "POST",
+    signal,
     body: JSON.stringify(settings),
   });
-  return response.json();
 }
 
 async function readAnswer(response, onReview) {
@@ -139,13 +156,24 @@ async function readAnswer(response, onReview) {
   }
 }
 
-export async function sendAnswer({ session, answer, source, duration }, onReview) {
+// A submission ID also unlocks the short-lived encrypted reply. Never put it
+// in a URL, diagnostics, telemetry or the completed turn. Older clients work without one.
+export function newSubmissionId() {
+  if (!globalThis.crypto?.getRandomValues) return null;
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sendAnswer({ session, answer, source, duration, submissionId }, onReview) {
   const progressive = session.practice_mode && session.phase !== "identity" && onReview
     && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined";
   const result = await request("/api/answer", {
     method: "POST",
     timeoutMs: ANSWER_TIMEOUT_MS,
-    headers: progressive ? { Accept: "application/x-ndjson" } : {},
+    headers: {
+      ...(progressive ? { Accept: "application/x-ndjson" } : {}),
+      ...(/^[a-f0-9]{64}$/.test(submissionId) ? { "X-Submission-Id": submissionId } : {}),
+    },
     readSuccess: response => readAnswer(response, progressive ? onReview : null),
     body: JSON.stringify({ session, answer, source, duration }),
   });
@@ -165,10 +193,9 @@ export async function sendAnswer({ session, answer, source, duration }, onReview
 }
 
 export async function compareAnswers(payload, signal) {
-  const response = await request("/api/retake", {
+  return timedRequest("retake", "/api/retake", {
     method: "POST", timeoutMs: 55000, signal, body: JSON.stringify(payload),
   });
-  return response.json();
 }
 
 export async function transcribeAudio(blob, signal) {
@@ -199,30 +226,30 @@ export async function synthesizeSpeech(text, sessionId = "", prefetch = false) {
 }
 
 export async function buildReport(session) {
-  const data = await request("/api/report", {
+  return timedRequest("report", "/api/report", {
     method: "POST",
     body: JSON.stringify({ session }),
     readSuccess: response => response.json(),
     timeoutMs: REPORT_TIMEOUT_MS,
-    timeoutMessage: "Your recap took longer than expected. Your answers are saved. Please try again.",
+    timeoutMessage: "Your recap took longer than expected. Your answers are still on this page. Please try again.",
+  }, data => {
+    if (typeof data?.report !== "string" || !data.report.trim()) throw new Error("Empty recap.");
   });
-  if (typeof data?.report !== "string" || !data.report.trim()) throw new Error("Empty recap.");
-  return data;
 }
 
 export function sendTelemetryEvent(event, details = {}) {
   if (typeof window === "undefined") return;
-  const payload = JSON.stringify({
-    event,
-    details: {
-      ...details,
-      online: navigator.onLine,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      platform: navigator.platform || "",
-      touchPoints: navigator.maxTouchPoints || 0,
-    },
-  });
+  let payload;
+  try {
+    payload = JSON.stringify({
+      event,
+      details: {
+        ...details,
+        online: globalThis.navigator?.onLine,
+        surface: window.matchMedia?.(DESKTOP_QUERY).matches ? "desktop" : "mobile",
+      },
+    });
+  } catch { return; }
   try {
     if (navigator.sendBeacon) {
       const blob = new Blob([payload], { type: "application/json" });
@@ -232,10 +259,12 @@ export function sendTelemetryEvent(event, details = {}) {
     // Telemetry must never affect the speaking flow.
   }
 
-  fetch(telemetryUrl(), {
-    method: "POST",
-    body: payload,
-    keepalive: true,
-    headers: { "Content-Type": "application/json" },
-  }).catch(() => {});
+  try {
+    fetch(telemetryUrl(), {
+      method: "POST",
+      body: payload,
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+    }).catch(() => {});
+  } catch { /* Offline or blocked by the browser. */ }
 }

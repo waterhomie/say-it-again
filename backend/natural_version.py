@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 import re
 
@@ -13,6 +14,7 @@ from .part1_paraphrase import (
     equivalent_phrasing, frequency_suggestion, ordered_roots, preserve_frequency, register_suggestion, spoken_predicates,
 )
 from .meaning_check import active_use_suggestion, recover_style
+from .spoken_alignment import direct_reasons
 
 
 FILLER_WORDS = {"um", "umm", "uh", "uhh", "er", "erm", "hmm", "ah", "eh"}
@@ -90,7 +92,9 @@ def rewrite_guard_reason(answer: str, rewrite: str | None, *, source: str = "tex
     # a place in a bilingual transcript must not look like an exact match.
     if re.findall(r"[^\W\d_a-zA-Z]+", answer) != re.findall(r"[^\W\d_a-zA-Z]+", rewrite):
         return "unverified_name"
-    answer, rewrite = contextual_repairs(*map(spoken_predicates, (answer, rewrite)))
+    # Removing a causal frame is only evidence for an ordered comparison.
+    # Keep the original clauses intact in the independent entailment check.
+    answer, rewrite = contextual_repairs(*(direct_reasons(spoken_predicates(t)) for t in (answer, rewrite)))
     reason = _aligned_reason(answer, rewrite, source=source, correction=False)
     if reason not in {"content_roots", "content_order", "qualifiers", "numbers"}:
         return reason
@@ -261,6 +265,91 @@ def _retain_subject(question: str, answer: str, candidate: str) -> str:
     return candidate
 
 
+@dataclass(frozen=True)
+class _AnswerEvidence:
+    """One scope for both supplied drafts and every locally rebuilt alternative.
+
+    The display text retains its own wording. Comparisons may expand an
+    ellipsis. Only a separately checked baseline can authorise another
+    comparison after an initial veto.
+    """
+    answer: str
+    repaired: str
+    source: str
+    question: str
+    checked_baseline: bool
+    allow_local_paraphrase: bool
+
+    def restore(self, proposal: str) -> str:
+        """Only reintroduce details supported by the original or an anchored repair."""
+        answer, repaired = self.answer, self.repaired
+        text = _precise_routine(answer, re.sub(r"\s+", " ", proposal).strip())
+        # Generic "by car" differs from "in a small car". Only repair a
+        # literal shortening of the learner's own description of a vehicle.
+        if answer.count(" by means of ") == 1 and text == answer.replace(" by means of ", " by "):
+            head, vehicle = answer.split(" by means of ")
+            if (re.search(r"\b(?:got there|went|came|travelled|traveled|arrived)$", head, re.I)
+                    and re.match(r"(?:an?|the|my|our) (?:(?:small|little|old|new|large) )?"
+                                 r"(?:car|boat|taxi|van)\b", vehicle, re.I)):
+                text = head + " in " + vehicle
+        text = preserve_frequency(answer, text)
+        text = retain_usage_degree(answer, text)
+        text = align_arrival(answer, text)
+        text = _align_purpose(answer, repaired, text)
+        # A short ellipsis after a motion verb can drop the destination.
+        # Restore it only when this yields exactly the verified corrections.
+        if repaired != answer and re.search(r"\b(?:go|goes|went|arrive|return) there\b", repaired, re.I):
+            explicit = re.sub(r"\b(go|goes|went|arrive|return)\b", r"\1 there", text, count=1, flags=re.I)
+            if normalize_spoken_text_for_similarity(explicit) == normalize_spoken_text_for_similarity(repaired):
+                text = explicit
+        return text
+
+    def comparison(self, text: str) -> str:
+        repaired = self.repaired
+        comparison = _explicit_subject(self.question, self.answer, text)
+        # A duration can be the subject of "was enough [time] to ...".
+        # Compare the ellipsis locally and keep checking the full answer.
+        if re.search(r"\b(?:seconds?|minutes?|hours?|days?|weeks?)\b", repaired, re.I):
+            short = re.sub(
+                r"\b((?:seconds?|minutes?|hours?|days?|weeks?)(?: (?:last|this|next) \w+)?(?:,? which)? "
+                r"(?:is|was|are|were)(?:n't| not)? enough) time to\b",
+                r"\1 to", comparison, flags=re.I,
+            )
+            if normalize_spoken_text_for_similarity(short) == normalize_spoken_text_for_similarity(repaired):
+                comparison = short
+        return comparison
+
+    def check(self, proposal: str | None) -> tuple[str | None, str | None]:
+        answer, repaired = self.answer, self.repaired
+        if not proposal:
+            return None, "missing"
+        if wording_only(answer, proposal):
+            return None, "unchanged"
+        text = self.restore(proposal)
+        comparison = self.comparison(text)
+        # A short correction can leave its old preposition attached.
+        # Check the original first, then use verified repairs as context.
+        reason = rewrite_guard_reason(answer, comparison, source=self.source)
+        if reason and self.checked_baseline:
+            reason = rewrite_guard_reason(repaired, comparison, source=self.source)
+        if reason == "content_roots" and self.allow_local_paraphrase and local_paraphrase(repaired, comparison):
+            reason = None
+        if reason:
+            return None, reason
+        if _retains_error(answer, repaired, text):
+            return None, "residual_error"
+        if wording_only(answer, comparison):
+            return None, "unchanged"
+        return text, None
+
+
+def _preserves_repaired_sentences(answer: str, repaired: str, rebuilt: str) -> bool:
+    split = r"(?<=[.!?])\s+(?=[A-Z])"
+    original, fixed, actual = (re.split(split, value.strip()) for value in (answer, repaired, rebuilt))
+    return (1 < len(original) == len(fixed) == len(actual)
+            and all(old == new or new == shown for old, new, shown in zip(original, fixed, actual)))
+
+
 def select_natural(answer: str, primary: str | None, minimal: str | None, source: str,
                    fix: tuple[str, str] | None = None, *,
                    baseline: str | None = None, question: str = "",
@@ -279,68 +368,18 @@ def select_natural(answer: str, primary: str | None, minimal: str | None, source
             repaired = answer[:match.start()] + replacement + answer[match.end():]
 
     style_only = not fix and repaired == answer
-
-    def prepare(proposal):
-        text = _precise_routine(answer, re.sub(r"\s+", " ", proposal).strip())
-        # Generic "by car" differs from "in a small car". Only repair a
-        # literal shortening of the learner's own description of a vehicle.
-        if answer.count(" by means of ") == 1 and text == answer.replace(" by means of ", " by "):
-            head, vehicle = answer.split(" by means of ")
-            if (re.search(r"\b(?:got there|went|came|travelled|traveled|arrived)$", head, re.I)
-                    and re.match(r"(?:an?|the|my|our) (?:(?:small|little|old|new|large) )?"
-                                 r"(?:car|boat|taxi|van)\b", vehicle, re.I)):
-                text = head + " in " + vehicle
-        text = preserve_frequency(answer, text)
-        text = retain_usage_degree(answer, text)
-        text = align_arrival(answer, text)
-        return _align_purpose(answer, repaired, text)
-
-    def checked(proposal):
-        if not proposal:
-            return None, "missing"
-        if wording_only(answer, proposal):
-            return None, "unchanged"
-        text = prepare(proposal)
-        # A short ellipsis after a motion verb can drop the destination.
-        # Restore it only when this yields exactly the verified corrections.
-        if repaired != answer and re.search(r"\b(?:go|goes|went|arrive|return) there\b", repaired, re.I):
-            explicit = re.sub(r"\b(go|goes|went|arrive|return)\b", r"\1 there", text, count=1, flags=re.I)
-            if normalize_spoken_text_for_similarity(explicit) == normalize_spoken_text_for_similarity(repaired):
-                text = explicit
-        comparison = _explicit_subject(question, answer, text)
-        # A duration can be the subject of "was enough [time] to ...".
-        # Compare the ellipsis locally and keep checking the full answer.
-        if re.search(r"\b(?:seconds?|minutes?|hours?|days?|weeks?)\b", repaired, re.I):
-            short = re.sub(
-                r"\b((?:seconds?|minutes?|hours?|days?|weeks?)(?: (?:last|this|next) \w+)?(?:,? which)? "
-                r"(?:is|was|are|were)(?:n't| not)? enough) time to\b",
-                r"\1 to", comparison, flags=re.I,
-            )
-            if normalize_spoken_text_for_similarity(short) == normalize_spoken_text_for_similarity(repaired):
-                comparison = short
-        # A short correction can leave its old preposition attached.
-        # Check the original first, then use verified repairs as context.
-        reason = rewrite_guard_reason(answer, comparison, source=source)
-        if reason and baseline and baseline != answer:
-            reason = rewrite_guard_reason(baseline, comparison, source=source)
-        if reason == "content_roots" and allow_local_paraphrase and local_paraphrase(repaired, comparison):
-            reason = None
-        if reason:
-            return None, reason
-        if _retains_error(answer, repaired, text):
-            return None, "residual_error"
-        if wording_only(answer, comparison):
-            return None, "unchanged"
-        return text, None
+    evidence = _AnswerEvidence(answer, repaired, source, question,
+                               checked_baseline=bool(baseline and baseline != answer),
+                               allow_local_paraphrase=allow_local_paraphrase)
+    checked = evidence.check
 
     natural, reason = checked(primary)
 
     def finish(selected, state):
-        # A partial retelling is safe only for a purely stylistic suggestion.
-        # With independently verified repairs, check the entire proposed
-        # wording against the corrected text, including for residual errors.
+        # Use the corrected answer as the reference for the style pass only
+        # when all repairs were verified independently of the paraphrase.
         if primary and reason in {"content_roots", "content_order", "predicate", "qualifiers"}:
-            text = prepare(primary)
+            text = evidence.restore(primary)
             if style_only and (allow_original_sentences or style_pair):
                 recovered = recover_style(answer, _retain_subject(question, answer, text), selected, source=source)
                 # Some fluent alternatives are labelled CORRECTION despite
@@ -355,9 +394,16 @@ def select_natural(answer: str, primary: str | None, minimal: str | None, source
                 if recovered and recovered != selected and not wording_only(answer, recovered):
                     return recovered, "style_recovery", reason
             elif (verified_repairs and repaired != answer and (not selected or wording_only(repaired, selected))
-                  and not _retains_error(answer, repaired, text)
-                  and not wording_only(answer, text) and recover_style(repaired, text, source=source) == text):
-                return text, "repair_paraphrase", reason
+                  and not _retains_error(answer, repaired, text) and not wording_only(answer, text)):
+                recovered = recover_style(repaired, text, source=source)
+                if recovered == text:
+                    return text, "repair_paraphrase", reason
+                # A rejected clause mustn't erase a good edit in a different
+                # sentence. Only use a reconstruction when all sentences
+                # with corrections remain intact, including the fixes.
+                if (recovered and not wording_only(repaired, recovered)
+                        and _preserves_repaired_sentences(answer, repaired, recovered)):
+                    return recovered, "repair_paraphrase", reason
         return selected, state, reason
 
     if minimal and (not natural or wording_only(natural, minimal)):

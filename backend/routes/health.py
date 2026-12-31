@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter
 
 from ..core import config
+from .. import local_transcription, meaning_model
 from ..audio_services import (
     get_tencent_tts_public_diagnostics,
     get_tts_public_diagnostics,
@@ -36,6 +37,8 @@ def runtime_diagnostics() -> RuntimeDiagnosticsResponse:
         "frontend_available": config.frontend_dist_is_available(),
         "llm_configured": bool(config.API_KEY and config.MODEL),
         "stt_configured": bool(config.remote_stt_configured() or config.LOCAL_WHISPER_DIR),
+        "local_stt_status": local_transcription.model_status(),
+        "meaning_model_status": meaning_model.model_status(),
         "provider_base_configured": bool(config.BASE_URL),
         "transcription_model_configured": bool(config.TRANSCRIPTION_MODEL),
         "tts_enabled": tts_provider_is_configured(),

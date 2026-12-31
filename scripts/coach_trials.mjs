@@ -14,12 +14,14 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-const { first, cases } = JSON.parse(readFileSync(new URL("../backend/fixtures/coach_trials.json", import.meta.url)));
 const { values } = parseArgs({ options: {
+  holdout: { type: "boolean" },
   live: { type: "boolean" }, review: { type: "boolean" }, pilot: { type: "boolean" },
   cases: { type: "string" }, port: { type: "string" }, repeats: { type: "string" },
   jobs: { type: "string" }, "gap-ms": { type: "string" }, seed: { type: "string" },
 } });
+const fixture = values.holdout ? "coach_holdout.json" : "coach_trials.json";
+const { first, cases } = JSON.parse(readFileSync(new URL("../backend/fixtures/" + fixture, import.meta.url)));
 
 function integer(name, fallback, min, max) {
   const n = Number(values[name] ?? fallback);
@@ -142,7 +144,7 @@ async function nextChat(c, memory, row, review) {
       review.hint = hint;
       if (c.id === "hint" && !/\bit helps\b/i.test(hint)) row.flags.push("check-requested-subject");
     }
-    chat = beginTurn({ ...chat, draft: answer ?? "" }, memory, answer ? "reply" : "start");
+    chat = beginTurn({ ...chat, draft: answer ?? "", source: c.source || "typed" }, memory, answer ? "reply" : "start");
     const turn = await request(row, "turn", coachPayload("turn", chat));
     chat = acceptReply(chat, turn);
     const { reply, cue } = turn;
@@ -190,6 +192,12 @@ function checkLesson(row, c, input, note, lesson, memory) {
   if (lesson.result === "needs_work") row.failures.push("new-weakness-in-clean-case");
   const comparison = compareLesson(memory, lesson);
   row.compared = Boolean(comparison);
+  row.source = c.source || "typed";
+  row.evidence = c.help ? "requested-help" : c.source === "speech" ? "simulated-speech"
+    : row.branch === "redirect" ? "redirect"
+    : lesson.skill !== c.skill ? "no-target-evidence"
+    : lesson.result === "supported" ? "prompted"
+    : lesson.result === "used" ? "independent" : "unconfirmed";
   const prompted = input.helps.some(h => h.before_id === note.turn_id) ||
     input.messages.slice(0, before).some(m => m.role === "assistant" && [c.skill, "other"].includes(m.cue));
   if (comparison && (!memory.enabled || c.noComparison || prompted ||
@@ -292,6 +300,7 @@ function metrics(rows) {
     openers: counts(rows.filter(r => "openerFallback" in r)
       .map(r => r.openerFallback === null ? "unreported" : r.openerFallback ? "fallback" : "model")),
     results: counts(rows.map(r => r.result ?? "failed")),
+    evidence: counts(rows.filter(r => r.evidence).map(r => r.evidence)),
     failures: counts(rows.flatMap(r => r.failures)), reviewFlags: counts(rows.flatMap(r => r.flags)),
     byEndpoint,
   };
@@ -299,7 +308,7 @@ function metrics(rows) {
 
 const current = records.filter(r => r.arm !== "prior");
 const summary = {
-  seed, repeats, jobs, gap, cases: [...ids], skippedSessions: sessions - current.length,
+  fixture, seed, repeats, jobs, gap, cases: [...ids], skippedSessions: sessions - current.length,
   prior: metrics(records.filter(r => r.arm === "prior")),
   A: metrics(current.filter(r => r.arm === "A")), B: metrics(current.filter(r => r.arm === "B")),
   current: metrics(current),

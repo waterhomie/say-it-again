@@ -7,6 +7,8 @@ safe phrasing if a different part of that proposal changed a fact.
 
 import re
 
+from .spoken_alignment import direct_reasons
+
 
 # Short, self-contained substitutions. A matching suggestion can be kept
 # independently even if the model changes a fact elsewhere in its rewrite.
@@ -41,6 +43,12 @@ REGISTER = (
 _LIGHT_VERBS = (
     # Prefer the verb to its nominal form. Retain the actor, tense and
     # complement. In particular, a chance to help isn't an assertion of help.
+    # Keep the interrogative complement. Deciding whether to do something
+    # does not imply deciding to do it, much less actually doing it.
+    *((rf"{form} a decision(?: as to| about| on)? (whether|when|where|what|which|how)",
+       rf"{verb} \1") for form, verb in (
+        ("make", "decide"), ("makes", "decides"), ("made", "decided"), ("making", "deciding"),
+    )),
     (r"(could|would|can|might|should|to|i|we|you|they) provide "
      r"(him|her|them|you|me|us) with assistance in (?:the )?use of", r"\1 help \2 use"),
     (r"(i|we|they|you|can|could|to|will|should|might|people) make (?:a|the) decision to", r"\1 decide to"),
@@ -186,11 +194,10 @@ _REDUCTIONS = _LIGHT_VERBS + _FRAMING + (
     (r"(i|we|they|you) have a tendency to", r"\1 tend to"),
     (r"(i|we) (?:am|are) of the opinion that"
      r"(?= (?:i|we|he|she|you|it|they|the|a|an|people|children|there)\b)", r"\1 think"),
-    (r"(i|we|they|you) make a visit to(?= (?:an?|the|my|our|their|his|her|your) [a-z]+\b)", r"\1 visit"),
+    (r"((?:i|we|they|you) (?:(?:always|usually|often|sometimes|rarely|never) )?)"
+     r"make a visit to(?= (?:an?|the|my|our|their|his|her|your) [a-z]+\b)", r"\1visit"),
     (r"i take an interest in", "I'm interested in"),
     (r"a factor that has an influence on", "a factor in"),
-    (r"(for|within|over) a period of (?=(?:about |around |approximately )?(?:\w+ ){1,3}"
-     r"(?:minutes?|hours?|days?|weeks?|months?|years?)\b)", r"\1 "),
     (r"(spend|spends|spent|spending) a (?:greater amount|longer period) of time", r"\1 more time"),
     (r"the total amount of money (i|we|they|you) paid for", r"the total \1 paid for"),
 )
@@ -294,8 +301,21 @@ _SHORTER_PHRASES = tuple((re.compile(rf"\b(?:{pattern})\b", re.I), replacement)
                          for pattern, replacement in _REDUCTIONS + _CONVERSATIONAL)
 
 
+_TIME_FRAME = re.compile(
+    r"\b(?:(for|within|over) a period of (?=(?:about |around |approximately |just (?:over|under) )?"
+    r"(?:\d+|a few|several|half an?|a quarter of an?|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"eleven|twelve|fifteen|twenty) "
+    r"(?:minutes?|hours?|days?|weeks?|months?|years?)\b)"
+    r"|(in|during|since|until) the month of (?=(?:January|February|March|April|May|June|July|August|"
+    r"September|October|November|December)(?=[,.!?;]| \d{4}\b|$)))", re.I,
+)
+
+
 def _shorten_framing(text: str) -> str:
     """Compress an explicit framing clause without supplying a new subject or a reason."""
+    # An explicit unit already identifies a period. Retain the original
+    # preposition, approximations, number, unit and the entire surrounding claim.
+    text = _TIME_FRAME.sub(lambda m: (m[1] or m[2]) + " ", text)
     # Preserve both alternatives and the strength of a preference. Don't
     # turn a tentative preference into a categorical one.
     text = re.sub(
@@ -435,4 +455,12 @@ def optional_simplification(answer: str) -> str | None:
         return None
     frame = _shorten_framing(answer)
     shorter = reduce_wordiness(answer, min_changes=1 if len(answer.split()) - len(frame.split()) >= 3 else 2)
-    return shorter if len(answer.split()) - len(shorter.split()) >= 3 else None
+    if len(answer.split()) - len(shorter.split()) >= 3:
+        return shorter
+    # Keep the same clauses, tense and reason. A single unqualified
+    # explanatory frame can be needlessly formal even in correct speech.
+    if re.match(r"^the reason (?:why )?(?:i|we|they|you|he|she) ", answer, re.I):
+        direct = direct_reasons(answer)
+        if direct != answer and len(answer.split()) - len(direct.split()) >= 3:
+            return direct
+    return None

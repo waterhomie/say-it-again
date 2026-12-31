@@ -21,15 +21,17 @@ export function buildSessionSnapshot({
   marking, busy, pendingAnswer, draftText, retake, sheet, nextSpeech, prepEndsAt, part2Started, prepPending,
 }) {
   // Once Send is clicked, keep the text until the server reply is saved.
-  const inFlight = busy === "sending" && marking?.transcript
-    ? { answer: marking.transcript, source: marking.source, duration: marking.duration }
-    : null;
+  const sending = busy === "sending" && marking?.transcript;
+  const pending = sending ? marking : pendingAnswer;
   const reviewing = screen === SCREENS.REVIEW || screen === SCREENS.RETAKE;
   return {
     session, turns, trainingMode, practiceType, report, nextSpeech, prepEndsAt, part2Started, prepPending, retake,
     atRecap: screen === SCREENS.RECAP,
     reviewTurnId: retake?.turnId || (reviewing ? activeTurnId : null),
-    pendingAnswer: inFlight || pendingAnswer,
+    pendingAnswer: pending ? {
+      answer: sending ? pending.transcript : pending.answer, source: pending.source, duration: pending.duration,
+      ...(/^[a-f0-9]{64}$/.test(pending.submissionId) ? { submissionId: pending.submissionId } : {}),
+    } : null,
     draftText,
     draftOpen: sheet === "type",
   };
@@ -60,43 +62,45 @@ function restoreScoredHistory(snapshot) {
   return snapshot;
 }
 
-export function loadSavedSession(storageKey) {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    return raw ? restoreScoredHistory(JSON.parse(raw)) : null;
-  } catch (_) {
-    clearSavedSession(storageKey);
-    return null;
+function validSnapshot(snapshot) {
+  const session = snapshot?.session;
+  const records = list => list == null || (Array.isArray(list) && list.every(item => item && typeof item === "object"));
+  return typeof session?.session_id === "string" && !!session.session_id
+    && records(session.candidate_answers) && records(session.messages) && records(session.part3_history) && records(session.answer_stats)
+    && records(snapshot.turns) && (snapshot.turns || []).every(turn => records(turn.retakes))
+    && (snapshot.draftText == null || typeof snapshot.draftText === "string")
+    && (snapshot.report == null || typeof snapshot.report === "string")
+    && (snapshot.pendingAnswer == null || typeof snapshot.pendingAnswer.answer === "string");
+}
+
+function validateSnapshot(snapshot) {
+  if (!validSnapshot(snapshot) || (snapshot.previous && !validSnapshot(snapshot.previous))) {
+    throw new Error("Invalid session snapshot");
   }
 }
 
-
-export function saveSessionSnapshot(storageKey, snapshot) {
-  try {
-    if (!snapshot?.session) {
-      window.localStorage.removeItem(storageKey);
-      return;
-    }
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        version: 1,
-        savedAt: new Date().toISOString(),
-        ...snapshot,
-      }),
-    );
-  } catch (_) {
-    // Storage can be blocked in private mode or embedded mobile WebViews.
-    // The app should still work; it will just skip refresh recovery.
+// A failed read must never be turned into a delete. Preserve the source bytes
+// so a tab can also check that it still owns the version it is replacing.
+export function readSessionRecord(storage, key) {
+  const raw = storage.getItem(key);
+  if (raw === null) return null;
+  const { version, savedAt, editing, ...snapshot } = JSON.parse(raw);
+  if ((version != null && version !== 1 && version !== 2)
+    || (version === 2 && !Number.isFinite(Date.parse(savedAt)))) {
+    throw new Error("Invalid session snapshot");
   }
+  validateSnapshot(snapshot);
+  if (snapshot.previous) {
+    delete snapshot.previous.previous;
+    restoreScoredHistory(snapshot.previous);
+  }
+  return { key, raw, savedAt: Date.parse(savedAt) || 0, editing: editing === 1, snapshot: restoreScoredHistory(snapshot) };
 }
 
-
-export function clearSavedSession(storageKey) {
-  try {
-    window.localStorage.removeItem(storageKey);
-  } catch (_) {
-    // Ignore storage failures in restricted/private browsing contexts.
-  }
+export function writeSessionRecord(storage, key, snapshot, editing = false, savedAt = Date.now()) {
+  validateSnapshot(snapshot);
+  const raw = JSON.stringify({ ...snapshot, version: 2, savedAt: new Date(savedAt).toISOString(), editing: editing ? 1 : 0 });
+  storage.setItem(key, raw);
+  if (storage.getItem(key) !== raw) throw new Error("Session was not saved");
+  return { key, raw, savedAt, editing, snapshot };
 }
-

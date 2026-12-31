@@ -1,0 +1,413 @@
+[
+  {
+    "id": "level-library-fix",
+    "phase": "part1",
+    "source": "text",
+    "question": "When do you usually go to the library?",
+    "expect": "fix",
+    "answer": "My sister go there with me every second Saturday. We usually stays until lunch.",
+    "fixes": {
+      "sister go": [
+        "sister goes"
+      ],
+      "we usually stays": [
+        "we usually stay"
+      ]
+    },
+    "reference": "My sister goes there with me every second Saturday. We usually stay until lunch.",
+    "contrast": "My sister goes there with me every Saturday. We usually stay until lunch."
+  },
+  {
+    "id": "level-library-polish",
+    "phase": "part1",
+    "source": "text",
+    "question": "When do you usually go to the library?",
+    "expect": "polish",
+    "answer": "I usually make a visit to the library on Friday evenings after I finish work.",
+    "reference": "I usually visit the library on Friday evenings after work.",
+    "contrast": "I usually visit the library on Friday mornings before work."
+  },
+  {
+    "id": "level-library-clean",
+    "phase": "part1",
+    "source": "text",
+    "question": "When do you usually go to the library?",
+    "expect": "clean",
+    "answer": "I tend to go on Sundays, just before closing time. It's quieter then, and I can usually find a seat by the window."
+  },
+  {
+    "id": "level-library-off-topic",
+    "phase": "part1",
+    "source": "text",
+    "question": "When do you usually go to the library?",
+    "expect": "off_topic",
+    "answer": "My favourite fruit is mango. I buy a whole box when it's in season."
+  },
+  {
+    "id": "level-library-insufficient",
+    "phase": "part1",
+    "source": "text",
+    "question": "When do you usually go to the library?",
+    "expect": "insufficient",
+    "answer": "Um."
+  },
+  {
+    "id": "level-pockets-fix",
+    "phase": "part1",
+    "source": "audio",
+    "question": "What do you normally carry in your pockets?",
+    "expect": "fix",
+    "answer": "I keeps my bus pass in my left pocket, and my keys is in the right one.",
+    "fixes": {
+      "I keeps": [
+        "I keep"
+      ],
+      "my keys is": [
+        "my keys are"
+      ]
+    },
+    "reference": "I keep my bus pass in my left pocket, and my keys are in the right one.",
+    "contrast": "I keep my bus pass in my right pocket, and my keys are in the right one."
+  },
+  {
+    "id": "level-pockets-polish",
+    "phase": "part1",
+    "source": "audio",
+    "question": "What do you normally carry in your pockets?",
+    "expect": "polish",
+    "answer": "The only thing I have a tendency to keep in my pocket is a folded shopping list.",
+    "reference": "I tend to keep just a folded shopping list in my pocket.",
+    "contrast": "I tend to keep a folded shopping list and a pen in my pocket."
+  },
+  {
+    "id": "level-pockets-clean",
+    "phase": "part1",
+    "source": "audio",
+    "question": "What do you normally carry in your pockets?",
+    "expect": "clean",
+    "answer": "Usually just my keys. If I take my phone as well, I'm bound to sit on it."
+  },
+  {
+    "id": "level-pockets-off-topic",
+    "phase": "part1",
+    "source": "audio",
+    "question": "What do you normally carry in your pockets?",
+    "expect": "off_topic",
+    "answer": "There's a great bakery opposite our school. Their bread sells out by noon every day."
+  },
+  {
+    "id": "level-pockets-insufficient",
+    "phase": "part1",
+    "source": "audio",
+    "question": "What do you normally carry in your pockets?",
+    "expect": "insufficient",
+    "answer": "Well, um, er."
+  },
+  {
+    "id": "level-repair-fix",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you repaired something with another person. Say what broke, who helped and how it turned out.",
+    "expect": "fix",
+    "answer": "Last October my neighbour help me fix an old desk fan. The blades were fine, but the little switch on the back had come loose, so I couldn't turn it on. I was about to throw it away when she offered to take a look. We cleared the kitchen table and put a towel down so we wouldn't lose any screws. She held the cover while I fitted a new switch. I nearly put it in upside down, which made us both laugh. The whole job take about an hour that afternoon. I still use the fan when I work from home, and it hasn't stopped once since we fixed it. I was relieved because it was a present from my grandfather.",
+    "fixes": {
+      "neighbour help": [
+        "neighbour helped"
+      ],
+      "whole job take": [
+        "whole job took"
+      ]
+    },
+    "reference": "Last October my neighbour helped me fix an old desk fan. The blades were fine, but the little switch on the back had come loose, so I couldn't turn it on. I was about to throw it away when she offered to take a look. We cleared the kitchen table and put a towel down so we wouldn't lose any screws. She held the cover while I fitted a new switch. I nearly put it in upside down, which made us both laugh. The whole job took about an hour that afternoon. I still use the fan when I work from home, and it hasn't stopped once since we fixed it. I was relieved because it was a present from my grandfather.",
+    "contrast": "Last October my neighbour helped me fix an old desk fan. The blades were fine, but the little switch on the back had come loose, so I couldn't turn it on. I was about to throw it away when she offered to take a look. We cleared the kitchen table and put a towel down so we wouldn't lose any screws. She held the cover while I fitted a new switch. I put it in upside down, which made us both laugh. The whole job took about an hour that afternoon. I still use the fan when I work from home, and it hasn't stopped once since we fixed it. I was relieved because it was a present from my grandfather."
+  },
+  {
+    "id": "level-repair-polish",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you repaired something with another person. Say what broke, who helped and how it turned out.",
+    "expect": "polish",
+    "answer": "In the month of March, my brother and I repaired the zip on my backpack. It kept coming apart on the way to college, and one morning I nearly lost my lunch. My brother had fixed a similar problem on his tent, so I asked him for help. We sat on the living room floor with a small pair of pliers and a torch. He showed me how to squeeze the slider gently, and I tried it myself. It took a couple of attempts, but in the end the zip stayed shut. I still use the bag most days. I'm quite proud of it, although if I'm honest, he did most of the work and I just followed his instructions.",
+    "reference": "In March, my brother and I repaired the zip on my backpack. It kept coming apart on the way to college, and one morning I nearly lost my lunch. My brother had fixed a similar problem on his tent, so I asked him for help. We sat on the living room floor with a small pair of pliers and a torch. He showed me how to squeeze the slider gently, and I tried it myself. It took a couple of attempts, but in the end the zip stayed shut. I still use the bag most days. I'm quite proud of it, although if I'm honest, he did most of the work and I just followed his instructions.",
+    "contrast": "In March, my brother and I repaired the zip on my backpack. It kept coming apart on the way to college, and one morning I lost my lunch. My brother had fixed a similar problem on his tent, so I asked him for help. We sat on the living room floor with a small pair of pliers and a torch. He showed me how to squeeze the slider gently, and I tried it myself. It took a couple of attempts, but in the end the zip stayed shut. I still use the bag most days. I'm quite proud of it, although if I'm honest, he did most of the work and I just followed his instructions."
+  },
+  {
+    "id": "level-repair-clean",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you repaired something with another person. Say what broke, who helped and how it turned out.",
+    "expect": "clean",
+    "answer": "My flatmate and I fixed a wobbly chair a couple of weeks ago. At first we thought one leg was shorter than the others, but when we turned it over, we found a loose joint. I held the two pieces together while she tightened the screws. We were a bit nervous about trying it out, so we piled a few heavy books on the seat and left them there overnight. It was still standing the next morning, which was a relief. I use it at my desk every day now. It's funny how much more I like that chair after spending an evening on the kitchen floor trying to save it. I'd probably give it another go if it came loose again."
+  },
+  {
+    "id": "level-repair-off-topic",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you repaired something with another person. Say what broke, who helped and how it turned out.",
+    "expect": "off_topic",
+    "answer": "I'd like to tell you about a beach near my hometown. The sand is almost white, and if you go early enough you'll see fishing boats heading out to sea. It's a lovely spot to watch the sunrise."
+  },
+  {
+    "id": "level-repair-insufficient",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a time you repaired something with another person. Say what broke, who helped and how it turned out.",
+    "expect": "insufficient",
+    "answer": "Uh, well, um."
+  },
+  {
+    "id": "level-volunteer-fix",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a time you volunteered at an event. Say what the event was, what you did and how you felt.",
+    "expect": "fix",
+    "answer": "Two summers ago, I volunteer at a small film festival in our town. For three days I stood by the entrance with a clipboard, checked tickets and showed people where to go. I remember an elderly couple who were worried they'd missed the start of a film. I walked them to the right room and found them two seats near the front. They thanked me on their way out, which made my day. At the end of the festival the organiser give us all a free ticket for the following year. I was exhausted by then, but I was also proud that I'd managed to spend a whole weekend talking to strangers without feeling nearly as shy as I usually do.",
+    "fixes": {
+      "I volunteer": [
+        "I volunteered"
+      ],
+      "organiser give": [
+        "organiser gave"
+      ]
+    },
+    "reference": "Two summers ago, I volunteered at a small film festival in our town. For three days I stood by the entrance with a clipboard, checked tickets and showed people where to go. I remember an elderly couple who were worried they'd missed the start of a film. I walked them to the right room and found them two seats near the front. They thanked me on their way out, which made my day. At the end of the festival the organiser gave us all a free ticket for the following year. I was exhausted by then, but I was also proud that I'd managed to spend a whole weekend talking to strangers without feeling nearly as shy as I usually do.",
+    "contrast": "Two summers ago, I volunteered at a small film festival in our town. For two days I stood by the entrance with a clipboard, checked tickets and showed people where to go. I remember an elderly couple who were worried they'd missed the start of a film. I walked them to the right room and found them two seats near the front. They thanked me on their way out, which made my day. At the end of the festival the organiser gave us all a free ticket for the following year. I was exhausted by then, but I was also proud that I'd managed to spend a whole weekend talking to strangers without feeling nearly as shy as I usually do."
+  },
+  {
+    "id": "level-volunteer-polish",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a time you volunteered at an event. Say what the event was, what you did and how you felt.",
+    "expect": "polish",
+    "answer": "Last winter I helped at a second-hand book sale at my old school. I was responsible for the task of sorting the books by age group. It sounded simple until a van pulled up with twelve boxes of books and no labels at all. Another volunteer took the picture books, and I worked my way through the rest. By the time the doors opened, every table had a sign and a price list. We only sold about half the books that day, but a local nursery offered to take the ones we had left. I felt tired and quite pleased with myself. I'd never organised anything like that before, and I'd be happy to help again if they asked me next year.",
+    "reference": "Last winter I helped at a second-hand book sale at my old school. My job was to sort the books by age group. It sounded simple until a van pulled up with twelve boxes of books and no labels at all. Another volunteer took the picture books, and I worked my way through the rest. By the time the doors opened, every table had a sign and a price list. We only sold about half the books that day, but a local nursery offered to take the ones we had left. I felt tired and quite pleased with myself. I'd never organised anything like that before, and I'd be happy to help again if they asked me next year.",
+    "contrast": "Last winter I helped at a second-hand book sale at my old school. My job was to sort the books by age group. It sounded simple until a van pulled up with twelve boxes of books and no labels at all. Another volunteer took the picture books, and I worked my way through the rest. By the time the doors opened, every table had a sign and a price list. We only sold about half the books that day, but a local nursery took the ones we had left. I felt tired and quite pleased with myself. I'd never organised anything like that before, and I'd be happy to help again if they asked me next year."
+  },
+  {
+    "id": "level-volunteer-clean",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a time you volunteered at an event. Say what the event was, what you did and how you felt.",
+    "expect": "clean",
+    "answer": "A few years ago I signed up to help at a charity run. I thought I'd be handing out water, but they put me on a bend in the road with a bright yellow flag. My job was to make sure nobody took a wrong turn. For the first hour I felt a bit silly standing there waving at people I didn't know. Then a runner came back after the race to thank me. She'd been so tired by that point that she would have missed the turning if I hadn't been there. I went home with a sore arm and a big grin on my face. It was such a small thing to do, but it clearly mattered to her."
+  },
+  {
+    "id": "level-volunteer-off-topic",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a time you volunteered at an event. Say what the event was, what you did and how you felt.",
+    "expect": "off_topic",
+    "answer": "My favourite piece of furniture is a green sofa. It fits perfectly under the window, so that's where I sit with a cup of tea on rainy afternoons."
+  },
+  {
+    "id": "level-volunteer-insufficient",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a time you volunteered at an event. Say what the event was, what you did and how you felt.",
+    "expect": "insufficient",
+    "answer": "Er, um, well."
+  },
+  {
+    "id": "level-instrument-fix",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you lend that instrument to a friend?",
+    "expect": "fix",
+    "answer": "Yes, but only if my friend promise to bring it back on Friday.",
+    "fixes": {
+      "friend promise": [
+        "friend promises"
+      ]
+    },
+    "reference": "Yes, but only if my friend promises to bring it back on Friday.",
+    "contrast": "Yes, but even if my friend promises to bring it back on Friday."
+  },
+  {
+    "id": "level-instrument-polish",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you lend that instrument to a friend?",
+    "expect": "polish",
+    "answer": "I would be willing to lend it to a friend on the condition that they kept it indoors.",
+    "reference": "I'd lend it to a friend as long as they kept it indoors.",
+    "contrast": "I'd lend it to a friend even if they took it outdoors."
+  },
+  {
+    "id": "level-instrument-clean",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you lend that instrument to a friend?",
+    "expect": "clean",
+    "answer": "Only to someone I trust. It took me ages to save up for it."
+  },
+  {
+    "id": "level-instrument-off-topic",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you lend that instrument to a friend?",
+    "expect": "off_topic",
+    "answer": "Our bus stop is just round the corner from a little Italian restaurant."
+  },
+  {
+    "id": "level-instrument-insufficient",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Would you lend that instrument to a friend?",
+    "expect": "insufficient",
+    "answer": "Erm."
+  },
+  {
+    "id": "level-reunion-fix",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Did you stay in touch with the other guests afterwards?",
+    "expect": "fix",
+    "answer": "Only with one of them. She send me a photo the next day.",
+    "fixes": {
+      "she send": [
+        "she sent"
+      ]
+    },
+    "reference": "Only with one of them. She sent me a photo the next day.",
+    "contrast": "Only with one of them. She sent me a photo the same day."
+  },
+  {
+    "id": "level-reunion-polish",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Did you stay in touch with the other guests afterwards?",
+    "expect": "polish",
+    "answer": "I kept in touch with two of the guests for a period of about six months.",
+    "reference": "I kept in touch with two of the guests for about six months.",
+    "contrast": "I kept in touch with both guests for exactly six months."
+  },
+  {
+    "id": "level-reunion-clean",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Did you stay in touch with the other guests afterwards?",
+    "expect": "clean",
+    "answer": "Not really. We swapped numbers, but I haven't heard from any of them since."
+  },
+  {
+    "id": "level-reunion-off-topic",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Did you stay in touch with the other guests afterwards?",
+    "expect": "off_topic",
+    "answer": "I make my own bread at home because I like the smell of it in the morning."
+  },
+  {
+    "id": "level-reunion-insufficient",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Did you stay in touch with the other guests afterwards?",
+    "expect": "insufficient",
+    "answer": "Um, uh."
+  },
+  {
+    "id": "level-ferries-fix",
+    "phase": "part3",
+    "source": "text",
+    "question": "Should cities subsidise ferries for commuters?",
+    "expect": "fix",
+    "answer": "I think a cheaper ferry ticket make sense if the bridges are crowded. It could also help people who doesn't own a car.",
+    "fixes": {
+      "ticket make": [
+        "ticket makes"
+      ],
+      "who doesn't": [
+        "who don't",
+        "who do not"
+      ]
+    },
+    "reference": "I think a cheaper ferry ticket makes sense if the bridges are crowded. It could also help people who don't own a car.",
+    "contrast": "I think a cheaper ferry ticket makes sense if the bridges are crowded. It will also help people who don't own a car."
+  },
+  {
+    "id": "level-ferries-polish",
+    "phase": "part3",
+    "source": "text",
+    "question": "Should cities subsidise ferries for commuters?",
+    "expect": "polish",
+    "answer": "From my own personal point of view, cities should help pay for ferries, but only if the service runs throughout the year.",
+    "reference": "I think cities should help pay for ferries, but only if the service runs all year round.",
+    "contrast": "I think cities should help pay for ferries, even if they only run in summer."
+  },
+  {
+    "id": "level-ferries-clean",
+    "phase": "part3",
+    "source": "text",
+    "question": "Should cities subsidise ferries for commuters?",
+    "expect": "clean",
+    "answer": "That depends on who actually uses them. If the boats are mostly full of tourists, I'd rather see the money go towards a more frequent bus service."
+  },
+  {
+    "id": "level-ferries-off-topic",
+    "phase": "part3",
+    "source": "text",
+    "question": "Should cities subsidise ferries for commuters?",
+    "expect": "off_topic",
+    "answer": "I learned to knit at school. My first scarf was so long that I had to wrap it round my neck four times."
+  },
+  {
+    "id": "level-ferries-insufficient",
+    "phase": "part3",
+    "source": "text",
+    "question": "Should cities subsidise ferries for commuters?",
+    "expect": "insufficient",
+    "answer": "Well, uh."
+  },
+  {
+    "id": "level-museums-fix",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How might smaller museums attract teenagers?",
+    "expect": "fix",
+    "answer": "They could run workshops where teenagers makes their own exhibits. Most students I know likes practical activities.",
+    "fixes": {
+      "teenagers makes": [
+        "teenagers make"
+      ],
+      "students I know likes": [
+        "students I know like"
+      ]
+    },
+    "reference": "They could run workshops where teenagers make their own exhibits. Most students I know like practical activities.",
+    "contrast": "They could run workshops where teenagers make their own exhibits. All students I know like practical activities."
+  },
+  {
+    "id": "level-museums-polish",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How might smaller museums attract teenagers?",
+    "expect": "polish",
+    "answer": "One possible way in which they could do this is by letting teenagers put on their own exhibitions during the holidays.",
+    "reference": "They could let teenagers put on their own exhibitions during the holidays.",
+    "contrast": "They should make teenagers put on exhibitions during the holidays."
+  },
+  {
+    "id": "level-museums-clean",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How might smaller museums attract teenagers?",
+    "expect": "clean",
+    "answer": "I'd start by asking local teenagers what they'd like to see. A late opening once a month might do more good than a flashy new app."
+  },
+  {
+    "id": "level-museums-off-topic",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How might smaller museums attract teenagers?",
+    "expect": "off_topic",
+    "answer": "It takes a couple of hours to get to my grandparents' farm, so we usually set off before breakfast."
+  },
+  {
+    "id": "level-museums-insufficient",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How might smaller museums attract teenagers?",
+    "expect": "insufficient",
+    "answer": "Uh, erm."
+  }
+]

@@ -84,6 +84,14 @@ def fake_call_model(messages, *_args, **_kwargs) -> str:
     answer_match = re.search(r'"answer":\s*"((?:[^"\\]|\\.)*)"', joined)
     if operation == "feedback" and "ANSWER_KIND" in joined and answer_match:
         answer = answer_match.group(1)
+        if answer == "My sister take me climbing last spring. After that I made the decision to join her club.":
+            return (
+                'COVERAGE: direct\nCORRECTION: Change "my sister take me" to "my sister took me"\n'
+                'ERROR_PAIRS: [["my sister take me","my sister took me"]]\nANSWER_KIND: relevant\n'
+                "WHY: Last spring puts the trip in the past.\nEXPRESSION_TIP: NONE\n"
+                "UPGRADED_ANSWER: My sister took me climbing last spring. After that, I decided to join her club.\n"
+                "MINIMAL_REWRITE: NONE\nGROUNDED: YES"
+            )
         for quote, replacement in FAKE_FIXES:
             if quote.lower() in answer.lower():
                 original = re.search(re.escape(quote), answer, re.I).group(0)

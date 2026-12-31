@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { answerFacts, hasMarks, reviewNotice, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
+import { answerFacts, answerVersions, hasMarks, reviewNotice, topFix, transcriptSegments, verdictChips } from "../../utils/feedbackView.js";
 import { MarkedText, TranscriptSheet } from "../TranscriptSheet.jsx";
 import { MarkingScreen } from "./MarkingScreen.jsx";
 import { RetakeHistory } from "../RetakeProgress.jsx";
@@ -40,21 +40,23 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children, show
   const { feedback, answer, source } = turn;
   // A partial fix belongs on the card. Wait for the full diff before
   // switching the learner's transcript to Changes.
-  const marks = !partial && hasMarks(feedback);
-  const natural = feedback?.natural_version?.trim();
-  const player = audio?.listening;
-  const playing = player?.text && player.text === speakableText(natural) && player.status !== "pending";
   const [selectedTab, setTab] = useState(null);
   const waiting = pending ? "checking" : partial ? "quick" : null;
-  const tabs = ["Original", ...(marks ? ["Changes"] : []), ...(natural ? ["Natural"] : [])];
+  const marks = !waiting && hasMarks(feedback);
+  const versions = waiting ? {} : answerVersions(feedback);
+  const tabs = ["Original", ...(marks ? ["Changes"] : []), ...Object.keys(versions)];
   const tab = tabs.includes(selectedTab) ? selectedTab : marks ? "Changes" : "Original";
+  const version = versions[tab];
+  const label = tab === "Corrected" ? "the corrected version" : "the natural version";
+  const player = audio?.listening;
+  const playing = version && player?.text === speakableText(version) && player.status !== "pending";
   const fix = topFix(feedback);
   const notice = pending || partial ? null : reviewNotice(feedback);
   const versionNotice = notice && ["already_natural", "not_provided", "withheld"].includes(feedback?.natural_status);
   const tip = feedback?.content_tip || feedback?.tip;
   const segments = tab === "Changes" ? transcriptSegments(answer, feedback) : [];
   const categories = new Set(segments.map(segment => segment.category));
-  const words = countWords(tab === "Natural" ? natural : answer);
+  const words = countWords(answer);
   return (
     <div className="reviewgrid">
       <TranscriptSheet source={source} pending={waiting} onRead={setTab}>
@@ -65,14 +67,14 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children, show
           </>
         )}
         {tabs.length > 1 && (
-          <div className="tabs" role="group" aria-label="Answer view"
+          <div className="tabs" role="group" aria-label="Answer view" data-count={tabs.length}
             style={{ "--tab-count": tabs.length, "--active-tab": tabs.indexOf(tab) }}>
             {tabs.map(name => (
               <button key={name} aria-pressed={name === tab} onClick={() => { audio?.stop(); setTab(name); }}>{name}</button>
             ))}
           </div>
         )}
-        {tabs.length > 1 && (tab === "Original" || (tab === "Natural" && !audio)) && (
+        {tabs.length > 1 && tab === "Original" && (
           <div className="word-count">{words} {words === 1 ? "word" : "words"}</div>
         )}
         {tab === "Changes" && (
@@ -82,27 +84,27 @@ export function ReviewBody({ turn, audio, clip, pending, partial, children, show
             {categories.has("fluency") && <span className="fluency">Fluency</span>}
           </div>
         )}
-        {audio && tab === "Natural" && (
+        {version && (
           <div className="player flex natural-player">
             {playing ? <>
               <span className="hint" role="status">
                 {player.status === "waiting" ? "Waiting to continue…" : player.status === "loading" ? "Loading…" : "Playing"}
                 {player.total > 1 && " · " + player.part + " / " + player.total}
               </span>
-              <button className="sound round" onClick={audio.stop} aria-label="Stop the natural version">
+              <button className="sound round" onClick={audio.stop} aria-label={"Stop " + label}>
                 <Icon name="close" />
               </button>
             </> : <>
-              <small>Natural version</small>
-              <Listen text={natural} onListen={audio.listen} label="the natural version" />
+              <small>{tab === "Corrected" ? "Fixes only" : "Another way to say it"}</small>
+              <Listen text={version} onListen={audio?.listen} label={label} />
             </>}
           </div>
         )}
         <p className="answer-copy" data-view={tab} key={tab}>
-          {tab === "Changes" ? <MarkedText segments={segments} /> : tab === "Natural" ? natural : answer}
+          {tab === "Changes" ? <MarkedText segments={segments} /> : version || answer}
         </p>
         {versionNotice && <p className="version-note" data-testid="review-notice">{notice}</p>}
-        {audio && tab !== "Natural" && clip && (
+        {audio && !version && clip && (
           <div className="player">
             <small>Your recording</small>
             <Recording clip={clip} duration={turn.duration} onPlay={audio.play} label="your recording" />

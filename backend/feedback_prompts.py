@@ -27,10 +27,12 @@ _ADVICE = """WHY: one short sentence about CORRECTION only. Point to a clue in t
 CONTENT_TIP: only for partial, ask for the missing detail. Never supply it.
 EXPRESSION_TIP: one specific suggestion only if useful and CORRECTION and CONTENT_TIP are both NONE."""
 
-_REWRITE = """UPGRADED_ANSWER: Apply all fixes. Then read it aloud, even if CORRECTION is NONE. Look for a roundabout phrase, repeated idea or awkward collocation. How would a friend say that part? Prefer a direct verb to a wordy phrase ("I made the decision to leave" → "I decided to leave"). Keep the rest, including natural fillers.
-Keep who did what, facts, order, times, amounts, frequency, degree, comparisons, uncertainty, negatives, conditions and reasons. Never add ideas.
-If you fixed an error or made a clear spoken improvement, give the full changed reply. Never repeat the original. ALREADY_NATURAL only if error-free and conversational. NONE if unsure. A synonym or contraction alone doesn't count.
-MINIMAL_REWRITE: NONE unless both grammar and style changed. Then give the full reply with just the fixes."""
+_REWRITE = """For every direct or partial answer do two separate checks:
+1. Apply every ERROR_PAIRS fix. These are the only required changes.
+2. Now read the corrected answer aloud. What would you actually say to a friend? Even a grammatical sentence can sound translated or too formal. Find the clearest useful improvement anywhere in the reply. Simplify wordy phrases, repetition or unnatural combinations in place. Leave the rest alone. Example: "He live nearby. We made a decision to meet." → "He lives nearby. We decided to meet."
+Keep who did what, order, times, amounts, frequency, opinions, degree, comparisons, uncertainty, negatives, conditions and reasons. No new details or forced synonyms.
+UPGRADED_ANSWER: full changed reply with both passes applied. Use fixes alone if the rest already sounds natural. Never repeat the original. ALREADY_NATURAL only if error-free and conversational. NONE if unsure.
+MINIMAL_REWRITE: NONE. The app builds this from ERROR_PAIRS."""
 
 _PART1 = """ANSWER_KIND: relevant | off_topic | insufficient | clarification | instruction | system_copy | transcript_uncertain
 Use relevant for both direct and partial."""

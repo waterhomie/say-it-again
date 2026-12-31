@@ -5,10 +5,11 @@ import {
   fetchPracticeOptions,
   healthCheck,
   sendAnswer,
-  sendTelemetryEvent,
+  newSubmissionId,
   startSession,
 } from "../api.js";
 import { DEFAULT_SETTINGS, MEMO_KEY } from "../config/appConfig.js";
+import { useAnswerMetrics } from "./useAnswerMetrics.js";
 import {
   answerFailed,
   answerSending,
@@ -133,34 +134,30 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
   }, [clearPendingSpeech, dispatch, recordingReset, speak, stopCurrentAudio, unlockAudio]);
 
   const submitting = useRef(false);
-  const submitAnswer = useCallback(async (answer, source = "text", duration = null) => {
+  const beginTiming = useAnswerMetrics(state);
+  const submitAnswer = useCallback(async (answer, source = "text", duration = null, retry = null) => {
     const current = stateRef.current;
     const session = current.session;
     const cleaned = String(answer || "").trim();
     if (!cleaned || !session || submitting.current || current.busy === "sending") return;
     submitting.current = true;
     const question = displayQuestion(session);
-    const startedAt = Date.now();
     stopCurrentAudio();
     clearPendingSpeech();
     dispatch(patch({ voiceIssue: "" }));
-    const marking = { id: newTurnId(), question, phase: session.phase, transcript: cleaned, source, duration };
+    const submissionId = retry?.submissionId || newSubmissionId();
+    const marking = { id: newTurnId(), question, phase: session.phase, transcript: cleaned, source, duration, submissionId };
+    const timing = beginTiming(marking, Boolean(retry));
     // The recording can be replayed while Clara is checking, without uploading it again.
     clips.current = current.trainingMode === "practice" && source === "audio"
       ? { id: marking.id, first: getRecording() } : {};
     dispatch(answerSending(marking));
     try {
-      const data = await sendAnswer({ session, answer: cleaned, source, duration }, (feedback, partial) => {
+      const data = await sendAnswer({ session, answer: cleaned, source, duration, submissionId }, (feedback, partial) => {
         const turn = { id: marking.id, question, phase: session.phase, answer: cleaned, source, duration, feedback };
         dispatch(patch({ marking: { ...marking, turn, partial } }));
       });
-      sendTelemetryEvent("answer", {
-        source,
-        phase: session.phase,
-        answerDuration: duration || 0,
-        llm_duration_ms: data.llm_duration_ms || null,
-        total_duration_ms: Date.now() - startedAt,
-      });
+      timing.finish(data);
       const turn = {
         id: marking.id,
         question: data.answered_question ? displayQuestion({ ...session, current_question: data.answered_question }) : question,
@@ -185,24 +182,24 @@ export function useExamController({ state, dispatch, speech, recordingReset, get
       }
     } catch (err) {
       const retryKind = answerRetryKind(err);
-      sendTelemetryEvent("answer-error", { source, phase: session.phase, status: err?.status, kind: retryKind || ERROR_KINDS.GENERIC });
+      timing.fail(retryKind || ERROR_KINDS.GENERIC, err?.status);
       dispatch(answerFailed(
         {
           kind: retryKind || ERROR_KINDS.GENERIC,
           message: friendlyError(err, "Clara couldn't reply."),
         },
-        retryKind ? { answer: cleaned, source, duration } : null,
+        retryKind ? { answer: cleaned, source, duration, submissionId } : null,
       ));
     } finally {
       submitting.current = false;
     }
     // requestReportFor is defined below and stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clearPendingSpeech, dispatch, getRecording, prefetchSpeech, speak, stopCurrentAudio]);
+  }, [beginTiming, clearPendingSpeech, dispatch, getRecording, prefetchSpeech, speak, stopCurrentAudio]);
 
   const retryPending = useCallback(() => {
     const pending = stateRef.current.pendingAnswer;
-    if (pending) void submitAnswer(pending.answer, pending.source, pending.duration);
+    if (pending) void submitAnswer(pending.answer, pending.source, pending.duration, pending);
   }, [submitAnswer]);
 
   const discardPending = useCallback(() => {

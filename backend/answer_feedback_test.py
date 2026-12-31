@@ -40,6 +40,33 @@ class FakeRequest:
 
 
 class AnswerFeedbackTests(unittest.TestCase):
+    def test_verified_fixes_are_available_separately_from_rephrasing(self):
+        def review(rewrite=None, **kwargs):
+            options = dict(answer="My sister walk to work. They are neighbours.", phase="part1", source="text",
+                           duration=None, words_per_minute=None, word_count=8, practice_mode=True, correction=None,
+                           tip=None, natural_version=rewrite, feedback_available=True, kind="relevant",
+                           notes=CoachingNotes(coverage="direct", errors=(("sister walk", "sister walks"),),
+                                               natural_status="shown" if rewrite else "withheld"))
+            return build_answer_feedback(**(options | kwargs))
+
+        fixed = "My sister walks to work. They are neighbours."
+        for rewrite in (fixed, fixed.lower()[:-1], fixed.replace("They are", "They’re")):
+            result = review(rewrite)
+            self.assertEqual(result.corrected_version, fixed)
+            self.assertTrue(result.correction_only)
+            self.assertEqual(result.natural_version, rewrite, "Older clients retain their original field.")
+        spoken = review("My sister goes to work on foot. They’re neighbours.")
+        self.assertEqual(spoken.corrected_version, fixed)
+        self.assertFalse(spoken.correction_only)
+        self.assertEqual(review().corrected_version, fixed)
+        self.assertEqual(review().natural_status, "withheld")
+        self.assertIsNone(review().natural_version)
+        for options in (dict(practice_mode=False), dict(phase="identity"), dict(feedback_available=False),
+                        dict(kind="off_topic"), dict(kind="insufficient"),
+                        dict(notes=CoachingNotes(errors=(("to work", "to school"),))),
+                        dict(answer="My sister walk. My sister walk.")):
+            self.assertIsNone(review(**options).corrected_version)
+
     def test_local_verdict_never_waits_for_discarded_feedback(self):
         for text, source, kind in (
             ("Could you repeat the question?", "text", "clarification"),

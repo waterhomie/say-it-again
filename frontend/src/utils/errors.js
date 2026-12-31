@@ -8,6 +8,7 @@ export const INVALID_ANSWER_MESSAGE = "We couldn't find any words. Try again, or
 export const ERROR_KINDS = {
   MIC: "mic",
   SILENT: "silent",
+  INCOMPLETE_TRANSCRIPT: "incomplete_transcript",
   VOICE: "voice",
   OFFLINE: "offline",
   REPORT: "report",
@@ -35,6 +36,13 @@ export function answerRetryKind(error) {
 export function transcriptionRecovery(error) {
   const message = String(error?.message || "");
   const status = error?.status;
+  if (error?.name === "IncompleteTranscriptError") {
+    return {
+      kind: ERROR_KINDS.INCOMPLETE_TRANSCRIPT,
+      message: "We may have missed part of your answer. Your recording is still here.",
+      retryAudio: true,
+    };
+  }
   if (/clearly silent recording/i.test(message)) {
     return { kind: ERROR_KINDS.SILENT, message: "We couldn't hear anything.", retryAudio: false };
   }
