@@ -6,6 +6,8 @@ import re
 import threading
 import time
 
+from .core import config
+from .core.scheduler import Busy, provider_jobs
 from .core.config import (
     API_KEY,
     BASE_URL,
@@ -21,25 +23,46 @@ logger = logging.getLogger("uvicorn.error")
 
 
 _CLIENT = None
+_STT_CLIENT = None
 _CLIENT_LOCK = threading.Lock()
 
 
-def get_client():
-    """Return a process-wide OpenAI-compatible client.
+def _new_client(key, base):
+    import httpx
+    from openai import OpenAI
 
-    V4: the client is created once and reused so HTTP connections are pooled
-    (previously a new client was built for every call). Configuration, model and
-    retry policy can be scoped to a call without modifying the shared client.
-    """
-    global _CLIENT
+    # Keep a bounded set of connections across a learner's typing or speaking
+    # pause. The HTTP transport closes stale sockets. No background requests.
+    slots = config.AI_MAX_CONCURRENCY
+    limits = httpx.Limits(max_connections=slots, max_keepalive_connections=slots, keepalive_expiry=60)
+    transport = httpx.Client(limits=limits, follow_redirects=True)
+    try:
+        client = OpenAI(api_key=key, base_url=base, http_client=transport)
+        # Resolve lazy SDK modules before parallel calls can race their imports.
+        _ = client.chat.completions, client.audio.transcriptions, client.audio.speech
+    except Exception:
+        transport.close()
+        raise
+    return client
+
+
+def get_client(*, transcription: bool = False):
+    """Pool connections per channel. A partial override must never mix credentials."""
+    global _CLIENT, _STT_CLIENT
+    if transcription and (config.STT_API_KEY or config.STT_BASE_URL):
+        if not config.remote_stt_configured():
+            raise RuntimeError("Incomplete speech provider configuration.")
+        if _STT_CLIENT is None:
+            with _CLIENT_LOCK:
+                if _STT_CLIENT is None:
+                    _STT_CLIENT = _new_client(config.STT_API_KEY, config.STT_BASE_URL)
+        return _STT_CLIENT
     if not API_KEY:
         raise RuntimeError("Missing API_KEY environment variable.")
     if _CLIENT is None:
         with _CLIENT_LOCK:
             if _CLIENT is None:
-                from openai import OpenAI
-
-                _CLIENT = OpenAI(api_key=API_KEY, base_url=BASE_URL)
+                _CLIENT = _new_client(API_KEY, BASE_URL)
     return _CLIENT
 
 
@@ -47,6 +70,7 @@ def get_client():
 OPERATION_TIMEOUTS = {
     "feedback": 60, "part3_followup": 20, "question_rephrase": 20, "retake": 45,
     "report": 50,
+    "coach_turn": 10, "coach_help": 10, "coach_note": 18,
 }
 
 
@@ -108,30 +132,13 @@ def call_model(
 ) -> str:
     started_at = time.perf_counter()
     try:
-        client = get_client()
-        timeout = LLM_TIMEOUT_SECONDS
-        if operation in OPERATION_TIMEOUTS:
-            limit = OPERATION_TIMEOUTS[operation]
-            timeout = min(timeout, limit) if timeout > 0 else limit
-            # Retrying here can outlive the user's request. Use a per-call
-            # client view so speech and transcription are unchanged.
-            client = client.with_options(max_retries=0)
-        options = {"timeout": timeout} if timeout > 0 else {}
-        create = client.chat.completions.create
-        if operation == "feedback" and on_prefix is not None:
-            deadline = started_at + timeout
-            try:
-                stream = create(model=MODEL, messages=messages, stream=True, **options)
-            except Exception as exc:
-                remaining = deadline - time.perf_counter()
-                if remaining <= 0 or not _stream_unsupported(exc):
-                    raise
-                logger.info("Feedback streaming unsupported, using standard completion")
-                result = create(model=MODEL, messages=messages, timeout=remaining).choices[0].message.content.strip()
-            else:
-                result = _read_feedback(stream, on_prefix, deadline)
-        else:
-            result = create(model=MODEL, messages=messages, **options).choices[0].message.content.strip()
+        limit = OPERATION_TIMEOUTS.get(operation, 60)
+        timeout = min(LLM_TIMEOUT_SECONDS, limit) if LLM_TIMEOUT_SECONDS > 0 else limit
+        result = provider_jobs.run(
+            operation,
+            lambda remaining: _complete(messages, operation, on_prefix, remaining),
+            timeout,
+        )
     except Exception as exc:
         duration_ms = int((time.perf_counter() - started_at) * 1000)
         logger.warning(
@@ -140,7 +147,26 @@ def call_model(
             duration_ms,
             type(exc).__name__,
         )
+        busy = Busy.from_provider(exc)
+        if busy is not None:
+            raise busy from None
         raise
     duration_ms = int((time.perf_counter() - started_at) * 1000)
     logger.info("LLM call completed: operation=%s duration_ms=%s", operation, duration_ms)
     return result
+
+
+def _complete(messages, operation, on_prefix, timeout):
+    deadline = time.perf_counter() + timeout
+    create = get_client().with_options(max_retries=0).chat.completions.create
+    if operation == "feedback" and on_prefix is not None:
+        try:
+            stream = create(model=MODEL, messages=messages, stream=True, timeout=timeout)
+        except Exception as exc:
+            timeout = deadline - time.perf_counter()
+            if timeout <= 0 or not _stream_unsupported(exc):
+                raise
+            logger.info("Feedback streaming unsupported, using standard completion")
+        else:
+            return _read_feedback(stream, on_prefix, deadline)
+    return create(model=MODEL, messages=messages, timeout=timeout).choices[0].message.content.strip()

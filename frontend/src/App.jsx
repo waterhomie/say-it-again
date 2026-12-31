@@ -8,9 +8,10 @@ import {
   useMediaQuery,
   useOnlineStatus,
   usePrepCountdown,
+  useVisibleViewport,
 } from "./hooks/useBrowserEffects.js";
 import { useExamController } from "./hooks/useExamController.js";
-import { useReviewSwipe } from "./hooks/useReviewSwipe.js";
+import { useReviewHistory } from "./hooks/useReviewHistory.js";
 import { useSessionSnapshot } from "./hooks/useSessionSnapshot.js";
 import { useSpeechPlayback } from "./hooks/useSpeechPlayback.js";
 import { cueCardShown, patch, restored, setError } from "./state/actions.js";
@@ -20,7 +21,8 @@ import { ErrorCard, VoiceBanner } from "./components/ErrorCard.jsx";
 import { EndSheet, SettingsSheet, TypeSheet } from "./components/Sheets.jsx";
 import { CallScreen } from "./components/screens/CallScreen.jsx";
 import { ExamScreen } from "./components/screens/ExamScreen.jsx";
-import { HomeScreen } from "./components/screens/HomeScreen.jsx";
+import { HomeHub } from "./components/HomeHub.jsx";
+import { useCoachMode } from "./coach/useCoachMode.js";
 import { SessionWorkspace } from "./components/SessionWorkspace.jsx";
 import { RecapScreen } from "./components/screens/RecapScreen.jsx";
 import { ReadOnlyReviewSheet } from "./components/screens/ReviewScreen.jsx";
@@ -29,7 +31,7 @@ import { parseReport } from "./utils/reportView.js";
 import { getPageEnvironment } from "./utils/runtimeDiagnostics.js";
 import { ERROR_KINDS } from "./utils/errors.js";
 import { buildSessionSnapshot, clearSavedSession, hasSavedWork, saveSessionSnapshot } from "./utils/sessionStorage.js";
-import { displayQuestion, isSessionComplete, reviewHistoryFor, progressReviewDisabled, reviewableTurnsForProgress } from "./utils/sessionView.js";
+import { displayQuestion, isSessionComplete } from "./utils/sessionView.js";
 import { endSessionPlan } from "./utils/endSession.js";
 
 const SESSION_SCREENS = new Set([SCREENS.EXAM, SCREENS.MARKING, SCREENS.REVIEW, SCREENS.RETAKE]);
@@ -37,8 +39,6 @@ const SESSION_SCREENS = new Set([SCREENS.EXAM, SCREENS.MARKING, SCREENS.REVIEW, 
 export default function App() {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const [memo, setMemo] = useState(() => loadMemo(MEMO_KEY));
-  const [reviewSelection, setReviewSelection] = useState(null);
-  const dismissReview = useRef(null);
   const [resume, setResume] = useSessionSnapshot(state);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const online = useOnlineStatus();
@@ -48,11 +48,14 @@ export default function App() {
   const controllerRef = useRef(null);
 
   useFrontendErrorTelemetry();
+  useVisibleViewport();
 
   const speech = useSpeechPlayback({
     audioEnabled: state.audioEnabled,
     onErrorChange: useCallback((message) => dispatch(patch({ voiceIssue: message || "" })), []),
   });
+
+  const coach = useCoachMode(speech.stopCurrentAudio, trainingMode => dispatch(patch({ trainingMode })));
 
   const onTranscribed = useCallback(async (text, duration) => {
     if (state.retake && !state.retake.text) {
@@ -90,17 +93,12 @@ export default function App() {
     if (state.screen === SCREENS.HOME) setMemo(loadMemo(MEMO_KEY));
   }, [state.screen]);
 
+  const examsLoaded = useRef(false);
   useEffect(() => {
-    setReviewSelection(null);
-  }, [desktop, state.screen, state.session?.phase, state.session?.session_id]);
-
-
-  // Load health + practice options once.
-  useEffect(() => {
+    if (coach.open || examsLoaded.current) return;
+    examsLoaded.current = true;
     void controller.loadBackendStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  }, [coach.open, controller.loadBackendStatus]);
 
   // Offline: auto-retry the saved answer when the connection comes back.
   useEffect(() => {
@@ -138,10 +136,10 @@ export default function App() {
   }, [closeSheet, controller, state.retake]);
 
   const inExam = SESSION_SCREENS.has(state.screen) && Boolean(state.session);
-  const offset = reviewSelection?.offset ?? 0;
+  const { swipe, progress, review } = useReviewHistory(state, recorder, desktop);
   useHoldToTalk({
     enabled: desktop && state.screen === SCREENS.EXAM && inExam && (!isSessionComplete(state.session) || Boolean(state.retake))
-      && !offset && !state.sheet && !state.error && state.busy !== "sending",
+      && !review && !state.sheet && !state.error && state.busy !== "sending",
     onPress: () => {
       if (!recorder.starting && !recorder.recording && !recorder.transcribing) {
         if (!state.retake && state.session?.phase === "part2_long") dispatch(patch({ part2Started: true, prepEndsAt: null }));
@@ -155,22 +153,6 @@ export default function App() {
 
   const complete = isSessionComplete(state.session);
   const endPlan = endSessionPlan(state.trainingMode, state.session);
-  const reviewableTurns = reviewableTurnsForProgress(state);
-  const reviewDisabled = progressReviewDisabled({ recording: recorder.starting || recorder.recording, transcribing: recorder.transcribing, busy: state.busy, retake: state.retake, marking: state.marking });
-  // History is read-only. Keep the live question and its editor mounted underneath.
-  const reviews = state.screen === SCREENS.EXAM && !state.retake ? reviewHistoryFor(state, reviewableTurns) : [];
-  const selected = offset > 0 ? reviews.at(-offset) : null;
-  const allowSwipe = reviews.length > 0 && !reviewDisabled && !state.error && (!state.sheet || state.sheet === "type");
-  const stepReview = useCallback(step => {
-    const next = desktop && step < 0 ? 0 : offset + step;
-    if (next === 0) dismissReview.current?.();
-    else if (next > 0 && next <= reviews.length) setReviewSelection({ offset: next, step });
-  }, [desktop, offset, reviews.length]);
-  const swipe = useReviewSwipe(allowSwipe, stepReview, desktop);
-  const history = selected ? (
-    <ReadOnlyReviewSheet key={selected.turns[0].id} {...selected} dismissRef={dismissReview}
-      desktop={desktop} swipe={swipe} step={reviewSelection?.step} onClose={() => setReviewSelection(null)} />
-  ) : null;
 
   const goHome = useCallback(() => {
     if (state.session && (!state.report || parseReport(state.report).statisticsOnly)) {
@@ -201,7 +183,7 @@ export default function App() {
       onSend={sendTyped}
       onClose={closeSheet}
       inline={desktop}
-      reviewing={desktop && Boolean(selected)}
+      reviewing={Boolean(review)}
       swipe={swipe}
     />
   ) : null;
@@ -225,14 +207,7 @@ export default function App() {
       onCueCardShown={onCueCardShown}
       onCancelRetake={controller.cancelRetake}
       swipe={desktop ? undefined : swipe}
-      reviewableTurns={reviewableTurns}
-      reviewDisabled={reviewDisabled}
-      onSelectTurn={(position) => {
-        if (!reviewDisabled && reviewableTurns[position]) {
-          const index = reviews.findIndex(item => item.turns === reviewableTurns[position]);
-          if (index >= 0) setReviewSelection({ offset: reviews.length - index });
-        }
-      }}
+      {...progress}
     />
   );
 
@@ -250,8 +225,8 @@ export default function App() {
   let content;
   if (state.screen === SCREENS.HOME || (!state.session && state.screen !== SCREENS.CALL)) {
     content = (
-      <HomeScreen
-        desktop={desktop}
+      <HomeHub
+        coach={coach}
         state={state}
         memo={memo}
         resume={resume}
@@ -269,8 +244,17 @@ export default function App() {
         onOpenSettings={() => openSheet("settings")}
       />
     );
+    if (coach.open) return <div className="coach-space">{content}</div>;
   } else if (state.screen === SCREENS.CALL) {
-    content = <CallScreen desktop={desktop} state={state} onCall={controller.startCall} onBack={() => showSetup(SCREENS.HOME)} />;
+    content = (
+      <CallScreen
+        desktop={desktop}
+        state={state}
+        onCall={controller.startCall}
+        onBack={() => showSetup(SCREENS.HOME)}
+        onVoiceChange={(audioEnabled) => dispatch(patch({ audioEnabled }))}
+      />
+    );
   } else if (state.screen === SCREENS.RECAP) {
     content = (
       <RecapScreen
@@ -289,7 +273,7 @@ export default function App() {
       <SessionWorkspace
         voiceNotice={voiceNotice}
         state={state} desktop={desktop} exam={exam} editor={typeEditor} swipe={swipe} complete={complete}
-        controller={controller} reviewDisabled={reviewDisabled}
+        controller={controller} reviewDisabled={progress.reviewDisabled}
         onEnd={() => openSheet("end")}
       />
     );
@@ -301,7 +285,7 @@ export default function App() {
     <div className={`app${desktop ? " is-desktop" : ""}`}>
       {content}
 
-      {history}
+      {review && <ReadOnlyReviewSheet {...review} />}
 
       {showErrorCard ? (
         <ErrorCard

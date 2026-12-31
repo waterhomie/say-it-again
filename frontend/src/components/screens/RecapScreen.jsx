@@ -3,6 +3,7 @@ import { REPORT_TIMEOUT_MS } from "../../api.js";
 import { topFix } from "../../utils/feedbackView.js";
 import { parseReport } from "../../utils/reportView.js";
 import { countWords, questionsFor } from "../../utils/sessionView.js";
+import { Logo } from "../CoachLayout.jsx";
 import { Icon } from "../ui.jsx";
 import { RetakeRecap } from "../RetakeProgress.jsx";
 import { retakeProgress } from "../../utils/retakeProgress.js";
@@ -24,7 +25,7 @@ function SessionTrend({ turns, evidence }) {
   }
   return (
     <section className="recap-block session-trend" aria-label="This session">
-      <p className="kicker">THIS SESSION</p>
+      <h2>This session</h2>
       {summary ? <p className="hint">{summary}</p> : null}
       {questions.length > 1 || !evidence ? (
         <div className="trend-groups">
@@ -34,8 +35,10 @@ function SessionTrend({ turns, evidence }) {
               <div className="trend">
                 {items.map(({ index, words }) => (
                   <div className="trend-col" key={index}>
-                    <span className="trend-bar" style={{ height: `${Math.max(8, (words / max) * 64)}px` }} />
                     <b>Q{index}</b>
+                    <span className="word-track" aria-hidden="true">
+                      <span className="trend-bar" style={{ width: `${words / max * 100}%` }} />
+                    </span>
                     <small>{words}</small>
                   </div>
                 ))}
@@ -72,7 +75,7 @@ function RecapLoading({ mock, startedAt }) {
   const elapsed = Math.max(0, Math.floor((now - (startedAt ?? now)) / 1000));
   return (
     <section className="recap-hero ink">
-      <p className="kicker">{mock ? "Mock report" : "Practice recap"}</p>
+      <p className="kicker"><Icon name="clock" size={17} />{mock ? "Mock report" : "Practice recap"}</p>
       <h1 className="serif" role="status">Clara is writing your {mock ? "report" : "recap"}…</h1>
       <p className="hint" role="timer">{elapsed}s elapsed · Up to {REPORT_TIMEOUT_MS / 1000}s</p>
       <p className="hint">You can go home while you wait. Keep this tab open.</p>
@@ -90,13 +93,96 @@ function FirstAnswerFixes({ turns }) {
   if (!fixes.length) return null;
   return (
     <section className="recap-block first-fixes" aria-label="First answer fixes">
-      <p className="kicker">From your first answers</p>
+      <h2>From your first answers</h2>
       {fixes.map(({ id, part, index, fix }) => (
         <div key={id}>
           <b className="hint">{part} · Q{index}</b>
           <p className="serif">{fix.from} → <strong>{fix.to}</strong></p>
         </div>
       ))}
+    </section>
+  );
+}
+
+function RecapPage({ desktop, testId, actions, children }) {
+  return (
+    <main className={"screen paper recap" + (desktop ? " recap-desktop" : "")} data-testid={testId}>
+      {desktop && (
+        <header className="recap-head">
+          <div><Logo /><div className="cta">{actions}</div></div>
+        </header>
+      )}
+      <div className="paper-scroll recap-scroll">{children}</div>
+      {!desktop && <footer className="cta">{actions}</footer>}
+    </main>
+  );
+}
+
+function ReportIntro({ mock, parsed }) {
+  const estimate = parsed.ok && parsed.band;
+  return (
+    <section className={"recap-hero ink" + (mock ? " mock-report" : "")}>
+      <div className="recap-focus">
+        <p className="kicker"><Icon name="target" size={17} />{mock ? "Mock report · Next step" : "Practice recap · Today’s focus"}</p>
+        <h1>{parsed.oneThing || "Review this session’s feedback."}</h1>
+      </div>
+      {estimate && (
+        <section className="band" aria-label="Band estimate">
+          <p className="kicker">Rough band estimate</p>
+          <p>{estimate}</p>
+          <p className="disclaimer">Practice feedback only. Not an official IELTS score.</p>
+        </section>
+      )}
+    </section>
+  );
+}
+
+function Skills({ criteria }) {
+  return (
+    <section className="recap-block skill-breakdown" aria-label="Four criteria">
+      <h2>Skill breakdown</h2>
+      <div className="criteria">
+        {criteria.map((criterion) => (
+          <article key={criterion.key} className={`criterion${criterion.muted ? " is-muted" : ""}`}>
+            <h3>{criterion.title}</h3>
+            <p>{criterion.comment || "Not enough evidence yet."}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Examples({ examples, onListen }) {
+  if (!examples.length) return null;
+  return (
+    <section className="recap-block examples" aria-label="Corrected examples">
+      <h2>Corrected examples</h2>
+      {examples.map(({ original, better }, i) => (
+        <div className="recap-example" key={i}>
+          <p className="hint">Original</p>
+          <p className="serif">{original}</p>
+          <p className="hint">Natural version</p>
+          <div className="more-row">
+            <p className="serif">{better}</p>
+            <button className="spk" type="button" onClick={() => onListen(better)} aria-label={`Listen to example ${i + 1}`}>
+              <Icon name="speaker" />
+            </button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ReportList({ title, items }) {
+  if (!items.length) return null;
+  return (
+    <section className="recap-block" aria-label={title}>
+      <h2>{title}</h2>
+      <ol className="tasks">
+        {items.map((item, i) => <li key={i}>{item}</li>)}
+      </ol>
     </section>
   );
 }
@@ -110,174 +196,122 @@ export function RecapScreen({ state, startedAt, voiceNotice, desktop = false, on
     return [...new Set(fromTurns)].filter((phrase) => !examples.has(phrase)).slice(0, 6);
   }, [parsed.examples, turns]);
 
-  const layout = desktop ? " recap-desktop" : "";
   const progress = useMemo(() => retakeProgress(turns, state.trainingMode), [turns, state.trainingMode]);
   const retakes = <RetakeRecap key="retakes" progress={progress} />;
 
+  const mock = state.trainingMode === "mock";
+  const trend = <SessionTrend turns={turns} evidence={parsed.evidence} />;
+  // Sparse reviews have no examples below Skills. Use that space for evidence.
+  const shortReview = desktop && !parsed.problems.length && !parsed.examples.length;
+
   if (reportStatus === "loading") {
-    const mock = state.trainingMode === "mock";
     return (
-      <main className={"screen paper recap" + layout} data-testid="recap-loading">
-        <div className="paper-scroll recap-scroll">
-          <RecapLoading mock={mock} startedAt={startedAt} />
-          {retakes}
-          <SessionTrend turns={turns} />
-          {!mock && <FirstAnswerFixes turns={turns} />}
-        </div>
-        <footer className="cta">
-          <button className="btn ghost" type="button" onClick={onDownload}>Save answers</button>
-          <button className="btn main" type="button" onClick={onHome} data-testid="recap-home">Home</button>
-        </footer>
-      </main>
+      <RecapPage desktop={desktop} testId="recap-loading" actions={<>
+        <button className="btn ghost" type="button" onClick={onDownload}>Save answers</button>
+        <button className="btn main" type="button" onClick={onHome} data-testid="recap-home">Home</button>
+      </>}>
+        <RecapLoading mock={mock} startedAt={startedAt} />
+        {!mock && <FirstAnswerFixes turns={turns} />}
+        {retakes}
+        {trend}
+      </RecapPage>
     );
   }
 
   if (!report) {
     return (
-      <main className={"screen paper recap" + layout} data-testid="recap-failed">
-        <div className="paper-scroll recap-scroll">
-          <section className="recap-hero ink">
-            <h1 className="serif">We couldn't make your recap.</h1>
-            <p className="hint">Your answers are still saved on this device.</p>
-          </section>
-          {retakes}
-          <SessionTrend turns={turns} />
-          {state.trainingMode === "practice" && <FirstAnswerFixes turns={turns} />}
-        </div>
-        <footer className="cta">
-          <button className="btn ghost" type="button" onClick={onHome}>Home</button>
-          <button className="btn main" type="button" onClick={onRetry}>Try again</button>
-        </footer>
-      </main>
+      <RecapPage desktop={desktop} testId="recap-failed" actions={<>
+        <button className="btn ghost" type="button" onClick={onHome}>Home</button>
+        <button className="btn main" type="button" onClick={onRetry}>Try again</button>
+      </>}>
+        <section className="recap-hero ink">
+          <p className="kicker">{mock ? "Mock report" : "Practice recap"}</p>
+          <h1 className="serif" role="status">We couldn’t finish your {mock ? "report" : "recap"}.</h1>
+          <p className="hint">Your answers are still here. Download a copy before closing this tab.</p>
+          <button className="btn save-answers" type="button" onClick={onDownload} data-testid="download-answers">
+            <Icon name="download" size={18} />Save answers
+          </button>
+        </section>
+        {!mock && <FirstAnswerFixes turns={turns} />}
+        {retakes}
+        {trend}
+      </RecapPage>
     );
   }
 
   if (parsed.statisticsOnly) {
     return (
-      <main className={"screen paper recap" + layout} data-testid="recap-statistics">
-        <div className="paper-scroll recap-scroll">
-          <section className="recap-hero ink">
-            <p className="kicker">SESSION STATISTICS</p>
-            <h1 className="serif">Your answers are here.</h1>
-          </section>
-          {retakes}
-          <SessionTrend turns={turns} evidence={parsed.evidence} />
-          {state.trainingMode === "practice" && <FirstAnswerFixes turns={turns} />}
-          <section className="recap-block">
-            <p role="status">{reportStatus === "failed" ? "The retry failed. " : ""}
-              Assessment is unavailable. No score was generated.</p>
-            <button className="btn main" type="button" onClick={onRetry} data-testid="retry-assessment">
-              Retry assessment
-            </button>
-          </section>
-        </div>
-        <footer className="cta">
-          <button className="btn ghost" type="button" onClick={onDownload}>Save</button>
-          <button className="btn main" type="button" onClick={onHome}>Home</button>
-        </footer>
-      </main>
+      <RecapPage desktop={desktop} testId="recap-statistics" actions={<>
+        <button className="btn ghost" type="button" onClick={onDownload}>Save</button>
+        <button className="btn main" type="button" onClick={onHome}>Home</button>
+      </>}>
+        <section className="recap-hero ink">
+          <p className="kicker">Session statistics</p>
+          <h1 className="serif">Your answers are here.</h1>
+        </section>
+        <section className="recap-block assessment-retry">
+          <p role="status">{reportStatus === "failed" ? "The retry failed. " : ""}
+            Assessment is unavailable. No score was generated.</p>
+          <button className="btn main" type="button" onClick={onRetry} data-testid="retry-assessment">
+            Retry assessment
+          </button>
+        </section>
+        {!mock && <FirstAnswerFixes turns={turns} />}
+        {retakes}
+        {trend}
+      </RecapPage>
     );
   }
 
   return (
-    <main className={"screen paper recap" + layout} data-testid="recap-screen">
-      <div className="paper-scroll recap-scroll">
-        {voiceNotice}
-        <section className="recap-hero ink">
-          <p className="kicker">{state.trainingMode === "mock" ? "MOCK REPORT" : "PRACTICE RECAP"} · NEXT PRACTICE</p>
-          <h1 className="serif">{parsed.oneThing || "Review this session’s feedback."}</h1>
-        </section>
-
-        {retakes}
-        {parsed.ok ? (
-          <>
-            <section className="criteria" aria-label="Four criteria">
-              {parsed.criteria.map((criterion) => (
-                <article key={criterion.key} className={`criterion${criterion.muted ? " is-muted" : ""}`}>
-                  <b>{criterion.title}</b>
-                  <p>{criterion.comment || "Not enough evidence yet."}</p>
-                </article>
-              ))}
-            </section>
-
-            <SessionTrend turns={turns} evidence={parsed.evidence} />
-
-            {parsed.problems.length ? (
-              <section className="recap-block" aria-label="Answer feedback">
-                <p className="kicker">ANSWER FEEDBACK</p>
-                <ol className="tasks">
-                  {parsed.problems.map((problem, i) => <li key={i}>{problem}</li>)}
-                </ol>
-              </section>
-            ) : null}
-
-            {parsed.examples.length ? (
-              <section className="recap-block" aria-label="Corrected examples">
-                <p className="kicker">CORRECTED EXAMPLES</p>
-                {parsed.examples.map(({ original, better }, i) => (
-                  <div className="recap-example" key={i}>
-                    <p className="hint">Original</p>
-                    <p className="serif">{original}</p>
-                    <p className="hint">Natural version</p>
-                    <div className="more-row">
-                      <p className="serif">{better}</p>
-                      <button className="spk" type="button" onClick={() => onListen(better)} aria-label={`Listen to example ${i + 1}`}>
-                        <Icon name="speaker" size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </section>
-            ) : null}
-
-            {phrases.length ? (
+    <RecapPage desktop={desktop} testId="recap-screen" actions={<>
+      <span className="save-hint" id="save-hint">Starting again clears this {mock ? "report" : "recap"}.</span>
+      <button className="btn ghost" type="button" onClick={onDownload} aria-label="Save copy of this session">
+        <Icon name="download" size={16} />
+        Save copy
+      </button>
+      <button className="btn main" type="button" onClick={onHome} aria-describedby="save-hint" data-testid="practise-again">
+        Practise again
+      </button>
+    </>}>
+      {voiceNotice}
+      <ReportIntro mock={mock} parsed={parsed} />
+      {parsed.ok ? (
+        <div className="report-columns">
+          <div className="report-column">
+            <Skills criteria={parsed.criteria} />
+            <ReportList title="Answer feedback" items={parsed.problems} />
+            <Examples examples={parsed.examples} onListen={onListen} />
+            {shortReview && trend}
+          </div>
+          <div className="report-column">
+            <ReportList title="Next time" items={parsed.tasks} />
+            {phrases.length > 0 && (
               <section className="recap-block" aria-label="Phrases to keep">
-                <p className="kicker">PHRASES TO KEEP</p>
+                <h2>Phrases to keep</h2>
                 <ul className="phrases">
                   {phrases.map((phrase) => (
                     <li key={phrase}>
                       <span className="serif">{phrase}</span>
                       <button className="spk" type="button" onClick={() => onListen(phrase)} aria-label={`Listen: ${phrase}`}>
-                        <Icon name="speaker" size={16} />
+                        <Icon name="speaker" />
                       </button>
                     </li>
                   ))}
                 </ul>
               </section>
-            ) : null}
-
-            {parsed.tasks.length ? (
-              <section className="recap-block" aria-label="Next time">
-                <p className="kicker">NEXT TIME</p>
-                <ol className="tasks">
-                  {parsed.tasks.map((task, i) => <li key={i}>{task}</li>)}
-                </ol>
-              </section>
-            ) : null}
-
-            {parsed.band ? (
-              <section className="recap-block band" aria-label="Band estimate">
-                <p className="kicker">ROUGH BAND ESTIMATE</p>
-                <p>{parsed.band}</p>
-              </section>
-            ) : null}
-          </>
-        ) : (
+            )}
+            {retakes}
+            {!shortReview && trend}
+          </div>
+        </div>
+      ) : (
+        <>
+          {retakes}
           <pre className="raw-report">{report}</pre>
-        )}
-
-        <p className="disclaimer">Practice feedback only. Not an official IELTS score.</p>
-      </div>
-
-      <footer className="cta">
-        <button className="btn ghost" type="button" onClick={onDownload} aria-label="Download record">
-          <Icon name="download" size={16} />
-          Save
-        </button>
-        <button className="btn main" type="button" onClick={onHome} data-testid="practise-again">
-          Practise again
-        </button>
-      </footer>
-    </main>
+        </>
+      )}
+      {!(parsed.ok && parsed.band) && <p className="disclaimer">Practice feedback only. Not an official IELTS score.</p>}
+    </RecapPage>
   );
 }

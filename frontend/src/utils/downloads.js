@@ -93,6 +93,11 @@ export function buildPracticeRecordText(session, report, turns = []) {
         "",
       );
     });
+  } else if (turns.length) {
+    // A restored recap may have visible responses but no assessment payload.
+    // Include these as a separate copy, without changing the candidate count.
+    lines.push("Responses from the review screen");
+    for (const turn of turns) lines.push(`Q: ${turn.question || "N/A"}`, `A: ${turn.answer || ""}`, "");
   } else {
     lines.push("No candidate answers saved yet.");
   }

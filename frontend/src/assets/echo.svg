@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="65 -23 487 344" fill="none">
+  <defs>
+    <!-- The two sweeping tails of the quotation marks, enlarged. -->
+    <path id="tail" d="M113 226c60-55 78-83 84-108-38-9-54-34-54-61a70 70 0 0 1 140 2c0 60-54 122-170 167Z"/>
+    <g id="outline" stroke="white" stroke-width="1.25">
+      <use href="#tail"/>
+      <use href="#tail" transform="translate(18 -11)"/>
+      <use href="#tail" transform="translate(36 -22)"/>
+      <use href="#tail" transform="translate(54 -33)"/>
+      <use href="#tail" transform="translate(72 -44)"/>
+    </g>
+  </defs>
+  <g transform="translate(-28 54) rotate(-10 260 125)">
+    <use href="#outline"/>
+    <use href="#outline" transform="translate(215 24)"/>
+    <use href="#tail" fill="white" fill-opacity=".24" transform="translate(215 24)"/>
+  </g>
+</svg>

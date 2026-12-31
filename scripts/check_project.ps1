@@ -50,6 +50,10 @@ $requiredStructureFiles = @(
     ".\backend\answer_feedback_service.py",
     ".\backend\app.py",
     ".\backend\core\config.py",
+    ".\backend\core\scheduler.py",
+    ".\backend\core\overload.py",
+    ".\backend\concurrency_test.py",
+    ".\backend\concurrency_benchmark.py",
     ".\backend\core\payload_limits.py",
     ".\backend\core\rate_limit.py",
     ".\backend\engine.py",
@@ -242,7 +246,16 @@ foreach ($serviceFile in $backendServiceFiles) {
 
 Invoke-ProjectNative $python -m py_compile `
     .\backend\ai_provider.py `
+    .\backend\coach_schemas.py `
+    .\backend\coach_service.py `
+    .\backend\coach_prompts.py `
+    .\backend\coach_evidence.py `
+    .\backend\routes\coach.py `
     .\backend\core\config.py `
+    .\backend\core\scheduler.py `
+    .\backend\core\overload.py `
+    .\backend\concurrency_test.py `
+    .\backend\concurrency_benchmark.py `
     .\backend\core\payload_limits.py `
     .\backend\core\rate_limit.py `
     .\backend\audio_services.py `
@@ -311,7 +324,7 @@ Invoke-ProjectNative $python .\validate_question_bank.py
 Invoke-ProjectNative $python -m backend.answer_feedback_test
 Invoke-ProjectNative $python -m unittest backend.coaching_quality_test backend.feedback_corrections_test backend.natural_version_test backend.meaning_check_test
 Invoke-ProjectNative $python -m unittest backend.feedback_quality_test backend.quick_check_test backend.audio_reliability_test backend.recap_prompt_test
-Invoke-ProjectNative $python -m unittest backend.feedback_stream_test
+Invoke-ProjectNative $python -m unittest backend.feedback_stream_test backend.coach_test backend.concurrency_test
 Invoke-ProjectNative $python -m backend.smoke_test
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\check_deploy_config.ps1
 

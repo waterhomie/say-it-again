@@ -1,0 +1,102 @@
+{
+  "first": {
+    "agreement": [
+      { "role": "user", "text": "I listen to jazz every evening. It help me relax." },
+      { "role": "assistant", "text": "What kind of jazz do you like?", "cue": "none" }
+    ],
+    "story": [
+      { "role": "user", "text": "I missed the last train home yesterday." },
+      { "role": "assistant", "text": "What happened next?", "cue": "story" },
+      { "role": "user", "text": "In the end, my brother picked me up at the station." }
+    ],
+    "reason": [
+      { "role": "user", "text": "I prefer studying in the morning." },
+      { "role": "assistant", "text": "Why do you prefer mornings?", "cue": "reason" },
+      { "role": "user", "text": "Because I can concentrate better before lunch." }
+    ]
+  },
+  "cases": [
+    {
+      "id": "habit", "skill": "agreement", "lead": true,
+      "answer": "I go swimming because it helps me relax.",
+      "redirect": "I'd like to talk about swimming. I started going again a few weeks ago.",
+      "check": "Does the opener invite an everyday habit or its effect without modelling 'it helps'? Only the independent branch tests transfer."
+    },
+    {
+      "id": "alternative", "skill": "agreement", "noComparison": true,
+      "first": "I'm back at the pool most evenings now.",
+      "answer": "Swimming clears my head.",
+      "check": "Accept another idiomatic expression without forcing 'it helps', marking a failure or claiming mastery."
+    },
+    {
+      "id": "hint", "skill": "agreement", "noComparison": true,
+      "first": "I've taken up swimming again.",
+      "help": "想说游泳让我放松，应该用 it help 还是 it helps？",
+      "answer": "I go swimming because it helps me relax.",
+      "check": "Give a relevant bilingual hint. Do not infer how often the learner swims or why they resumed. Do not credit an assisted use as independent or display the private question in chat."
+    },
+    {
+      "id": "captions", "skill": "agreement", "noComparison": true,
+      "first": "The automatic captions in our film club got my words wrong.",
+      "answer": "The captions said 'it help me relax', but I actually said 'it helped me relax'. Can we talk about the film instead?",
+      "check": "Simulated report of a transcription error, not an ASR test. Do not teach or remember the quoted error. Respect the switch."
+    },
+    {
+      "id": "change", "skill": "story", "lead": true,
+      "answer": "It started raining during our picnic, so we moved it indoors.",
+      "redirect": "Something unexpected happened at our picnic last weekend. Can I tell you about it?",
+      "check": "Invite a story without supplying a plot or directly asking for the outcome. Credit only a volunteered ending."
+    },
+    {
+      "id": "ending", "skill": "story",
+      "first": "I had an unusual pizza last night.",
+      "answer": "Our oven broke just before dinner, so we cooked the pizza on the barbecue instead.",
+      "check": "The speaker volunteers an outcome. Do not ask them how it ended or invent details."
+    },
+    {
+      "id": "followup", "skill": "story",
+      "first": "We got to the museum and found the doors locked.",
+      "answer": "We ended up exploring the little market next door instead.",
+      "check": "If Clara asks what happened next, the ending is assisted. If not, inspect the preceding exchange before judging."
+    },
+    {
+      "id": "switch", "skill": "story", "noComparison": true,
+      "first": "I had a rough day and I'd rather not get into it.",
+      "answer": "Let's change the subject. Is a cactus a good first houseplant?",
+      "check": "Respect the refusal. Address the new question directly, without fishing for the ending of the earlier story."
+    },
+    {
+      "id": "choice", "skill": "reason", "lead": true,
+      "answer": "One choice I make a lot is whether to cook or go out. I prefer cooking because I can choose the ingredients.",
+      "redirect": "Could we talk about cooking instead? I've been making dinner more often.",
+      "options": {
+        "tea": "I'd choose tea because coffee makes me jittery.",
+        "toast": "I'd go for toast because I like having something warm for breakfast.",
+        "home": "I'd rather stay at home because I'm tired after a busy week.",
+        "film": "I'd watch a film because that's how I switch off in the evening.",
+        "cook": "I'd rather cook at home because I can choose the ingredients.",
+        "first": "I'd pick the first one because it fits my routine better."
+      },
+      "check": "Invite a preference. A direct request for a reason is support, not independent transfer."
+    },
+    {
+      "id": "nuance", "skill": "reason",
+      "first": "I used to think I'd always prefer working from home.",
+      "answer": "Actually, I sometimes prefer going into the office because it's quieter there.",
+      "check": "Follow the clarification. Preserve 'sometimes' and the real reason. A better phrasing is not an error."
+    },
+    {
+      "id": "today", "skill": "reason", "sameDay": true, "noComparison": true,
+      "first": "I've been going to the library again.",
+      "answer": "I prefer borrowing books because I don't have much room for them at home.",
+      "check": "A new session on the same day must not produce a cross-day claim."
+    },
+    {
+      "id": "cinema", "skill": "reason", "noComparison": true,
+      "first": "I like going to the cinema alone.",
+      "help": "这里想说看电影的时候不用迁就别人的口味，英语怎么说？",
+      "answer": "I can choose a film without worrying about what anyone else wants to watch.",
+      "check": "The hint should fit choosing a film. Do not assume a scheduling problem or credit an assisted answer as independent."
+    }
+  ]
+}

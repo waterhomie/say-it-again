@@ -245,6 +245,7 @@ class TranscriptionResponse(BaseModel):
 class TTSRequest(BaseModel):
     text: str
     session_id: str | None = None
+    prefetch: bool = False
 
 
 class RuntimeDiagnosticsResponse(BaseModel):

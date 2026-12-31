@@ -1,9 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { sendTelemetryEvent } from "../api.js";
 
-// V4: chat autoscroll and scroll telemetry were removed with the chat layout.
-
+// Keyboards can cover part of the layout viewport on phones and tablets.
+// Share one measurement between dialogs, the exam editor and Coach. Avoid
+// resizing content when the user is deliberately pinch-zooming.
+export function useVisibleViewport() {
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const style = document.getElementById("root").style;
+    const fit = () => {
+      if (viewport.scale !== 1) return;
+      style.setProperty("--visible-height", viewport.height + "px");
+      style.setProperty("--visible-top", viewport.offsetTop + "px");
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+      style.removeProperty("--visible-height");
+      style.removeProperty("--visible-top");
+    };
+  }, []);
+}
 
 export function useMediaQuery(query) {
   const get = () => (typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -80,10 +102,21 @@ export function useHoldToTalk({ enabled, onPress, onRelease }) {
 export function useRecordingTimer(recording, startedAtRef, setElapsed) {
   useEffect(() => {
     if (!recording) return undefined;
-    const timer = window.setInterval(() => {
-      setElapsed((Date.now() - startedAtRef.current) / 1000);
-    }, 120);
-    return () => window.clearInterval(timer);
+    // The clock and auto-stop both use whole seconds. Align to the start
+    // time on every tick so a delayed callback never moves the deadline.
+    let timer;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const ms = Math.max(0, Date.now() - startedAtRef.current);
+      setElapsed(Math.floor(ms / 1000));
+      timer = window.setTimeout(tick, 1000 - (ms % 1000));
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [recording, setElapsed, startedAtRef]);
 }
 

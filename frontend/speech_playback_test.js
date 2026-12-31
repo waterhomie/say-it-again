@@ -57,7 +57,10 @@ function createPlaybackHarness({ sound = false, synthesise } = {}) {
     speechCacheKey: (text) => text,
     speechChunks, setTimeout,
     sendTelemetryEvent() {},
-    synthesizeSpeech: async (text) => { requests.push(text); return synthesise ? synthesise(text) : { size: 10 }; },
+    synthesizeSpeech: async (text, id, prefetch) => {
+      requests.push(text);
+      return synthesise ? synthesise(text, id, prefetch) : { size: 10 };
+    },
     VOICE_UNAVAILABLE_MESSAGE: "Voice unavailable",
   });
   return {
@@ -147,6 +150,26 @@ for (const cancel of [true, false]) {
   finish({ size: 10 });
   await Promise.all([prefetch, play]);
   assert.equal(h.played.length, 1);
+}
+
+// A skipped warm-up is safe to replace. An actual synthesis timeout may still be billable.
+for (const skipped of [true, false]) {
+  let finish;
+  const h = createPlaybackHarness({ sound: true, synthesise: (_text, _id, prefetch) => {
+    if (!prefetch) return { size: 10 };
+    return new Promise((resolve, reject) => {
+      finish = () => skipped ? resolve(null) : reject(Object.assign(new Error("busy"), { status: 503 }));
+    });
+  } });
+  const player = h.render();
+  const prefetch = player.prefetchSpeech("Next", "practice");
+  const play = player.playSpeech("Next", "practice", { manual: true });
+  h.resolveUnlock();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  finish();
+  await Promise.all([prefetch, play]);
+  assert.equal(h.requests.length, skipped ? 2 : 1);
+  assert.equal(h.played.length, skipped ? 1 : 0);
 }
 
 // Natural playback must not race the next question for the session's TTS slot.

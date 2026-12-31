@@ -7,6 +7,7 @@ import logging
 import re
 
 from . import feedback_service as legacy
+from .core.scheduler import Busy
 from .feedback_edits import confirmed_pairs, corrected_text
 from .feedback_guard import (
     GRAMMAR_WORDS, accepted_pairs, content_roots, correction_text_anchors,
@@ -254,6 +255,8 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
     support_state = state if adaptive else "standard"
     try:
         result = legacy.request_feedback(messages, on_prefix)
+    except Busy:
+        raise
     except Exception:
         logger.info("Part1 feedback outcome: adaptation=%s support_state=%s input_source=%s outcome=provider_error",
                     "adaptive" if adaptive else "standard", support_state, source)

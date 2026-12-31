@@ -162,6 +162,35 @@ class IndependentEditsTests(unittest.TestCase):
 
 
 class CorrectionEvidenceTests(unittest.TestCase):
+    def test_past_year_dates_the_action_but_not_an_unrelated_event(self):
+        for text, before, after in (
+            ("I work in a small bakery during the summer of 2019.", "work", "worked"),
+            ("We live in Madrid in 2018.", "live", "lived"),
+            ("They work at a hotel during 2017.", "work", "worked"),
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(supported_pair(text, before, after))
+                self.assertTrue(grounded_correction_candidate(text, before, after))
+                self.assertFalse(supported_pair(text.replace(before, after), after, before))
+        for text in (
+            "I work at a shop opened in 2019.", "I work with people I met in 2019.",
+            "I work in a house rebuilt in 2019.",
+            "I still work at the hotel I joined in 2019.", "I work at a farm in 2099.",
+            "I work in a bank. We met in 2019.", "I work in films set in 2019.",
+            "I work in a bakery and my sister left in 2019.",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(supported_pair(text, "work", "worked"))
+
+    def test_counted_walks_keep_the_route_and_number(self):
+        text = "I went for two long walk in the park this weekend."
+        self.assertTrue(supported_pair(text, "two long walk", "two long walks"))
+        self.assertTrue(grounded_correction_candidate(text, "walk", "walks"))
+        self.assertFalse(supported_pair(text, "two long walk", "three long walks"))
+        self.assertFalse(supported_pair(text, "walk in", "walks to"))
+        self.assertFalse(supported_pair(text.replace("walk", "walks"), "walks", "walk"))
+        self.assertFalse(supported_pair("I went for a walk in town.", "walk", "walks"))
+
     def test_invalid_modal_replacement_never_reaches_preview_or_final(self):
         answer = "It might opens in July. My friend run the cafe."
         for replacement in ("might opening", "might opened", "might open"):

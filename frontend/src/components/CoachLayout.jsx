@@ -5,18 +5,7 @@ import { recordingPreview } from "../utils/audioSilence.js";
 import { Icon } from "./ui.jsx";
 
 export function Logo() {
-  return <span className="logo"><img width="38" height="38" src={logo} alt="" />Say It Again</span>;
-}
-
-export function Ribbons() {
-  return (
-    <svg className="ribbons" aria-hidden="true" viewBox="0 0 580 260" preserveAspectRatio="none" fill="none">
-      {Array.from({ length: 34 }, (_, i) => (
-        <path key={i} stroke="currentColor" opacity={0.22 + i * 0.012}
-          d={`M0 ${180 + i*2} C150 ${292 - i*7} 235 ${-130 + 9*i} 349 ${110 + i*2} S520 ${208 - i*7} 610 ${25 + i*5}`} />
-      ))}
-    </svg>
-  );
+  return <span className="logo"><img width="46" height="35" src={logo} alt="" />Say It Again</span>;
 }
 
 export function Clara() {

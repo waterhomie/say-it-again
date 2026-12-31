@@ -63,12 +63,16 @@ export function appReducer(state = initialState, action) {
       if (atRecap) screen = SCREENS.RECAP;
       const preparing = snapshot.session.phase === "part2_long" && !snapshot.part2Started
         && Number.isFinite(snapshot.prepEndsAt) && snapshot.prepEndsAt > action.now;
+      const season = snapshot.session.question_bank_season || "may-aug";
+      const sameBank = season === (state.questionBankSeason || state.practiceOptions.default_season);
       return {
         ...state,
         ...SESSION_RESET,
         trainingMode: snapshot.trainingMode || state.trainingMode,
         practiceType: snapshot.practiceType || state.practiceType,
-        questionBankSeason: snapshot.session.question_bank_season || "may-aug",
+        questionBankSeason: season,
+        part1Topic: sameBank ? state.part1Topic : "",
+        cueCardTitle: sameBank ? state.cueCardTitle : "",
         session: snapshot.session,
         turns,
         activeTurnId: review?.id || null,

@@ -1,0 +1,211 @@
+/* The room fades into the lower edge. The question and all recording states
+   stay on ink, even with a bright scene or with images disabled. */
+.screen.exam {
+  --studio-soft: #c8cfe6;
+  --studio-mic: clamp(72px, 10dvh, 88px);
+  --studio-space: clamp(16px, 2.6dvh, 26px);
+  background: radial-gradient(ellipse 88% 95% at 45% -22%, #334068, transparent 82%),
+    linear-gradient(160deg, #1c284b, #101931 52%, #10172b);
+}
+.exam .exam-scene {
+  position: absolute; z-index: -1; inset: auto 0 0; width: 100%; height: 49%;
+  pointer-events: none; user-select: none; object-fit: cover; object-position: 72% 60%;
+  mask-image: linear-gradient(transparent, #000 66%); opacity: .27;
+}
+.exam::before { mask-position: top 11% right; mask-size: min(63%, 500px) auto; opacity: .07; }
+.exam::after {
+  content: ""; pointer-events: none; position: absolute; inset: 48% 0 0; z-index: -1;
+  background: radial-gradient(ellipse 48% 92% at 50% 88%, #0c142dec, #0c142db3 50%, transparent);
+}
+.exam .bar { border-bottom: 1px solid #ffffff16; }
+.exam .bar .icon-btn, .exam-who .icon-btn {
+  width: 44px; height: 44px; color: #fff; border: 1px solid #ffffff14;
+}
+.exam .bar .icon-btn { margin-left: auto; }
+.exam-mode, .exam .exam-who {
+  display: flex; align-items: center; gap: 9px; color: var(--studio-soft);
+  font: 520 14px/1.4 var(--ev-sans);
+}
+.exam-mode { min-width: 0; margin-right: auto; white-space: nowrap; }
+.exam-mode .icon { color: var(--ev-ember-on-ink); }
+.exam-mode .prior-part { border-radius: 12px; display: grid; place-items: center; width: 38px; height: 40px; margin-inline: -8px -5px; }
+.exam-mode .prior-part:enabled:is(:hover, :focus-visible) { background: #ffffff18; }
+.exam-mode b, .exam .exam-who b { color: #fff; font-weight: 680; }
+.exam-mode span, .exam .exam-who span { display: flex; gap: 9px; align-items: center; }
+.exam-mode span::before, .exam .exam-who span::before {
+  content: ""; flex: none; height: 4px; width: 4px; border-radius: 50%; background: #abb5d0;
+}
+.exam-mode .exam-topic { overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.screen.exam .exam-body {
+  align-items: center; justify-content: safe center; gap: var(--studio-space);
+  padding-block: var(--studio-space); text-align: center; overflow-wrap: anywhere;
+}
+.exam .exam-body > * { flex-shrink: 0; }
+.exam .monogram { width: 38px; height: 38px; font: 530 20px/1 var(--brand-display); }
+.exam .exam-who b { font-size: 16px; }
+.exam .exam-question {
+  max-width: 28ch; text-wrap: balance;
+  font: 430 clamp(28px, 7.8vw, 40px)/1.23 var(--brand-display);
+  letter-spacing: -.035em; color: #fffcf6;
+}
+.exam .retake-hint, .exam .exam-nudge { max-width: 55ch; font-size: 16px; line-height: 1.5; }
+.exam .retake-hint { color: var(--studio-soft); }
+.exam .retake-hint b { color: #ffbea2; }
+.exam .voice-banner { text-align: left; }
+.exam .voice-banner button { min-height: 44px; min-width: 44px; }
+
+/* An actual time limit, rather than a moving volume illustration. */
+.exam .cue-card {
+  width: min(100%, 660px); text-align: left; border-radius: 18px;
+  background: var(--brand-paper); box-shadow: 0 8px 30px #060e2638;
+  padding: clamp(18px, 4.6vw, 30px);
+}
+.exam .cue-title { font: 470 clamp(21px, 5.4vw, 28px)/1.28 var(--brand-display); letter-spacing: -.03em; }
+.exam .cue-say { border-top: 1px solid var(--brand-line); padding-top: 14px; margin-top: 16px; }
+.exam .cue-card ul { gap: 7px; margin-top: 9px; }
+.exam .cue-card li { font-size: 16px; line-height: 1.4; padding-left: 17px; }
+.exam .cue-card li::before { background: #c55933; width: 5px; height: 5px; }
+.exam .timeline { max-width: 420px; }
+.exam .timeline-track { height: 5px; background: #ffffff45; }
+.exam .timeline-mark { top: -3px; height: 11px; }
+.exam .timeline-labels { color: var(--studio-soft); font-size: 13px; }
+
+/* Keep the live state, clock and submit action in the same field of view.
+   Control names sit below the icons and remain part of their hit targets. */
+.screen.exam .exam-controls {
+  gap: 16px; padding: 14px 18px calc(var(--studio-space) + var(--ev-safe-bottom));
+}
+.exam .caption-window {
+  width: min(100%, 620px); padding: 10px 16px; border-radius: 14px;
+  background: #0e162dcc; text-align: center;
+}
+.exam .captions {
+  max-height: 3lh; padding: 0; background: transparent; border-radius: 0;
+  font: 17px/1.5 var(--ev-serif); overflow-wrap: anywhere; overscroll-behavior: contain;
+}
+.exam .caption-note { font-size: 14px; color: var(--studio-soft); }
+.exam .turn-label {
+  display: flex; align-items: center; justify-content: center; min-height: 26px;
+  font: 610 16px/1.35 var(--ev-sans); text-transform: none; letter-spacing: 0; color: #ffbc9a;
+}
+.exam .turn-label time { font-size: 20px; color: white; font-variant-numeric: tabular-nums; margin-left: 10px; }
+.exam .turn-label.is-live::before { width: 9px; height: 9px; background: #ff744d; }
+.exam .mic-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(0, 1fr);
+  gap: clamp(6px, 4vw, 34px); align-items: end; width: min(100%, 362px);
+}
+.exam .side, .exam-record {
+  display: grid; justify-items: center; align-items: center; align-content: end;
+  gap: 12px; font: 600 14px/20px var(--ev-sans); border-radius: 14px;
+}
+.exam .side { width: 100%; height: auto; background: transparent; color: #eff1ff; }
+.exam .side .icon {
+  width: 54px; height: 54px; padding: 15px; border-radius: 50%;
+  border: 1px solid #ffffff29; background: #ffffff13;
+}
+.exam-record .mic {
+  width: var(--studio-mic); height: var(--studio-mic);
+  background: linear-gradient(150deg,#f7693a, #da4224);
+  box-shadow: 0 0 0 7px #fe805426, 0 11px 28px #db47242e;
+}
+.exam-record .mic.is-recording { background: #d44029; }
+.exam-record:disabled { opacity: 1; }
+.exam-record:disabled .mic { background: #333e5d; box-shadow: 0 0 0 6px #aaaee114; }
+.exam .hold-hint { color: var(--studio-soft); font-size: 14px; }
+.exam .hold-hint kbd { font-size: 13px; }
+.studio-spinner {
+  display: inline-block; width: 23px; height: 23px; border: 2.5px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: studio-spin 1s linear infinite;
+}
+@keyframes studio-spin { to { transform: rotate(360deg); } }
+@media (hover: hover) {
+  .exam-record:enabled:hover .mic { filter: brightness(1.08); }
+  .exam .side:enabled:hover .icon, .exam .icon-btn:enabled:hover { background: #ffffff24; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exam .exam-scene, .exam .side .icon { transition: opacity .32s ease, background-color .16s ease; }
+}
+.screen.exam:has(.is-recording) .exam-scene { opacity: .14; }
+.coach .checking-title { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+.coach .checking-title > :first-child { color: var(--indigo); flex: none; }
+.coach .pending-feedback .checking-note { border-top: 1px solid var(--line); padding-top: 14px; }
+
+/* Long prompts scroll independently of the stop button. Keep the Part 2
+   countdown and the live recording clock in the same place on small phones. */
+@media (max-width: 1023px) {
+  .app:not(.is-desktop) > .screen.exam { max-width: none; }
+  .app:not(.is-desktop) .exam .bar .icon-btn { width: 44px; height: 44px; }
+  .exam .bar { padding-block: calc(9px + env(safe-area-inset-top, 0px)) 9px; }
+  .exam .exam-scene { height: 45%; opacity: .36; }
+  .exam::after { background: linear-gradient(transparent, #10193390 68%, #0e162de0); }
+  .app:not(.is-desktop) .screen.exam .exam-body { padding-inline: clamp(16px, 5vw, 28px); }
+  .screen.exam .exam-question { font-size: clamp(28px, 7.8vw, 40px); }
+  .exam .exam-body:has(.cue-card) { gap: 14px; }
+  .screen.exam .mic-row { width: min(100%, 330px); }
+}
+@media (max-width: 390px) {
+  .exam .bar { padding-inline: 14px; }
+  .exam-mode, .exam-mode span { gap: 7px; font-size: 13px; }
+  .exam .bar:has(.dots > :nth-child(6)) .exam-mode > .icon { display: none; }
+  .exam .timeline-labels { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .exam .exam-mode > .icon { display: none; }
+  .exam .bar:has(.dots > :nth-child(6)) { flex-wrap: wrap; row-gap: 0; }
+  .exam .bar:has(.dots > :nth-child(6)) .dots { order: 1; width: 100%; justify-content: center; }
+  .exam .voice-banner { padding: 8px 10px; gap: 4px; }
+  .exam .voice-banner > .icon { display: none; }
+}
+@media (max-height: 800px) {
+  .app .screen.exam { --studio-space: 14px; --studio-mic: 68px; }
+  .app .screen.exam .exam-controls { padding-top: 8px; gap: 12px; }
+  .exam .mic-row .side, .exam .exam-record { gap: 9px; }
+  .exam .mic-row .side .icon { width: 48px; height: 48px; padding: 12px; }
+  .screen.exam .cue-say { margin-top: 10px; padding-top: 10px; }
+  .screen.exam .cue-card ul { gap: 4px; margin-top: 7px; }
+  .desk-focus .screen.exam .bar { padding-block: 10px; }
+  .desk-focus .screen.exam .cue-card { padding: 18px 24px; }
+  .desk-focus .screen.exam .cue-title { font-size: 24px; }
+  .screen.exam .captions { max-height: 2lh; }
+  .screen.exam .caption-window { padding-block: 6px; }
+  .desk-focus .screen.exam:has(.timeline) .hold-hint { display: none; }
+}
+@media (max-height: 660px) {
+  .app .screen.exam { --studio-space: 10px; --studio-mic: 58px; }
+  .app .screen.exam .bar { padding-block: calc(5px + env(safe-area-inset-top, 0px)) 5px; }
+  .app .screen.exam .exam-body { gap: 10px; padding-block: 10px; }
+  .app .screen.exam .exam-controls { padding-bottom: calc(10px + var(--ev-safe-bottom)); gap: 9px; }
+  .screen.exam .exam-question { font-size: clamp(24px, 7.1vw, 32px); }
+  .screen.exam .monogram { width: 32px; height: 32px; font-size: 17px; }
+  .screen.exam .captions { font-size: 16px; }
+  .screen.exam .cue-title { font-size: 19px; }
+  .screen.exam .cue-card { padding: 14px; }
+  .screen.exam .cue-card li { font-size: 15px; }
+}
+@media (max-height: 730px) and (max-width: 539px) {
+  .screen.exam:has(.timeline) .exam-who { display: none; }
+}
+@media (max-height: 610px) and (max-width: 539px) {
+  .screen.exam:has(.timeline) .captions { max-height: 1lh; }
+  .screen.exam .cue-card li { font-size: 14px; }
+}
+@media (max-height: 340px) and (max-width: 539px) {
+  .app:not(.is-desktop) > .screen.exam { overflow-y: auto; }
+  .app:not(.is-desktop) > .screen.exam > .exam-body { flex: none; overflow: visible; }
+  .screen.exam .exam-who { display: none; }
+}
+@media (max-height: 480px) and (min-width: 540px) {
+  .app .screen.exam:not(.is-typing) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 39%);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .screen.exam .bar { grid-column: 1 / -1; }
+  .app:not(.is-desktop) .screen.exam .exam-body { padding-inline: 14px 6px; }
+  .screen.exam .exam-question { font-size: clamp(23px, 3.6vw, 30px); }
+  .app .screen.exam .exam-controls { padding-inline: 10px; justify-content: center; }
+  .exam .exam-controls .mic-row { grid-template-columns: 1fr 92px 1fr; width: 100%; gap: 0; }
+  .exam .exam-controls .timeline { width: min(100%, 280px); }
+  .exam .timeline-labels { font-size: 12px; }
+  .exam .exam-controls .hold-hint { display: none; }
+}

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import math
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
+from threading import Lock
 
 from fastapi import HTTPException, Request
 
@@ -9,7 +11,29 @@ from . import config
 
 
 RATE_LIMIT_WINDOW_SECONDS = 60
-REQUEST_LOG: dict[str, deque[float]] = defaultdict(deque)
+REQUEST_LOG: OrderedDict[str, deque[float]] = OrderedDict()
+_request_lock = Lock()
+
+
+def record_hit(events: OrderedDict[str, deque[float]], key: str, limit: int, *, reserve: int = 0) -> int:
+    """Return retry seconds, or record an allowed hit. Caller holds the log's lock."""
+    if limit <= 0:
+        return 0
+    if limit <= reserve:
+        return RATE_LIMIT_WINDOW_SECONDS
+    now = time.monotonic()
+    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+    # Most recent accepted hit determines order. Retire idle IPs and sessions.
+    while events and next(iter(events.values()))[-1] <= cutoff:
+        events.popitem(last=False)
+    timestamps = events.setdefault(key, deque())
+    while timestamps and timestamps[0] <= cutoff:
+        timestamps.popleft()
+    if len(timestamps) >= limit - reserve:
+        return max(1, math.ceil(timestamps[0] - cutoff))
+    timestamps.append(now)
+    events.move_to_end(key)
+    return 0
 
 
 def client_key(request: Request) -> str:
@@ -36,19 +60,16 @@ def enforce_rate_limit(request: Request) -> None:
         return
 
     client_host = client_key(request)
-    now = time.monotonic()
-    timestamps = REQUEST_LOG[client_host]
-    while timestamps and now - timestamps[0] > RATE_LIMIT_WINDOW_SECONDS:
-        timestamps.popleft()
-
-    if len(timestamps) >= config.RATE_LIMIT_PER_MINUTE:
+    with _request_lock:
+        retry_after = record_hit(REQUEST_LOG, client_host, config.RATE_LIMIT_PER_MINUTE)
+    if retry_after:
         raise HTTPException(
             status_code=429,
             detail="Too many requests. Please wait a moment before trying again.",
+            headers={"Retry-After": str(retry_after)},
         )
-
-    timestamps.append(now)
 
 
 def clear_rate_limit_log() -> None:
-    REQUEST_LOG.clear()
+    with _request_lock:
+        REQUEST_LOG.clear()

@@ -7,6 +7,7 @@ import json
 import re
 
 from .ai_provider import call_model
+from .core.scheduler import Busy
 from .feedback_edits import confirmed_pairs, corrected_text
 from .feedback_guard import (
     normalize_spoken_text_for_similarity, spoken_correction_anchors, validate_spoken_fixes, wording_only,
@@ -210,6 +211,8 @@ def coach_spoken_answer_detailed(
     messages = feedback_messages(question, answer, include_upgrade, phase=phase, source=source)
     try:
         result = request_feedback(messages, on_prefix)
+    except Busy:
+        raise
     except Exception:
         return (None, None, None, False), CoachingNotes()
 

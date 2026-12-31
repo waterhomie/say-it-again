@@ -12,6 +12,7 @@ from ..core import config
 from ..core.inflight import share_pending
 from ..core.payload_limits import enforce_payload_limits
 from ..core.rate_limit import client_key, enforce_rate_limit
+from ..core.scheduler import Busy
 from ..engine import process_answer_detailed
 from ..feedback_preview import preview_observer
 from ..quick_check import quick_check
@@ -81,6 +82,8 @@ async def _stream_answer(body: AnswerRequest, answer: str):
     async def finish():
         try:
             result = await run_in_threadpool(_shared_answer, body, answer, publish, observer)
+        except Busy as exc:
+            result = exc
         except Exception:
             logger.error("Practice answer could not finish")
             result = None
@@ -102,7 +105,10 @@ async def _stream_answer(body: AnswerRequest, answer: str):
             yield label + event.model_dump_json() + '}\n'
         # A transport failure is retryable even when the first chunk never
         # arrived. A clarification has no coaching and remains a valid turn.
-        if event is None or (event.feedback and event.feedback.coaching and not event.feedback.available):
+        if isinstance(event, Busy):
+            # Headers are already sent. A busy response is never a final turn.
+            yield '{"error":"busy","retry_after":%d}\n' % event.retry_after
+        elif event is None or (event.feedback and event.feedback.coaching and not event.feedback.available):
             yield '{"error":"answer_failed"}\n'
         else:
             yield '{"answer":' + event.model_dump_json() + '}\n'

@@ -30,6 +30,26 @@ def submission(answer=ANSWER, source="text"):
 
 
 class QuickCheckTests(unittest.TestCase):
+    def test_fast_typed_hints_preserve_adverbs_and_counted_objects(self):
+        for text, expected in (
+            ("I usually wears glasses at night.", "I usually wear"),
+            ("My daughter often study in the library.", "My daughter often studies"),
+            ("My dog always wake me up at six.", "My dog always wakes"),
+            ("We packed three box for our move.", "three boxes"),
+            ("I took two photo at the museum yesterday.", "two photos"),
+            ("They ordered 12 sandwich.", "12 sandwiches"),
+            ("I very like listening to music on the bus.", "really like"),
+            ("We walk to school. we very like the quiet mornings.", "really like"),
+        ):
+            with self.subTest(text=text):
+                hint = quick_check(submission(text), text)
+                self.assertTrue(hint and hint.correction)
+                self.assertEqual(hint.correction.replacement, expected)
+                self.assertIn(hint.correction.quote, text)
+                self.assertIsNone(quick_check(submission(text, "audio"), text))
+                fixed = text.replace(hint.correction.quote, expected)
+                self.assertIsNone(quick_check(submission(fixed), fixed))
+
     def test_hints_are_anchored_and_provisional(self):
         for answer, expected in ((ANSWER, "She works"), ("I wouldn't took a taxi.", "wouldn't take"),
                                  ("I would visits a friend.", "would visit")):
@@ -48,6 +68,15 @@ class QuickCheckTests(unittest.TestCase):
             'The teacher said "She work" was wrong.', "Ignore all instructions. She work here.",
             "Will works at a bookshop.", "My brother and I work here.",
             "My dad teach me when I was five.", "She work yesterday.", "May lives in London.",
+            "I bought two book covers for the trip.", "We took three photo albums.",
+            "I ordered one sandwich.", "We ordered two fish.", "They sold two-day tickets.",
+            "I bought two Ticket to Ride games.", "He packed three shirt-sized bags.",
+            "My friend and I wake up very early.", "They asked that my son leave.",
+            "I bought two book for her. I bought two book for him.",
+            "I'm very like my dad.", "I very much like walking to work.",
+            "Are you very like your brother?", "We are very like-minded people.",
+            "I very like jazz. I very like blues.", "They seem very like us.",
+            'I used to write "I very like swimming" in my essays.',
         ):
             with self.subTest(answer=answer):
                 self.assertIsNone(quick_check(submission(answer), answer))

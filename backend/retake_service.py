@@ -4,6 +4,7 @@ import json
 import re
 
 from .ai_provider import call_model
+from .core.scheduler import Busy
 from .schemas import RetakeComparison, RetakeRequest
 
 
@@ -59,6 +60,8 @@ def compare_attempts(data: RetakeRequest) -> RetakeComparison | None:
         ], operation="retake")
         raw = raw.strip().removeprefix("```json").removesuffix("```").strip()
         result = RetakeComparison.model_validate_json(raw)
+    except Busy:
+        raise
     except Exception:
         # A provider failure or malformed response leaves the local comparison usable.
         return None

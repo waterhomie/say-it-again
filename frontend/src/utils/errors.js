@@ -28,7 +28,7 @@ export function connectionErrorKind(error) {
 
 export function answerRetryKind(error) {
   if (error?.name === "AnswerInterruptedError") return ERROR_KINDS.SUBMISSION_INTERRUPTED;
-  if (error?.status === 429) return ERROR_KINDS.RATE_LIMIT;
+  if (error?.status === 429 || (error?.status === 503 && error?.retryAfterMs)) return ERROR_KINDS.RATE_LIMIT;
   return connectionErrorKind(error) || (error?.status >= 500 ? ERROR_KINDS.SUBMISSION_INTERRUPTED : null);
 }
 
@@ -46,6 +46,9 @@ export function transcriptionRecovery(error) {
   }
   if (status === 413 || /too large|too long/i.test(message)) {
     return { kind: ERROR_KINDS.GENERIC, message: "This recording is too long. Please keep it shorter.", retryAudio: false };
+  }
+  if (status === 503 && error.retryAfterMs) {
+    return { kind: ERROR_KINDS.RATE_LIMIT, message: "Clara is busy. Please wait a moment.", retryAudio: true };
   }
   if (status === 429 || /too many requests/i.test(message)) {
     return { kind: ERROR_KINDS.RATE_LIMIT, message: "Too many tries. Please wait a moment.", retryAudio: true };

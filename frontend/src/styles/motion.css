@@ -12,19 +12,27 @@
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes preview-in { from { opacity: .25; transform: translateY(6px); } }
 
-  /* Preserve the card across the local home / preflight navigation. */
-  .coach .part-preview, .coach .ongoing, .screen.call { view-transition-name: session-card; }
-  ::view-transition-group(session-card) { animation-duration: 280ms; animation-timing-function: var(--ev-ease); }
-  ::view-transition-old(session-card), ::view-transition-new(session-card) {
-    height: 100%; object-fit: cover; animation-duration: var(--ev-enter);
+  /* The illustration stays in the same column on phones. On wide screens
+     it changes sides, so keep the two layouts still and crossfade them. */
+  @media (max-width: 760px) {
+    .coach .scene, .call .call-identity { view-transition-name: session-art; }
+    ::view-transition-group(session-art) {
+      animation-duration: var(--ev-enter);
+      animation-timing-function: var(--ev-ease);
+      overflow: clip; border-radius: 20px;
+    }
+    ::view-transition-old(session-art), ::view-transition-new(session-art) {
+      height: 100%; object-fit: cover; object-position: center bottom; animation-duration: 180ms;
+    }
   }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
   ::view-transition { pointer-events: none; }
-  .call .checks { animation: reveal var(--ev-enter) var(--ev-ease); }
-  .coach .preview-copy h2, .coach .preview-copy p, .coach .preview-example > * {
+  .call .checks { animation: preview-in var(--ev-enter) var(--ev-ease); }
+  .coach .art-arrive { animation: fade-in 180ms var(--ev-ease); }
+  .coach .preview-copy {
     animation: preview-in 200ms var(--ev-ease);
   }
-  .coach .parts button { transition: border-color var(--ev-quick), box-shadow var(--ev-quick), transform var(--ev-quick); }
+  .coach .parts button { transition: border-color var(--ev-quick), box-shadow var(--ev-quick), background-color var(--ev-quick), transform var(--ev-quick); }
   .coach .particon { transition: background-color var(--ev-quick), color var(--ev-quick); }
 
   /* The live editor stays mounted behind history. A new question comes
@@ -35,53 +43,73 @@
     --enter-x: var(--next-x); --enter-y: 0px;
     animation: reveal var(--ev-enter) var(--ev-ease);
   }
-  .desk-feedback { --enter-x: var(--previous-x); }
-  .desk:not(.desk-focus) .exam-body { animation-name: preview-in; }
-  .desk, .app > .exam { animation: fade-in 160ms ease-out; }
-  .desk { background: var(--ev-ink); }
+  .desk:not(.desk-focus) .exam-body { animation-name: read-in; }
+  .desk-feedback { --enter-x: 24px; }
+  .desk, .app > .exam { animation: read-in var(--ev-quick) ease-out; }
+  .desk, .app:not(.is-desktop):has(> .exam) { background: var(--ev-ink); }
 
   /* Keep the question anchored while the answer and advice resolve. */
   .app:has(.mast-session) { background: var(--ev-ink); }
-  .app > .coach:has(.mast-session) { animation: fade-in 170ms ease-out; }
-  .coach .banner, .coach .pending-feedback, .coach .retry > :not(.sr-only), .recap-scroll > *,
+  .app > .coach:has(.mast-session) { animation: read-in var(--ev-quick) ease-out; }
+  .coach .banner, .coach .pending-feedback { animation: preview-in 180ms var(--ev-ease); }
+  .coach .retry > :not(.sr-only), .recap-scroll > *,
   .coach .review .coaching > *, .coach .review .actions {
     animation: reveal var(--ev-enter) var(--ev-ease);
   }
   .coach .review .coaching > .suggestion, .recap-scroll .criteria {
     animation-delay: 45ms; animation-fill-mode: backwards;
   }
+  .coach .transcript .tabs::before { transition: transform 175ms var(--ev-ease); }
   .coach .answer-copy, .coach .transcript .tabs, .coach .player, .coach .comparison-body,
-  .coach .mark-key { animation: fade-in 180ms ease-out; }
-  .coach .feedback-lines i { animation: thinking 1.5s ease-in-out infinite; }
-  .coach .feedback-lines i:nth-child(2) { animation-delay: 120ms; }
-  .coach .feedback-lines i:last-child { animation-delay: 240ms; }
-  @keyframes thinking { 50% { opacity: .35; } }
+  .coach .mark-key, .coach .transcript .word-count { animation: read-in var(--ev-quick) ease-out; }
+  @keyframes read-in { from { opacity: .55; } }
 
   /* Dialog controls remain modal until the exit has actually finished. */
   .overlay { --panel-offset: 0 30px; transition: opacity 160ms ease-out; overflow: clip; }
   .is-desktop .overlay { --panel-offset: 0 14px; }
   .overlay > :is(.bottom-sheet, .error-card) { transition: translate var(--ev-enter) var(--ev-ease); }
-  .overlay > .history-review { --panel-offset: var(--previous-x) 0; }
+  .overlay > .history-review { --panel-offset: 0 0; }
+  .history-review-scroll { --enter-x: var(--previous-x); --enter-y: 0px; animation: reveal var(--ev-enter) var(--ev-ease); }
+  .history-review[data-step="-1"] .history-review-scroll { --enter-x: var(--next-x); }
   @starting-style {
     .overlay { opacity: 0; }
     .overlay > :is(.bottom-sheet, .error-card) { translate: var(--panel-offset); }
-    .overlay > .history-review[data-step="-1"] { translate: var(--next-x) 0; }
   }
   .overlay.leaving { opacity: 0; transition: opacity var(--ev-quick) ease-in; }
   .overlay.leaving > .bottom-sheet { translate: var(--panel-offset); transition: translate var(--ev-quick) ease-in; }
+  .overlay.leaving > .history-review { translate: var(--previous-x) 0; }
 
   :is(.btn, .icon-btn, .mic, .side, .bank-options button, .settings-link, .coach button) {
     transition: transform var(--ev-quick) var(--ev-ease), background-color var(--ev-quick),
       color var(--ev-quick), box-shadow var(--ev-quick), opacity var(--ev-quick);
   }
   .app button:enabled:active:not(.dots button) { transform: scale(.975); }
-  .app .mic:enabled:active { transform: scale(.93); }
+  .app .exam-record:enabled:active .mic { transform: scale(.93); }
+  /* Recording can run for two minutes. The halo only scales and fades,
+     leaving the microphone shadow and the avatar itself untouched. */
+  .mic.is-recording, .monogram.is-speaking { position: relative; }
+  .mic.is-recording::before, .monogram.is-speaking::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: 3px solid #ff885a;
+    animation: voice-halo 1.6s ease-out infinite;
+  }
+  .monogram.is-speaking::before { border-width: 2px; border-color: #b5c0ff; animation-duration: 1.35s; }
+  @keyframes voice-halo {
+    from { opacity: .7; transform: scale(1); }
+    to { opacity: 0; transform: scale(1.45); }
+  }
   .mic > *, .turn-label span, .captions, .voice-banner {
     animation: preview-in var(--ev-quick) var(--ev-ease);
   }
   .turn-label span { display: inline-block; }
-  .wave { transition: opacity var(--ev-quick); }
-  .timeline-fill { transition: transform 120ms linear; }
+  /* Draw the fraction between two real timer ticks without rerendering the
+     exam. With reduced motion the base style shows completed seconds. */
+  .timeline-fill { animation: timeline-progress var(--limit) linear forwards; }
+  @keyframes timeline-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .dots .now, .coach .steps .now { animation: mark-current 240ms var(--ev-ease); }
   @keyframes mark-current { from { transform: scaleX(.35); opacity: .5; } }
 }

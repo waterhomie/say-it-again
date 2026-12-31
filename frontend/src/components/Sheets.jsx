@@ -22,10 +22,10 @@ export function Sheet({ title, onClose, children, testId, swipe }) {
 export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe, inline = false, reviewing = false }) {
   const inputRef = useRef(null);
   const selection = useRef(null);
-  const words = inline ? countWords(text) : 0;
+  const words = countWords(text);
+  const count = <span className="word-count">{words} {words === 1 ? "word" : "words"}</span>;
   // Native dialog focus restoration can move the caret to the beginning.
   useLayoutEffect(() => {
-    if (!inline) return;
     const input = inputRef.current;
     if (reviewing) {
       selection.current = [input.selectionStart, input.selectionEnd, input.selectionDirection, input.scrollTop];
@@ -36,7 +36,7 @@ export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe
       input.scrollTop = scrollTop;
       selection.current = null;
     }
-  }, [inline, reviewing]);
+  }, [reviewing]);
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
@@ -48,33 +48,39 @@ export function TypeSheet({ question, text, onTextChange, onSend, onClose, swipe
     <form onSubmit={send} className="type-form">
       {inline ? (
         <header className="desk-type-heading">
-          <label className="serif" htmlFor="desktop-answer">Your answer</label>
-          <span className="hint">{words} {words === 1 ? "word" : "words"}</span>
+          <label className="serif" htmlFor="desktop-answer"><Icon name="pen" size={23} />Your answer</label>
+          {count}
         </header>
-      ) : <p className="hint serif">{question}</p>}
+      ) : <p className="type-question">{question}</p>}
       <textarea
         ref={inputRef}
         id={inline ? "desktop-answer" : undefined}
         value={text}
         onChange={(event) => onTextChange(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
           if (inline && event.key === "Escape") onClose();
-          const submit = inline ? event.ctrlKey || event.metaKey : !event.shiftKey;
-          if (event.key === "Enter" && submit && !event.nativeEvent?.isComposing) send(event);
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(event);
         }}
         rows={5}
+        enterKeyHint="enter"
         placeholder="Write what you would say…"
         aria-label="Your answer"
+        aria-describedby="type-limit"
         data-testid="type-input"
       />
-      <p className="hint">Typed answers can't be checked for pace or hesitations.</p>
-      {inline ? (
-        <div className="desk-type-actions">
-          <span className="hint">Ctrl / ⌘ + Enter to send</span>
-          <button className="btn ghost small" type="button" onClick={onClose}>Back</button>
-          <button className="btn main small" type="submit" disabled={!text.trim()} data-testid="type-send">Send</button>
-        </div>
-      ) : <button className="btn main" type="submit" disabled={!text.trim()} data-testid="type-send">Send</button>}
+      <p className="hint" id="type-limit">Typed answers can't be checked for pace or hesitations.</p>
+      <div className="type-actions">
+        {inline ? (
+          <>
+            <span className="hint"><kbd>Ctrl / ⌘</kbd> + <kbd>Enter <Icon name="enter" size={14} /></kbd> to send</span>
+            <button className="btn ghost small" type="button" onClick={onClose}>Back</button>
+          </>
+        ) : count}
+        <button className="btn main small" type="submit" disabled={!text.trim()} data-testid="type-send">
+          Send <Icon name="arrow" size={18} />
+        </button>
+      </div>
     </form>
   );
   return inline ? <section className="desk-composer paper" aria-label="Type your answer" data-testid="desktop-composer">{form}</section>
