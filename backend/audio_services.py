@@ -15,6 +15,7 @@ from .ai_provider import TRANSCRIPTION_MODEL, TTS_CACHE_MAX_ITEMS, get_client
 from .core import config
 from .core.scheduler import Busy, provider_jobs
 from .local_transcription import LocalModelUnavailable, transcribe_locally
+from .core.measurements import recognition_source
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -572,6 +573,7 @@ def _remote_admission(directory: str) -> tuple[bool, bool]:
 def _local_transcript(audio_bytes: bytes, directory: str) -> str:
     started = time.monotonic()
     text = transcribe_locally(audio_bytes, directory)
+    recognition_source("local")
     logger.info("STT local completed speech_detected=%s duration_ms=%d",
                 bool(text), (time.monotonic() - started) * 1000)
     return text
@@ -623,6 +625,7 @@ def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
             logger.info("STT remote completed speech_detected=%s duration_ms=%d",
                         bool(text), (time.monotonic() - started) * 1000)
             if text or not can_fallback:
+                recognition_source("remote")
                 return text
         finally:
             if probing:

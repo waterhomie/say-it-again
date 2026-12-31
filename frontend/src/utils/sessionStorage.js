@@ -30,6 +30,7 @@ export function buildSessionSnapshot({
     reviewTurnId: retake?.turnId || (reviewing ? activeTurnId : null),
     pendingAnswer: pending ? {
       answer: sending ? pending.transcript : pending.answer, source: pending.source, duration: pending.duration,
+      ...(/^[a-f0-9]{64}$/.test(pending.submissionId) ? { submissionId: pending.submissionId } : {}),
     } : null,
     draftText,
     draftOpen: sheet === "type",

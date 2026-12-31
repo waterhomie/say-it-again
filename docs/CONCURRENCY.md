@@ -1,6 +1,23 @@
 # Say It Again concurrency checks
 
-These limits apply to one backend process. Each additional worker has its own budget, queue, rate counters, voice cache and speech recovery state. Check the provider account's capacity before scaling out.
+These limits apply to one backend process. Each additional worker has its own budget, queue, rate counters, voice cache, answer retry window and speech recovery state. Check the provider account's capacity before scaling out.
+
+## Retrying an interrupted answer
+
+For each new submission the browser generates a random 32-byte key. It sends the key as 64 hex characters in `X-Submission-Id` on `POST /api/answer` and keeps it with the pending answer so a retry after refresh can reuse it. A deliberate new submission gets a fresh key even if the wording matches. Keep this header out of logs, URLs and support reports.
+
+The [delivery window](../backend/core/answer_retry.py) matches the key and the full validated request, including the original session. A matching retry can join running work or recover the final JSON or NDJSON result for up to 90 seconds. Only the digest and encrypted result remain in process memory after delivery. The worker holds at most 32 packets, skips responses over 128 KiB, rejects expired entries on access and periodically clears expired data. A restart, another worker, eviction or expiration may require fresh processing. Failures and unavailable coaching cannot be recovered from the window. Clients without the header retain the earlier in-flight behaviour. Rate and payload limits still apply.
+
+## Reading the timings
+
+When `ADMIN_TOKEN` is configured, request `GET /api/telemetry/summary` with the `X-Admin-Token` header. The summary covers the latest 500 events per worker by default. It keeps numeric measurements and known categories in memory. It excludes answer text, audio, conversations, submission keys and raw exceptions. Transport logs have a separate configuration.
+
+- `by_event.answer-server` counts actual processing, including results completed after a browser disconnect. `queue_ms` is accumulated scheduler wait. `llm_duration_ms` sums model calls inside the worker. A timeout can end the request before the call finishes. Use `model_calls` and the failure category alongside the duration.
+- Browser `answer` and `answer-error` count submission attempts. `total_duration_ms` runs through response handling. `first_feedback_ms` and `complete_feedback_ms` measure the first useful review and full review committed by React, which can happen after response handling. A Mock answer has no per-question review. `natural_display=available` means a version was present, with no inference about whether the learner opened it.
+- `transcription` measures time from stopping a recording or retrying through recognition. Check `recognition` for browser, local or remote results. For a server result, `queue_ms` includes scheduler and local decoder waits. Failures before a recognizer responds can have no source. Report, retake, Coach and speech events have their own groups.
+- Read `counts` for outcomes, errors and replays. Each stage in `timings` includes its own sample count, mean, median and nearest-rank p95 for successful, fresh attempts. A joined retry may wait for the original answer even though its own model call count is zero. Top-level durations include all attempts for compatibility. Browser and server counts overlap and should be inspected separately.
+
+Run `python -m unittest backend.practice_diagnostics_test` for isolated timing, retry, expiry and privacy checks. The browser checks in `scripts/check_ui_motion.cjs` exercise actual telemetry delivery against a local test server.
 
 ## How a request is handled
 

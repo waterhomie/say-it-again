@@ -145,7 +145,9 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
         chars: text.length,
         durationMs: Date.now() - startedAt,
         tts_duration_ms: Date.now() - startedAt,
-        message: String(err?.message || err),
+        kind: err?.name === "TimeoutError" ? "timeout" : err?.status ? "http" : "network",
+        status: err?.status,
+        outcome: "failed",
       });
       throw err;
     }

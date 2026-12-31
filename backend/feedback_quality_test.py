@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .feedback_edits import build_edits
 from .feedback_guard import normalize_spoken_text_for_similarity as normalize, supported_pair, wording_only
-from .feedback_quality import assess, correction_coverage, guard_report, load_cases, result_report
+from .feedback_quality import assess, correction_coverage, guard_report, load_cases, load_holdout, result_report
 from .natural_version import rewrite_guard_reason, select_natural
 
 
@@ -16,6 +16,47 @@ BY_ID = {case["id"]: case for case in CASES}
 
 
 class FeedbackQualityTests(unittest.TestCase):
+    def test_holdout_blind_review_hides_sources_and_deduplicates_identical_suggestions(self):
+        from .feedback_benchmark import _review_holdout, blind_pairs
+        from .feedback_stream_test import FOCUSED, NATURAL
+
+        case = next(c for c in load_holdout() if c["phase"] == "part1" and c.get("fixes"))
+        with patch("backend.feedback_service.request_feedback", return_value=FOCUSED) as request:
+            row = _review_holdout(case, stream=True)
+        request.assert_called_once()
+        self.assertNotIn(case["contrast"], str(request.call_args))
+        self.assertEqual(row["candidate"], NATURAL)
+        row["feedback"]["natural_version"] = NATURAL
+        pairs = list(blind_pairs([row, row]))
+        self.assertEqual(len(pairs), 3)
+        for prompt, key in pairs:
+            self.assertEqual(set(prompt), {"n", "question", "original", "suggestion"})
+            self.assertEqual(prompt["n"], key["n"])
+            if prompt["suggestion"] == NATURAL:
+                self.assertEqual(key["sources"], ["stream-candidate", "stream-final"])
+
+    def test_independent_set_is_not_in_the_tuning_corpus(self):
+        cases = load_holdout()
+        for key in ("id", "question", "answer"):
+            values = {normalize(c[key]) for c in cases}
+            self.assertEqual(len(values), len(cases))
+            self.assertTrue(values.isdisjoint(normalize(c[key]) for c in CASES), key)
+        self.assertEqual({c["phase"] for c in cases}, {"part1", "part2_long", "part2_followup", "part3"})
+        self.assertEqual({c["expect"] for c in cases}, {"clean", "fix", "polish"})
+        self.assertEqual(guard_report(cases)["accepted_contrasts"], [])
+        for case in cases:
+            if "reference" not in case:
+                continue
+            reference = {"available": True, "coverage": "direct", "natural_version": case["reference"]}
+            contrast = {**reference, "natural_version": case["contrast"]}
+            self.assertNotIn("check_rewrite_facts", assess(case, reference), case["id"])
+            self.assertIn("known_meaning_change", assess(case, contrast), case["id"])
+            if case.get("fixes"):
+                pairs = [(key, values[0]) for key, values in case["fixes"].items()]
+                edits = build_edits(case["answer"], case["reference"], pairs)
+                marks = {**reference, "edits": [edit.model_dump() for edit in edits]}
+                self.assertEqual(correction_coverage(case, marks)["covered"], len(pairs), case["id"])
+
     def test_corpus(self):
         self.assertGreaterEqual(len(CASES), 200)
         self.assertGreaterEqual(sum(len(c.get("fixes", {})) > 1 for c in CASES), 40)

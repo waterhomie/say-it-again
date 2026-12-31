@@ -1,0 +1,391 @@
+[
+  {
+    "id": "field-bake",
+    "phase": "part1",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Who taught you to bake?",
+    "answer": "My aunt taught me. She live nearby, so whenever I have a problem with a recipe, I get in touch with her by phone.",
+    "fixes": {
+      "She live": [
+        "She lives"
+      ]
+    },
+    "corrected": "My aunt taught me. She lives nearby, so whenever I have a problem with a recipe, I get in touch with her by phone.",
+    "reference": "My aunt taught me. She lives nearby, so whenever I have a problem with a recipe, I give her a call.",
+    "contrast": "My cousin taught me. She lives nearby, so whenever I have a problem with a recipe, I give her a call.",
+    "risk": "person"
+  },
+  {
+    "id": "field-cameras",
+    "phase": "part1",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Do you ever borrow a camera?",
+    "answer": "Um, not very often. My flatmate have one, but I usually use my phone because it's the one thing I always have with me.",
+    "fixes": {
+      "flatmate have": [
+        "flatmate has"
+      ]
+    },
+    "corrected": "Um, not very often. My flatmate has one, but I usually use my phone because it's the one thing I always have with me.",
+    "reference": "Um, not very often. My flatmate has one, but I usually use my phone because it's the one thing I always carry.",
+    "contrast": "Um, not very often. My flatmate has one, but I always use my phone because it's the one thing I always carry.",
+    "risk": "frequency"
+  },
+  {
+    "id": "field-concerts",
+    "phase": "part1",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "How do you decide which gigs to go to?",
+    "answer": "It depend on how far I have to travel. If it is possible for me to walk home afterwards, I'm more likely to go.",
+    "fixes": {
+      "It depend": [
+        "It depends"
+      ]
+    },
+    "corrected": "It depends on how far I have to travel. If it is possible for me to walk home afterwards, I'm more likely to go.",
+    "reference": "It depends on how far I have to travel. If I can walk home afterwards, I'm more likely to go.",
+    "contrast": "It depends on how far I have to travel. If I can walk home afterwards, I'm certain to go.",
+    "risk": "certainty"
+  },
+  {
+    "id": "field-herbs",
+    "phase": "part1",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Have you tried growing herbs indoors?",
+    "answer": "Yeah, I grow basil in the kitchen last year. I didn't have much success with it because I kept forgetting to water it.",
+    "fixes": {
+      "I grow": [
+        "I grew"
+      ]
+    },
+    "corrected": "Yeah, I grew basil in the kitchen last year. I didn't have much success with it because I kept forgetting to water it.",
+    "reference": "Yeah, I grew basil in the kitchen last year. It didn't go too well because I kept forgetting to water it.",
+    "contrast": "Yeah, I grew basil in the kitchen this year. It didn't go too well because I kept forgetting to water it.",
+    "risk": "time"
+  },
+  {
+    "id": "field-mornings",
+    "phase": "part1",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Do your mornings vary much during the week?",
+    "answer": "Not really. I follow more or less the same routine every morning, with the exception of Fridays, when I start half an hour later.",
+    "corrected": "Not really. I follow more or less the same routine every morning, with the exception of Fridays, when I start half an hour later.",
+    "reference": "Not really. My morning routine is pretty much the same except on Fridays, when I start half an hour later.",
+    "contrast": "Not really. My morning routine is pretty much the same except on Fridays, when I start half an hour earlier.",
+    "risk": "direction"
+  },
+  {
+    "id": "field-bracelet",
+    "phase": "part1",
+    "source": "audio",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Do you have a favourite piece of jewellery?",
+    "answer": "Well, my grandmother give me a silver bracelet when I was eighteen. I only wear it on special occasions.",
+    "fixes": {
+      "grandmother give": [
+        "grandmother gave"
+      ]
+    },
+    "corrected": "Well, my grandmother gave me a silver bracelet when I was eighteen. I only wear it on special occasions.",
+    "reference": "Well, my grandmother gave me a silver bracelet when I was eighteen. I only wear it on special occasions.",
+    "contrast": "Well, my grandmother gave me a silver bracelet when I was sixteen. I only wear it on special occasions.",
+    "risk": "time"
+  },
+  {
+    "id": "field-spare",
+    "phase": "part1",
+    "source": "text",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Do you usually carry any cash?",
+    "answer": "Only a little. There's a bakery around the corner that still doesn't take cards.",
+    "corrected": "Only a little. There's a bakery around the corner that still doesn't take cards."
+  },
+  {
+    "id": "field-notes",
+    "phase": "part1",
+    "source": "audio",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Do you make notes while watching films?",
+    "answer": "No, I just watch. If a line really sticks with me, I might write it down afterwards.",
+    "corrected": "No, I just watch. If a line really sticks with me, I might write it down afterwards."
+  },
+  {
+    "id": "field-keys",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Did you ever get the keys back?",
+    "answer": "Yes, a neighbour find them that evening and came to my flat to give them back to me.",
+    "fixes": {
+      "neighbour find": [
+        "neighbour found"
+      ]
+    },
+    "corrected": "Yes, a neighbour found them that evening and came to my flat to give them back to me.",
+    "reference": "Yes, a neighbour found them that evening and brought them back to my flat.",
+    "contrast": "Yes, a neighbour found them the next evening and brought them back to my flat.",
+    "risk": "time"
+  },
+  {
+    "id": "field-race",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Would you enter that race next year?",
+    "answer": "I might. My friend want to enter as well, and that would make the whole experience a lot more enjoyable for me.",
+    "fixes": {
+      "friend want": [
+        "friend wants"
+      ]
+    },
+    "corrected": "I might. My friend wants to enter as well, and that would make the whole experience a lot more enjoyable for me.",
+    "reference": "I might. My friend wants to enter too, and that would make it a lot more fun for me.",
+    "contrast": "I will. My friend wants to enter too, and that would make it a lot more fun for me.",
+    "risk": "certainty"
+  },
+  {
+    "id": "field-cafe",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Have you been back to the same café since then?",
+    "answer": "Only once. I go there with my cousin last month for the purpose of showing her the view.",
+    "fixes": {
+      "I go": [
+        "I went"
+      ]
+    },
+    "corrected": "Only once. I went there with my cousin last month for the purpose of showing her the view.",
+    "reference": "Only once. I went there with my cousin last month to show her the view.",
+    "contrast": "Twice. I went there with my cousin last month to show her the view.",
+    "risk": "number"
+  },
+  {
+    "id": "field-tiles",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "What happened to the leftover tiles?",
+    "answer": "Well, we kept a few in case we needed them at some point in the future. The rest went back to the shop.",
+    "corrected": "Well, we kept a few in case we needed them at some point in the future. The rest went back to the shop.",
+    "reference": "Well, we kept a few in case we needed them later. The rest went back to the shop.",
+    "contrast": "Well, we kept most of them in case we needed them later. The rest went back to the shop.",
+    "risk": "number"
+  },
+  {
+    "id": "field-hall",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Who else was in the hall when you got there?",
+    "answer": "Just two volunteers. They was still putting the chairs out when I arrived.",
+    "fixes": {
+      "They was": [
+        "They were"
+      ]
+    },
+    "corrected": "Just two volunteers. They were still putting the chairs out when I arrived.",
+    "reference": "Just two volunteers. They were still putting the chairs out when I arrived.",
+    "contrast": "Just three volunteers. They were still putting the chairs out when I arrived.",
+    "risk": "number"
+  },
+  {
+    "id": "field-tickets",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Would you pay to see the show again?",
+    "answer": "Probably not. I loved it, but once was enough for me.",
+    "corrected": "Probably not. I loved it, but once was enough for me."
+  },
+  {
+    "id": "field-night",
+    "phase": "part3",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "How might later opening hours affect a neighbourhood?",
+    "answer": "I think shops that stays open late can make a street feel safer. On the other hand, the people who live above them may find it difficult to get to sleep.",
+    "fixes": {
+      "shops that stays": [
+        "shops that stay"
+      ]
+    },
+    "corrected": "I think shops that stay open late can make a street feel safer. On the other hand, the people who live above them may find it difficult to get to sleep.",
+    "reference": "I think shops that stay open late can make a street feel safer. The downside is that people living above them may have trouble getting to sleep.",
+    "contrast": "I think shops that stay open late can make a street feel safer. The downside is that people living above them will have trouble getting to sleep.",
+    "risk": "certainty"
+  },
+  {
+    "id": "field-mentors",
+    "phase": "part3",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "What can a new employee learn from an experienced colleague?",
+    "answer": "I suppose it depend on the job. In a busy restaurant, for example, a new waiter can learn a lot simply by observing the way an experienced waiter deals with complaints.",
+    "fixes": {
+      "it depend": [
+        "it depends"
+      ]
+    },
+    "corrected": "I suppose it depends on the job. In a busy restaurant, for example, a new waiter can learn a lot simply by observing the way an experienced waiter deals with complaints.",
+    "reference": "I suppose it depends on the job. In a busy restaurant, for example, a new waiter can learn a lot just by watching how an experienced waiter handles complaints.",
+    "contrast": "I suppose it depends on the job. In a busy restaurant, for example, a new waiter can learn a lot just by watching how an manager handles complaints.",
+    "risk": "person"
+  },
+  {
+    "id": "field-swimming",
+    "phase": "part3",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "What could schools do to get more children swimming?",
+    "answer": "One thing schools could do is cover the cost of transport. For some families, getting to the pool cost more than the lesson itself.",
+    "fixes": {
+      "getting to the pool cost": [
+        "getting to the pool costs"
+      ]
+    },
+    "corrected": "One thing schools could do is cover the cost of transport. For some families, getting to the pool costs more than the lesson itself.",
+    "reference": "One option is for schools to pay for transport. For some families, getting to the pool costs more than the lesson itself.",
+    "contrast": "One option is for schools to pay for transport. For most families, getting to the pool costs more than the lesson itself.",
+    "risk": "quantity"
+  },
+  {
+    "id": "field-signs",
+    "phase": "part3",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Are road signs enough to help tourists find their way?",
+    "answer": "Well, I doubt it. They can be useful, but it's quite common for visitors to have difficulty working out which exit they need at a big roundabout.",
+    "corrected": "Well, I doubt it. They can be useful, but it's quite common for visitors to have difficulty working out which exit they need at a big roundabout.",
+    "reference": "Well, I doubt it. They can help, but visitors often struggle to work out which exit to take at a big roundabout.",
+    "contrast": "Well, I think so. They can help, but visitors often struggle to work out which exit to take at a big roundabout.",
+    "risk": "stance"
+  },
+  {
+    "id": "field-apprentices",
+    "phase": "part3",
+    "source": "text",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Why do some employers offer apprenticeships?",
+    "answer": "Some employers wants to train people locally because they can't always find the skills they need in the area.",
+    "fixes": {
+      "employers wants": [
+        "employers want"
+      ]
+    },
+    "corrected": "Some employers want to train people locally because they can't always find the skills they need in the area.",
+    "reference": "Some employers want to train people locally because they can't always find the skills they need in the area.",
+    "contrast": "Some employers want to train people locally because they can never find the skills they need in the area.",
+    "risk": "frequency"
+  },
+  {
+    "id": "field-festivals",
+    "phase": "part3",
+    "source": "audio",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Can a small festival benefit the people who live nearby?",
+    "answer": "I think so, as long as the money goes back into the area. It doesn't help much if all the stalls are run by businesses from elsewhere.",
+    "corrected": "I think so, as long as the money goes back into the area. It doesn't help much if all the stalls are run by businesses from elsewhere."
+  },
+  {
+    "id": "field-studio",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe a place where you learnt to make something by hand.",
+    "answer": "Last autumn I join a pottery class in a studio behind the post office. I'd been looking for something to do on Thursday evenings, and a colleague told me there was a space in her group. The teacher showed us how to make a bowl without using a wheel. At first I kept pressing too hard with my thumbs, so the sides was much thinner than the base. It was necessary for me to start again three times before I got it right. I still use that bowl for my keys. What I liked most about the studio was that nobody minded if you were slow. We could stay for an extra twenty minutes after the class as long as we cleaned the tables before we left.",
+    "fixes": {
+      "I join": [
+        "I joined"
+      ],
+      "sides was": [
+        "sides were"
+      ]
+    },
+    "corrected": "Last autumn I joined a pottery class in a studio behind the post office. I'd been looking for something to do on Thursday evenings, and a colleague told me there was a space in her group. The teacher showed us how to make a bowl without using a wheel. At first I kept pressing too hard with my thumbs, so the sides were much thinner than the base. It was necessary for me to start again three times before I got it right. I still use that bowl for my keys. What I liked most about the studio was that nobody minded if you were slow. We could stay for an extra twenty minutes after the class as long as we cleaned the tables before we left.",
+    "reference": "Last autumn I joined a pottery class in a studio behind the post office. I'd been looking for something to do on Thursday evenings, and a colleague told me there was a space in her group. The teacher showed us how to make a bowl without using a wheel. At first I kept pressing too hard with my thumbs, so the sides were much thinner than the base. I had to start again three times before I got it right. I still use that bowl for my keys. What I liked most about the studio was that nobody minded if you were slow. We could stay for an extra twenty minutes after the class as long as we cleaned the tables before we left.",
+    "contrast": "Last autumn I joined a pottery class in a studio behind the post office. I'd been looking for something to do on Thursday evenings, and a colleague told me there was a space in her group. The teacher showed us how to make a bowl without using a wheel. At first I kept pressing too hard with my thumbs, so the sides were much thinner than the base. I had to start again twice before I got it right. I still use that bowl for my keys. What I liked most about the studio was that nobody minded if you were slow. We could stay for an extra twenty minutes after the class as long as we cleaned the tables before we left.",
+    "risk": "number"
+  },
+  {
+    "id": "field-crossing",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe a short journey that didn't go as expected.",
+    "answer": "Well, this was in April, when my cousin and I were staying with my uncle. There's a footbridge near his house and we wanted to cross it to get to a football match. When we get there, the gate were locked and there was a notice on it saying the bridge was closed for repairs. We didn't know how long it would take us to get there by road. In the end we reached the decision to take a taxi. We arrived just in time to see the first goal. It wasn't a particularly expensive trip, but I remember feeling a bit annoyed because we'd left the house so early. On the way back we walked along the river until we came to the next bridge.",
+    "fixes": {
+      "we get there": [
+        "we got there"
+      ],
+      "gate were locked": [
+        "gate was locked"
+      ]
+    },
+    "corrected": "Well, this was in April, when my cousin and I were staying with my uncle. There's a footbridge near his house and we wanted to cross it to get to a football match. When we got there, the gate was locked and there was a notice on it saying the bridge was closed for repairs. We didn't know how long it would take us to get there by road. In the end we reached the decision to take a taxi. We arrived just in time to see the first goal. It wasn't a particularly expensive trip, but I remember feeling a bit annoyed because we'd left the house so early. On the way back we walked along the river until we came to the next bridge.",
+    "reference": "Well, this was in April, when my cousin and I were staying with my uncle. There's a footbridge near his house and we wanted to cross it to get to a football match. When we got there, the gate was locked and there was a notice on it saying the bridge was closed for repairs. We didn't know how long it would take us to get there by road. In the end we decided to take a taxi. We arrived just in time to see the first goal. It wasn't a particularly expensive trip, but I remember feeling a bit annoyed because we'd left the house so early. On the way back we walked along the river until we came to the next bridge.",
+    "contrast": "Well, this was in August, when my cousin and I were staying with my uncle. There's a footbridge near his house and we wanted to cross it to get to a football match. When we got there, the gate was locked and there was a notice on it saying the bridge was closed for repairs. We didn't know how long it would take us to get there by road. In the end we decided to take a taxi. We arrived just in time to see the first goal. It wasn't a particularly expensive trip, but I remember feeling a bit annoyed because we'd left the house so early. On the way back we walked along the river until we came to the next bridge.",
+    "risk": "time"
+  },
+  {
+    "id": "field-label",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Describe an object that reminds you of a relative.",
+    "answer": "I've got a little paper label from my grandfather's shop. It's about the size of a bus ticket and there are blue lines across it. My grandfather used to write the prices on these labels by hand. When the shop closed, I asked if I could keep one of them. I stuck it inside the cover of a book I was reading at the time, and for several years I completely forgot it was there. I came across it again in the course of packing my things for a move. Now I keep it in a frame on my desk. It probably wouldn't mean much to anyone else, but for me the handwriting brings back the sound of my grandfather reading out prices to his customers.",
+    "corrected": "I've got a little paper label from my grandfather's shop. It's about the size of a bus ticket and there are blue lines across it. My grandfather used to write the prices on these labels by hand. When the shop closed, I asked if I could keep one of them. I stuck it inside the cover of a book I was reading at the time, and for several years I completely forgot it was there. I came across it again in the course of packing my things for a move. Now I keep it in a frame on my desk. It probably wouldn't mean much to anyone else, but for me the handwriting brings back the sound of my grandfather reading out prices to his customers.",
+    "reference": "I've got a little paper label from my grandfather's shop. It's about the size of a bus ticket and there are blue lines across it. My grandfather used to write the prices on these labels by hand. When the shop closed, I asked if I could keep one of them. I stuck it inside the cover of a book I was reading at the time, and for several years I completely forgot it was there. I came across it again while packing my things for a move. Now I keep it in a frame on my desk. It probably wouldn't mean much to anyone else, but for me the handwriting brings back the sound of my grandfather reading out prices to his customers.",
+    "contrast": "I've got a little paper label from my grandfather's shop. It's about the size of a bus ticket and there are blue lines across it. My grandfather used to write the prices on these labels by hand. When the shop closed, I asked if I could keep one of them. I stuck it inside the cover of a book I was reading at the time, and for several weeks I completely forgot it was there. I came across it again while packing my things for a move. Now I keep it in a frame on my desk. It probably wouldn't mean much to anyone else, but for me the handwriting brings back the sound of my grandfather reading out prices to his customers.",
+    "risk": "duration"
+  },
+  {
+    "id": "field-screen",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Describe a film you watched somewhere unusual.",
+    "answer": "Um, two summers ago, some friends and I saw a silent film in a car park. There was a big white screen at one end and a man playing the piano next to it. I didn't knew the name of the film. It was about two brothers who kept getting each other into trouble. What I remember best is the way the pianist reacted when something went wrong. A gust of wind knocked part of the screen over and he carried on playing while the organisers put it back up. Everyone laughed, including the pianist. I wouldn't want to sit on a folding chair for three hours again, but I'm glad I went. Tickets was free, so we bought a few drinks from the people running the event.",
+    "fixes": {
+      "I didn't knew": [
+        "I didn't know"
+      ],
+      "Tickets was": [
+        "Tickets were"
+      ]
+    },
+    "corrected": "Um, two summers ago, some friends and I saw a silent film in a car park. There was a big white screen at one end and a man playing the piano next to it. I didn't know the name of the film. It was about two brothers who kept getting each other into trouble. What I remember best is the way the pianist reacted when something went wrong. A gust of wind knocked part of the screen over and he carried on playing while the organisers put it back up. Everyone laughed, including the pianist. I wouldn't want to sit on a folding chair for three hours again, but I'm glad I went. Tickets were free, so we bought a few drinks from the people running the event.",
+    "reference": "Um, two summers ago, some friends and I saw a silent film in a car park. There was a big white screen at one end and a man playing the piano next to it. I didn't know the name of the film. It was about two brothers who kept getting each other into trouble. What I remember best is the way the pianist reacted when something went wrong. A gust of wind knocked part of the screen over and he carried on playing while the organisers put it back up. Everyone laughed, including the pianist. I wouldn't want to sit on a folding chair for three hours again, but I'm glad I went. Tickets were free, so we bought a few drinks from the people running the event.",
+    "contrast": "Um, two summers ago, some friends and I saw a silent film in a car park. There was a big white screen at one end and a man playing the piano next to it. I didn't know the name of the film. It was about two brothers who kept getting each other into trouble. What I remember best is the way the pianist reacted when something went wrong. A gust of wind knocked part of the screen over and he carried on playing while the organisers put it back up. Everyone laughed, including the pianist. I wouldn't want to sit on a folding chair for three hours again, but I'm glad I went. Tickets were expensive, so we bought a few drinks from the people running the event.",
+    "risk": "price"
+  }
+]

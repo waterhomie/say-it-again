@@ -6,6 +6,7 @@ import {
   getDownloadSupport,
   getPageEnvironment,
   getRecordingSupport,
+  runtimeRows,
 } from "../utils/runtimeDiagnostics.js";
 import { Icon } from "./ui.jsx";
 
@@ -48,10 +49,23 @@ export function SystemCheck({ onBack }) {
   const download = useMemo(() => getDownloadSupport(), []);
 
   useEffect(() => {
-    const startedAt = performance.now();
-    fetchRuntimeDiagnostics()
-      .then((payload) => setApi({ status: payload?.status === "ok" ? "reachable" : "unexpected", elapsedMs: Math.round(performance.now() - startedAt) }))
-      .catch(() => setApi({ status: "failed", elapsedMs: Math.round(performance.now() - startedAt) }));
+    let disposed = false;
+    let timer;
+    async function refresh(remaining) {
+      const start = performance.now();
+      try {
+        const runtime = await fetchRuntimeDiagnostics();
+        if (disposed) return;
+        setApi({ status: runtime?.status === "ok" ? "reachable" : "unexpected", runtime, elapsedMs: Math.round(performance.now() - start) });
+        if (remaining && [runtime?.local_stt_status, runtime?.meaning_model_status].includes("loading")) {
+          timer = setTimeout(() => refresh(remaining - 1), 1500);
+        }
+      } catch {
+        if (!disposed) setApi({ status: "failed", elapsedMs: Math.round(performance.now() - start) });
+      }
+    }
+    void refresh(5);
+    return () => { disposed = true; clearTimeout(timer); };
   }, []);
 
   async function testMic() {
@@ -121,6 +135,9 @@ export function SystemCheck({ onBack }) {
       ) : null}
       <ul className="sys-list">
         <Row label="Server" ok={api.status === "reachable" ? true : api.status === "checking" ? null : false} detail={api.status === "reachable" ? `OK · ${api.elapsedMs} ms` : api.status === "checking" ? "Checking…" : "Can't reach"} />
+        {runtimeRows(api.runtime).map(([label, detail]) => (
+          <Row key={label} label={label} detail={detail} ok={detail === "Unavailable" ? false : null} />
+        ))}
         <Row label="Secure page (HTTPS)" ok={environment.https} detail={environment.https ? "Yes" : "No"} />
         <Row label="Recording" ok={recording.getUserMedia} detail={recording.getUserMedia ? (recording.mediaRecorder ? "Supported" : "WAV fallback") : "Not supported"} />
         <Row label="Saving on device" ok={storage.available} detail={storage.available ? "Works" : "Blocked"} />

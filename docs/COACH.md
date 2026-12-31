@@ -37,3 +37,13 @@ node scripts/coach_trials.mjs --live --port 8018 --seed 77 --repeats 2 --review
 ```
 
 The full run shares three first notes across 12 cases × 2 arms × 2 repetitions, up to 155 HTTP requests. A uses only this conversation. B can use a single prior skill. Dates are simulated. The seed fixes trial order. Provider outputs, conversation IDs and opening scenes can vary. Review the de-identified synthetic responses in `tmp/coach-trials-*/review.jsonl` before consulting the arm assignments in `results.jsonl`. Separate declined or redirected opportunities from missed evidence. Check that Clara lets the learner supply motives, answers the exact question and stops prompting after the point is made. The runner checks observable failures and timing. It cannot establish real learning gains.
+
+## New topics across days
+
+Preview the [independent scenarios](../backend/fixtures/coach_holdout.json) offline with `node scripts/coach_trials.mjs --holdout`. The following paired trial uses a running local backend and makes paid requests.
+
+```powershell
+node scripts/coach_trials.mjs --holdout --live --port 8018 --seed 514 --repeats 1 --review
+```
+
+For each topic, first judge whether Clara created an opening for the skill without supplying the answer. Separately inspect the evidence for agreement, story endings or reasons. Distinguish independent use, asking for help, changing direction and a turn with no comparable evidence. A different valid expression can be appropriate. Keep simulated speech separate from typed evidence. The scripted learner checks attribution across simulated days. Real learners and real recordings are still needed to evaluate progress.

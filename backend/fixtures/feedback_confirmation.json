@@ -1,0 +1,436 @@
+[
+  {
+    "id": "final-gym",
+    "phase": "part1",
+    "source": "text",
+    "question": "What do you like about your local gym?",
+    "answer": "My gym open at six on weekdays, so I can swim before my shift starts.",
+    "expect": "fix",
+    "fixes": {
+      "gym open": [
+        "gym opens"
+      ]
+    },
+    "facts": [
+      [
+        "six",
+        "6"
+      ],
+      [
+        "weekdays"
+      ],
+      [
+        "before"
+      ]
+    ],
+    "reference": "My gym opens at six on weekdays, so I can swim before my shift starts.",
+    "contrast": "My gym opens at six on weekends, so I can swim before my shift starts."
+  },
+  {
+    "id": "final-photos",
+    "phase": "part1",
+    "source": "audio",
+    "question": "Who takes most of the photographs at family gatherings?",
+    "answer": "Um, my uncle usually take the photos, but I took them at the last wedding.",
+    "expect": "fix",
+    "fixes": {
+      "uncle usually take": [
+        "uncle usually takes"
+      ]
+    },
+    "facts": [
+      [
+        "uncle"
+      ],
+      [
+        "wedding"
+      ]
+    ],
+    "reference": "Um, my uncle usually takes the photos, but I took them at the last wedding.",
+    "contrast": "Um, my brother usually takes the photos, but I took them at the last wedding."
+  },
+  {
+    "id": "final-market",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a market stall you remember visiting. Say where it was, what you saw and why you remember it.",
+    "answer": "When I was visiting my sister in Lisbon last year, we got up early one morning and walked down to a market by the river. The first thing I noticed was a stall covered in old postcards. A man behind the counter had sorted them into little wooden boxes, one for each neighbourhood. I spent nearly an hour looking through the cards because I wanted to find a picture of the street where my sister lived. In the end I found three postcard showing her building before it was turned into flats. I bought all three and sent one to my parents. The other two are still on my sister's fridge. I remember that morning because neither of us had realised how much her street had changed over the years.",
+    "expect": "fix",
+    "fixes": {
+      "three postcard": [
+        "three postcards"
+      ]
+    },
+    "facts": [
+      [
+        "Lisbon"
+      ],
+      [
+        "nearly an hour",
+        "almost an hour"
+      ],
+      [
+        "fridge",
+        "refrigerator"
+      ]
+    ],
+    "reference": "When I was visiting my sister in Lisbon last year, we got up early one morning and walked down to a market by the river. The first thing I noticed was a stall covered in old postcards. A man behind the counter had sorted them into little wooden boxes, one for each neighbourhood. I spent nearly an hour looking through the cards because I wanted to find a picture of the street where my sister lived. In the end I found three postcards showing her building before it was turned into flats. I bought all three and sent one to my parents. The other two are still on my sister's fridge. I remember that morning because neither of us had realised how much her street had changed over the years.",
+    "contrast": "When I was visiting my sister in Lisbon last year, we got up early one morning and walked down to a market by the river. The first thing I noticed was a stall covered in old postcards. A man behind the counter had sorted them into little wooden boxes, one for each neighbourhood. I spent nearly an hour looking through the cards because I wanted to find a picture of the street where my sister lived. In the end I found three postcards showing her building before it was turned into flats. I bought all three and sent two to my parents. The other two are still on my sister's fridge. I remember that morning because neither of us had realised how much her street had changed over the years."
+  },
+  {
+    "id": "final-projector",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a presentation that did not go as planned. Explain what you did and how people reacted.",
+    "answer": "Last Friday I had to give a short presentation about our school garden. I had spent most of the week taking photos of the vegetables we'd grown. When I arrived, the projector was broken. A colleague lent me some large sheets of paper. I fold them in half because we didn't have enough space on the board. We drew a rough map of the garden and marked the different vegetables in coloured pencil. At first I was a little embarrassed by the drawings, but the children seemed to enjoy guessing what they were. In fact, two of them asked if they could join the gardening club. I'd still prefer to have the photos next time, but at least I know I can manage without them.",
+    "expect": "fix",
+    "fixes": {
+      "I fold": [
+        "I folded"
+      ]
+    },
+    "facts": [
+      [
+        "Friday"
+      ],
+      [
+        "projector"
+      ],
+      [
+        "without"
+      ]
+    ],
+    "reference": "Last Friday I had to give a short presentation about our school garden. I had spent most of the week taking photos of the vegetables we'd grown. When I arrived, the projector was broken. A colleague lent me some large sheets of paper. I folded them in half because we didn't have enough space on the board. We drew a rough map of the garden and marked the different vegetables in coloured pencil. At first I was a little embarrassed by the drawings, but the children seemed to enjoy guessing what they were. In fact, two of them asked if they could join the gardening club. I'd still prefer to have the photos next time, but at least I know I can manage without them.",
+    "contrast": "Last Friday I had to give a short presentation about our school garden. I had spent most of the week taking photos of the vegetables we'd grown. When I arrived, the projector was broken. A colleague lent me some large sheets of paper. I folded them in half because we didn't have enough space on the board. We drew a rough map of the garden and marked the different vegetables in coloured pencil. At first I was a little embarrassed by the drawings, but the children seemed to enjoy guessing what they were. In fact, all of them asked if they could join the gardening club. I'd still prefer to have the photos next time, but at least I know I can manage without them."
+  },
+  {
+    "id": "final-lesson",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "Did the lesson change the way you draw?",
+    "answer": "Yes. I didn't knew how to shade a face before that class, but now I can.",
+    "expect": "fix",
+    "fixes": {
+      "didn't knew": [
+        "didn't know",
+        "did not know"
+      ]
+    },
+    "facts": [
+      [
+        "before"
+      ],
+      [
+        "now"
+      ]
+    ],
+    "reference": "Yes. I didn't know how to shade a face before that class, but now I can.",
+    "contrast": "Yes. I didn't know how to shade a face before that class, but now I can't."
+  },
+  {
+    "id": "final-snack",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Who would you share that snack with?",
+    "answer": "I'd share it with both my cousin because they love anything salty.",
+    "expect": "fix",
+    "fixes": {
+      "both my cousin": [
+        "both my cousins"
+      ]
+    },
+    "facts": [
+      [
+        "both"
+      ],
+      [
+        "salty"
+      ]
+    ],
+    "reference": "I'd share it with both my cousins because they love anything salty.",
+    "contrast": "I'd share it with both my cousins because they love anything sweet."
+  },
+  {
+    "id": "final-traffic",
+    "phase": "part3",
+    "source": "text",
+    "question": "Do longer school holidays help ease traffic congestion?",
+    "answer": "They might help a little. There are fewer bus on the road in July, but most people still drives to work.",
+    "expect": "fix",
+    "fixes": {
+      "fewer bus": [
+        "fewer buses"
+      ],
+      "most people still drives": [
+        "most people still drive"
+      ]
+    },
+    "facts": [
+      [
+        "July"
+      ],
+      [
+        "still"
+      ]
+    ],
+    "reference": "They might help a little. There are fewer buses on the road in July, but most people still drive to work.",
+    "contrast": "They might help a little. There are more buses on the road in July, but most people still drive to work."
+  },
+  {
+    "id": "final-gifts",
+    "phase": "part3",
+    "source": "audio",
+    "question": "Why do some employers give their staff gift cards instead of cash?",
+    "answer": "Some employers thinks a gift card feels more personal. I don't think it make much difference if the amount is small.",
+    "expect": "fix",
+    "fixes": {
+      "employers thinks": [
+        "employers think"
+      ],
+      "it make": [
+        "it makes"
+      ]
+    },
+    "facts": [
+      [
+        "personal"
+      ],
+      [
+        "small"
+      ]
+    ],
+    "reference": "Some employers think a gift card feels more personal. I don't think it makes much difference if the amount is small.",
+    "contrast": "Some employers think a gift card feels more personal. I don't think it makes much difference even if the amount is large."
+  },
+  {
+    "id": "final-radio",
+    "phase": "part1",
+    "source": "audio",
+    "question": "When do you listen to the radio?",
+    "answer": "Yeah, the only time I listen to the radio is when I'm cooking dinner on my own.",
+    "expect": "polish",
+    "facts": [
+      [
+        "only"
+      ],
+      [
+        "dinner"
+      ],
+      [
+        "on my own",
+        "alone",
+        "by myself"
+      ]
+    ],
+    "reference": "Yeah, I only listen to the radio when I'm cooking dinner on my own.",
+    "contrast": "Yeah, I only listen to the radio when I'm cooking dinner with friends."
+  },
+  {
+    "id": "final-pets",
+    "phase": "part1",
+    "source": "text",
+    "question": "Would you like to have a pet in the future?",
+    "answer": "I haven't made a decision about whether I'll get a dog once I move out.",
+    "expect": "polish",
+    "facts": [
+      [
+        "dog"
+      ],
+      [
+        "whether",
+        "if"
+      ]
+    ],
+    "reference": "I haven't decided whether I'll get a dog once I move out.",
+    "contrast": "I haven't decided whether I'll get a dog before I move out."
+  },
+  {
+    "id": "final-book",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a book you returned to years later. Say where you found it and why you read it again.",
+    "answer": "At the age of eleven, I borrowed a book of adventure stories from my school library. It had a green cover and a map of an island on the first page. I never finished the last story because I had to give the book back before the end of term. Last spring I found a copy in a second-hand bookshop near my office. I recognised the map straight away and bought it for less than the price of a cup of coffee. That evening I sat down to read the last story. It was much shorter than I remembered, but I still wanted to know how it ended. I haven't read the other stories again yet. I'm saving them for my next holiday.",
+    "expect": "polish",
+    "facts": [
+      [
+        "green"
+      ],
+      [
+        "last spring"
+      ],
+      [
+        "less than",
+        "cheaper than"
+      ]
+    ],
+    "reference": "When I was eleven, I borrowed a book of adventure stories from my school library. It had a green cover and a map of an island on the first page. I never finished the last story because I had to give the book back before the end of term. Last spring I found a copy in a second-hand bookshop near my office. I recognised the map straight away and bought it for less than the price of a cup of coffee. That evening I sat down to read the last story. It was much shorter than I remembered, but I still wanted to know how it ended. I haven't read the other stories again yet. I'm saving them for my next holiday.",
+    "contrast": "When I was eleven, I borrowed a book of adventure stories from my school library. It had a green cover and a map of an island on the first page. I never finished the last story because I had to give the book back before the end of term. Last spring I found a copy in a second-hand bookshop near my office. I recognised the map straight away and bought it for more than the price of a cup of coffee. That evening I sat down to read the last story. It was much shorter than I remembered, but I still wanted to know how it ended. I haven't read the other stories again yet. I'm saving them for my next holiday."
+  },
+  {
+    "id": "final-lanes",
+    "phase": "part2_long",
+    "source": "audio",
+    "question": "Describe a sport you tried with someone from your family. Explain where you played and how you felt.",
+    "answer": "Last summer my cousin and I went bowling at a place just outside town. It was the first time either of us had tried it, so we asked the woman at the desk to show us how everything worked. She found us some shoes and gave us a lane at the far end of the room. I was quite nervous at first because there was a group of very good players next to us. We played for a period of about half an hour before we managed to knock down all the pins in one go. My cousin got there first, which didn't surprise me at all. I wouldn't say I'm good at it now, but I had fun and I'd happily go back with her.",
+    "expect": "polish",
+    "facts": [
+      [
+        "bowling"
+      ],
+      [
+        "half an hour",
+        "30 minutes",
+        "thirty minutes"
+      ],
+      [
+        "first"
+      ]
+    ],
+    "reference": "Last summer my cousin and I went bowling at a place just outside town. It was the first time either of us had tried it, so we asked the woman at the desk to show us how everything worked. She found us some shoes and gave us a lane at the far end of the room. I was quite nervous at first because there was a group of very good players next to us. We played for about half an hour before we managed to knock down all the pins in one go. My cousin got there first, which didn't surprise me at all. I wouldn't say I'm good at it now, but I had fun and I'd happily go back with her.",
+    "contrast": "Last summer my cousin and I went bowling at a place just outside town. It was the first time either of us had tried it, so we asked the woman at the desk to show us how everything worked. She found us some shoes and gave us a lane at the far end of the room. I was quite nervous at first because there was a group of very good players next to us. We played for about half an hour before we managed to knock down all the pins in one go. I got there first, which didn't surprise me at all. I wouldn't say I'm good at it now, but I had fun and I'd happily go back with her."
+  },
+  {
+    "id": "final-hike",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Why did you choose that path?",
+    "answer": "the reason why we chose that path was that the other one was flooded",
+    "expect": "polish",
+    "facts": [
+      [
+        "flooded",
+        "under water"
+      ]
+    ],
+    "reference": "We chose that path because the other one was flooded.",
+    "contrast": "We chose that path because the other one was closed for repairs."
+  },
+  {
+    "id": "final-shoes",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "How often do you wear those shoes now?",
+    "answer": "I wear them on very few occasions these days, mainly because they're a bit tight.",
+    "expect": "polish",
+    "facts": [
+      [
+        "tight"
+      ],
+      [
+        "mainly",
+        "mostly",
+        "main reason"
+      ]
+    ],
+    "reference": "I rarely wear them these days, mainly because they're a bit tight.",
+    "contrast": "I rarely wear them these days, mainly because they're extremely tight."
+  },
+  {
+    "id": "final-design",
+    "phase": "part3",
+    "source": "audio",
+    "question": "How could public squares be more inviting for older people?",
+    "answer": "One thing councils could do to help older people is to put more benches in the shade.",
+    "expect": "polish",
+    "facts": [
+      [
+        "benches",
+        "seating"
+      ],
+      [
+        "shade",
+        "shaded areas"
+      ]
+    ],
+    "reference": "Councils could help older people by putting more benches in the shade.",
+    "contrast": "Councils must help older people by putting more benches in the shade."
+  },
+  {
+    "id": "final-bikes",
+    "phase": "part3",
+    "source": "text",
+    "question": "Do cycle lanes always make streets safer?",
+    "answer": "I am of the opinion that cycle lanes can make streets safer, but only if they are kept clear of parked cars.",
+    "expect": "polish",
+    "facts": [
+      [
+        "can",
+        "could"
+      ],
+      [
+        "only if",
+        "as long as"
+      ],
+      [
+        "parked cars",
+        "parked vehicles"
+      ]
+    ],
+    "reference": "I think cycle lanes can make streets safer, but only if they're kept clear of parked cars.",
+    "contrast": "I think cycle lanes can make streets safer, but even if they're kept clear of parked cars."
+  },
+  {
+    "id": "final-socks",
+    "phase": "part1",
+    "source": "text",
+    "question": "Is there anything you always pack for a weekend away?",
+    "expect": "clean",
+    "answer": "An extra pair of socks. It's a habit I picked up after a particularly wet walking holiday."
+  },
+  {
+    "id": "final-sign",
+    "phase": "part2_long",
+    "source": "text",
+    "question": "Describe a sign that made you smile. Say what it said and where you saw it.",
+    "expect": "clean",
+    "answer": "I spotted a small handwritten sign in the window of a café near my flat last Tuesday. It said they were closed for an important meeting with a new puppy. I was a bit disappointed because I'd walked all that way for a slice of cake, but I couldn't help laughing. There was even a little paw print next to the opening time for the following day. When I went back the next morning, the owner showed me a picture of the puppy asleep in a cardboard box. Apparently she'd spent half the night trying to keep it off the sofa. I got my cake in the end, and now I look out for a new sign every time I walk past."
+  },
+  {
+    "id": "final-price",
+    "phase": "part2_followup",
+    "source": "audio",
+    "question": "Was the concert worth what you paid?",
+    "expect": "clean",
+    "answer": "Absolutely. I'd have paid twice as much just to hear the last song."
+  },
+  {
+    "id": "final-small",
+    "phase": "part3",
+    "source": "text",
+    "question": "Can small shops compete with large online retailers?",
+    "expect": "clean",
+    "answer": "On price alone, probably not. But if I need a suit altered by tomorrow, I'd much rather talk to someone just down the road."
+  },
+  {
+    "id": "final-art",
+    "phase": "part1",
+    "source": "audio",
+    "question": "Which room in your home gets the most natural light?",
+    "expect": "transcript_uncertain",
+    "answer": "It's the [inaudible] because it faces south."
+  },
+  {
+    "id": "final-customs",
+    "phase": "part1",
+    "source": "text",
+    "question": "Are local customs important to you?",
+    "expect": "clarification",
+    "answer": "Could you explain what you mean by local customs?"
+  },
+  {
+    "id": "final-coach",
+    "phase": "part2_followup",
+    "source": "text",
+    "question": "What did the coach say to you at the end?",
+    "expect": "off_topic",
+    "answer": "The river near our village freezes over in January."
+  },
+  {
+    "id": "final-clock",
+    "phase": "part3",
+    "source": "audio",
+    "question": "Why might a four-day working week appeal to parents?",
+    "expect": "insufficient",
+    "answer": "Erm, well... um, uh."
+  }
+]

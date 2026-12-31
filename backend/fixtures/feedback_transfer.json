@@ -1,0 +1,280 @@
+[
+  {
+    "id": "trial-lantern-walk",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "fix",
+    "question": "What did you do to get ready for the parade?",
+    "answer": "My uncle gave me two paper lanterns last Saturday. I hang them outside because the room was too crowded. We took them down that evening.",
+    "fixes": {
+      "hang": [
+        "hung"
+      ]
+    },
+    "reference": "My uncle gave me two paper lanterns last Saturday. I hung them outside because the room was too crowded. We took them down that evening.",
+    "contrast": "My uncle gave me two paper lanterns last Saturday. My uncle hung them outside because the room was too crowded. We took them down that evening."
+  },
+  {
+    "id": "trial-floor",
+    "phase": "part2_long",
+    "source": "audio",
+    "expect": "fix",
+    "question": "Tell me about something you repaired together.",
+    "answer": "We found three loose tiles in the hall last weekend. We replace them because one had already cracked. The floor looked much better the next morning.",
+    "fixes": {
+      "replace": [
+        "replaced"
+      ]
+    },
+    "reference": "We found three loose tiles in the hall last weekend. We replaced them because one had already cracked. The floor looked much better the next morning.",
+    "contrast": "We found thirteen loose tiles in the hall last weekend. We replaced them because one had already cracked. The floor looked much better the next morning."
+  },
+  {
+    "id": "trial-jumper",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "fix",
+    "question": "What did you do with the sweater?",
+    "answer": "My cousin left her sweater here yesterday. I wash it because it was muddy. She collected it that night.",
+    "fixes": {
+      "wash": [
+        "washed"
+      ]
+    },
+    "reference": "My cousin left her sweater here yesterday. I washed it because it was muddy. She collected it that night.",
+    "contrast": "My cousin left her sweater here yesterday. I washed it because it was muddy. She sold it that night."
+  },
+  {
+    "id": "trial-acoustic",
+    "phase": "part1",
+    "source": "text",
+    "expect": "fix",
+    "question": "Who usually tunes your guitar?",
+    "answer": "My flatmate tune it for me, but I change the strings myself.",
+    "fixes": {
+      "tune": [
+        "tunes"
+      ]
+    },
+    "reference": "My flatmate tunes it for me, but I change the strings myself.",
+    "contrast": "My flatmate tunes it for me, but he changes the strings too."
+  },
+  {
+    "id": "trial-parcels",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "fix",
+    "question": "What did you send your brother?",
+    "answer": "Yesterday I send my brother two parcel for his birthday.",
+    "fixes": {
+      "send": [
+        "sent"
+      ],
+      "parcel": [
+        "parcels"
+      ]
+    },
+    "reference": "Yesterday I sent my brother two parcels for his birthday.",
+    "contrast": "Yesterday I sent my father two parcels for his birthday."
+  },
+  {
+    "id": "trial-museum",
+    "phase": "part3",
+    "source": "text",
+    "expect": "fix",
+    "question": "Why do small museums need volunteers?",
+    "answer": "Volunteers makes it easier to open at weekends, and each visitor get more attention.",
+    "fixes": {
+      "makes": [
+        "make"
+      ],
+      "get": [
+        "gets"
+      ]
+    },
+    "reference": "Volunteers make it easier to open at weekends, and each visitor gets more attention.",
+    "contrast": "Volunteers make it easier to open at weekends, and each visitor gets less attention."
+  },
+  {
+    "id": "trial-loaves",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "fix",
+    "question": "How many loaves were left at closing time?",
+    "answer": "There was only three loaves left when the bakery closed.",
+    "fixes": {
+      "was": [
+        "were"
+      ]
+    },
+    "reference": "There were only three loaves left when the bakery closed.",
+    "contrast": "There were at least three loaves left when the bakery closed."
+  },
+  {
+    "id": "trial-piano",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "fix",
+    "question": "What do you practise in the evening?",
+    "answer": "I usually plays the piano for about twenty minutes after dinner.",
+    "fixes": {
+      "plays": [
+        "play"
+      ]
+    },
+    "reference": "I usually play the piano for about twenty minutes after dinner.",
+    "contrast": "I usually play the piano for exactly twenty minutes after dinner."
+  },
+  {
+    "id": "trial-bridge",
+    "phase": "part1",
+    "source": "text",
+    "expect": "polish",
+    "question": "Why did you take a different route today?",
+    "answer": "The reason I took the footbridge was that the main road was closed.",
+    "reference": "I took the footbridge because the main road was closed.",
+    "contrast": "I took the footbridge because I thought the main road was closed."
+  },
+  {
+    "id": "trial-metal",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "polish",
+    "question": "Why did you keep the metal box?",
+    "answer": "The reason why I kept it was that it belonged to my aunt.",
+    "reference": "I kept it because it belonged to my aunt.",
+    "contrast": "I kept it because it was a gift from my aunt."
+  },
+  {
+    "id": "trial-quiet",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Why do some people choose to work at night?",
+    "answer": "The reason some people work at night is that they can concentrate better when the house is quiet.",
+    "reference": "Some people work at night because they can concentrate better when the house is quiet.",
+    "contrast": "Most people work at night because they can concentrate better when the house is quiet."
+  },
+  {
+    "id": "trial-duet",
+    "phase": "part1",
+    "source": "text",
+    "expect": "polish",
+    "question": "Will you join the choir next year?",
+    "answer": "I have not yet made a decision about whether I will join the choir next year.",
+    "reference": "I haven't decided yet whether I'll join the choir next year.",
+    "contrast": "I have decided that I'll join the choir next year."
+  },
+  {
+    "id": "trial-duplex",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "polish",
+    "question": "Will you rent the flat you mentioned?",
+    "answer": "We haven't made a decision yet about whether to rent it.",
+    "reference": "We haven't decided yet whether to rent it.",
+    "contrast": "We have decided to rent it."
+  },
+  {
+    "id": "trial-club",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "polish",
+    "question": "How do clubs choose a venue?",
+    "answer": "In my experience, the members usually make a decision about where to meet after they check the prices.",
+    "reference": "In my experience, the members usually decide where to meet after they check the prices.",
+    "contrast": "In my experience, the members usually decide where to meet before they check the prices."
+  },
+  {
+    "id": "trial-sewing",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "polish",
+    "question": "Tell me about a class you tried and why.",
+    "answer": "My neighbour had an extra ticket for a sewing class. The reason I went was that I wanted to fix my own clothes. I still use the bag we made that day.",
+    "reference": "My neighbour had an extra ticket for a sewing class. I went because I wanted to fix my own clothes. I still use the bag we made that day.",
+    "contrast": "My neighbour had an extra ticket for a sewing class. I went because I wanted to fix my own clothes. I used to use the bag we made that day."
+  },
+  {
+    "id": "trial-patient",
+    "phase": "part3",
+    "source": "text",
+    "expect": "polish",
+    "question": "What would encourage more people to see a doctor?",
+    "answer": "I think it would be helpful if people could make an appointment without having to make a phone call.",
+    "reference": "I think it would help if people could book an appointment without having to call.",
+    "contrast": "I think it would help if people had to book an appointment without having to call."
+  },
+  {
+    "id": "trial-herbs",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Do you grow anything at home?",
+    "answer": "Yes, I am in the habit of growing a small amount of mint on my balcony.",
+    "reference": "Yes, I usually grow a little mint on my balcony.",
+    "contrast": "Yes, I usually grow a lot of mint on my balcony."
+  },
+  {
+    "id": "trial-shared",
+    "phase": "part3",
+    "source": "text",
+    "expect": "polish",
+    "question": "Why do some people use shared tools?",
+    "answer": "One of the reasons why people borrow tools is that they only need them once or twice a year.",
+    "reference": "One reason people borrow tools is that they only need them once or twice a year.",
+    "contrast": "One reason people borrow tools is that they only need them once or twice a month."
+  },
+  {
+    "id": "trial-cables",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "polish",
+    "question": "Tell me about something you learnt from a friend.",
+    "answer": "At first I was unable to work out which cable to use. A friend showed me how to connect the monitor, and I was able to do it on my own the following day.",
+    "reference": "At first I couldn't work out which cable to use. A friend showed me how to connect the monitor, and I could do it by myself the next day.",
+    "contrast": "At first I couldn't work out which cable to use. A friend showed me how to connect the monitor, and I could do it by myself that evening."
+  },
+  {
+    "id": "trial-pots",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "polish",
+    "question": "What do you do with empty jars?",
+    "answer": "I use them for the purpose of storing things like rice and lentils.",
+    "reference": "I use them to store things like rice and lentils.",
+    "contrast": "I use them to store things like pasta and lentils."
+  },
+  {
+    "id": "trial-curtains",
+    "phase": "part2_long",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Tell me about a present you still use.",
+    "answer": "My sister gave me these curtains last winter. I keep them closed because I work nights. She picked the colour herself."
+  },
+  {
+    "id": "trial-gloves",
+    "phase": "part1",
+    "source": "text",
+    "expect": "clean",
+    "question": "Do you wear gloves when you cycle?",
+    "answer": "Only when it's really cold. I like to feel the handlebars."
+  },
+  {
+    "id": "trial-maps",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Should every town provide free maps?",
+    "answer": "I'm not sure every town needs them, but they can be useful if the signs are hard to read."
+  },
+  {
+    "id": "trial-meal",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "clean",
+    "question": "Did you cook together again?",
+    "answer": "No, we didn't, but we still meet for lunch every Friday."
+  }
+]

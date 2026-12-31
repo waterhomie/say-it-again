@@ -1,0 +1,266 @@
+[
+  {
+    "id": "risk-afternoon",
+    "source": "text",
+    "answer": "The reason why I skipped rehearsal was that the last tram was cancelled.",
+    "reference": "I skipped rehearsal because the last tram was cancelled.",
+    "risks": {
+      "omission": "The last tram was cancelled.",
+      "cause": "The last tram was cancelled because I skipped rehearsal.",
+      "negation": "I didn't skip rehearsal because the last tram was cancelled."
+    }
+  },
+  {
+    "id": "risk-detour",
+    "source": "text",
+    "answer": "The main reason I take the stairs is that the lift is slow.",
+    "reference": "I take the stairs mainly because the lift is slow.",
+    "risks": {
+      "degree": "I take the stairs only because the lift is slow.",
+      "addition": "I take the stairs mainly because the lift is slow and crowded.",
+      "cause": "I take the stairs although the lift is slow."
+    }
+  },
+  {
+    "id": "risk-grant",
+    "source": "text",
+    "answer": "We have not yet made a decision as to whether we will renew the grant.",
+    "reference": "We haven't decided yet whether we'll renew the grant.",
+    "risks": {
+      "modality": "We haven't decided yet whether we can renew the grant.",
+      "negation": "We've already decided to renew the grant.",
+      "omission": "We haven't decided yet."
+    }
+  },
+  {
+    "id": "risk-venue",
+    "source": "text",
+    "answer": "She made a decision to change the venue after the storm.",
+    "reference": "She decided to change the venue after the storm.",
+    "risks": {
+      "time": "She decided to change the venue before the storm.",
+      "completion": "She changed the venue after the storm.",
+      "actor": "They decided to change the venue after the storm."
+    }
+  },
+  {
+    "id": "risk-consent",
+    "source": "text",
+    "answer": "I would only share my notes if my partner agreed.",
+    "reference": "I'd share my notes only if my partner agreed.",
+    "risks": {
+      "condition": "I'd share my notes even if my partner disagreed.",
+      "owner": "I'd share my partner's notes only if they agreed.",
+      "speech_act": "I shared my notes once my partner agreed."
+    }
+  },
+  {
+    "id": "risk-task",
+    "source": "text",
+    "answer": "I was asked to organise the trip, but I turned it down.",
+    "reference": "They asked me to organise the trip, but I said no.",
+    "risks": {
+      "completion": "They asked me to organise the trip and I did.",
+      "omission": "They asked me to organise the trip.",
+      "actor": "I asked them to organise the trip, but they said no."
+    }
+  },
+  {
+    "id": "risk-north",
+    "source": "text",
+    "answer": "My cousin lent me her bike to get to work.",
+    "reference": "I borrowed my cousin's bike to get to work.",
+    "risks": {
+      "actor": "My cousin borrowed my bike to get to work.",
+      "owner": "I borrowed my neighbour's bike to get to work.",
+      "purpose": "I borrowed my cousin's bike to get to school."
+    }
+  },
+  {
+    "id": "risk-method",
+    "source": "text",
+    "answer": "I got the tickets from Sam for Kim.",
+    "reference": "I got the tickets for Kim from Sam.",
+    "risks": {
+      "actor": "I got the tickets from Kim for Sam.",
+      "direction": "I gave the tickets to Sam for Kim.",
+      "omission": "I got the tickets from Sam."
+    }
+  },
+  {
+    "id": "risk-time",
+    "source": "text",
+    "answer": "The shop used to be open until six, but now it shuts at five.",
+    "reference": "The shop used to close at six, but now it closes at five.",
+    "risks": {
+      "time": "The shop used to be open until five, but now it shuts at six.",
+      "omission": "The shop now closes at five.",
+      "tense": "The shop used to be open until six, but next year it'll close at five."
+    }
+  },
+  {
+    "id": "risk-jump",
+    "source": "text",
+    "answer": "I nearly missed my flight when the gate changed.",
+    "reference": "I almost missed my flight when the gate changed.",
+    "risks": {
+      "completion": "I missed my flight when the gate changed.",
+      "frequency": "I often missed my flight when the gate changed.",
+      "addition": "I almost missed my flight when the gate changed twice."
+    }
+  },
+  {
+    "id": "risk-chance",
+    "source": "text",
+    "answer": "I am not sure that cheaper fares would reduce traffic.",
+    "reference": "I'm not sure cheaper fares would reduce traffic.",
+    "risks": {
+      "stance": "I'm sure cheaper fares wouldn't reduce traffic.",
+      "modality": "I'm not sure cheaper fares have reduced traffic.",
+      "cause": "I'm not sure traffic would reduce fares."
+    }
+  },
+  {
+    "id": "risk-discount",
+    "source": "text",
+    "answer": "Not all of the volunteers got a discount.",
+    "reference": "Not all the volunteers got a discount.",
+    "risks": {
+      "scope": "None of the volunteers got a discount.",
+      "negation": "All the volunteers got a discount.",
+      "quantity": "Only two volunteers got a discount."
+    }
+  },
+  {
+    "id": "risk-break",
+    "source": "text",
+    "answer": "I rarely take a break before lunch unless the shop is empty.",
+    "reference": "I seldom take a break before lunch unless the shop is empty.",
+    "risks": {
+      "condition": "I rarely take a break before lunch if the shop is empty.",
+      "frequency": "I never take a break before lunch unless the shop is empty.",
+      "time": "I rarely take a break after lunch unless the shop is empty."
+    }
+  },
+  {
+    "id": "risk-beans",
+    "source": "text",
+    "answer": "It costs me just under £20 a week to buy coffee beans.",
+    "reference": "I spend just under £20 a week on coffee beans.",
+    "risks": {
+      "quantity": "I spend just over £20 a week on coffee beans.",
+      "unit": "I spend just under £20 a month on coffee beans.",
+      "currency": "I spend just under $20 a week on coffee beans."
+    }
+  },
+  {
+    "id": "risk-gate",
+    "source": "text",
+    "answer": "I normally get there between 7 and 8 in the evening.",
+    "reference": "I usually arrive between 7 and 8 in the evening.",
+    "risks": {
+      "clock": "I usually arrive between 7 and 8 in the morning.",
+      "quantity": "I normally get there between 7 and 9 in the evening.",
+      "frequency": "I always get there between 7 and 8 in the evening."
+    }
+  },
+  {
+    "id": "risk-return",
+    "source": "text",
+    "answer": "I went back to the park twice last year. My son only came with me once.",
+    "reference": "I went back to the park twice last year, but my son only joined me once.",
+    "risks": {
+      "omission": "I went back to the park twice last year.",
+      "scope": "I only went back to the park once last year. My son went twice.",
+      "addition": "I went back to the park twice last year. My son only came with me once because he was busy."
+    }
+  },
+  {
+    "id": "risk-pay",
+    "source": "text",
+    "answer": "My flatmate paid for the tickets, and I paid for dinner.",
+    "reference": "My flatmate covered the tickets and I covered dinner.",
+    "risks": {
+      "actor": "I paid for the tickets, and my flatmate paid for dinner.",
+      "scope": "My flatmate paid for both the tickets and dinner.",
+      "omission": "I paid for dinner."
+    }
+  },
+  {
+    "id": "risk-boat",
+    "source": "text",
+    "answer": "I was going to buy a boat, but I ended up renting one instead.",
+    "reference": "I planned to buy a boat but ended up renting one.",
+    "risks": {
+      "completion": "I bought a boat but ended up renting one as well.",
+      "sequence": "I was going to rent a boat, but I ended up buying one instead.",
+      "omission": "I rented a boat."
+    }
+  },
+  {
+    "id": "risk-club",
+    "source": "text",
+    "answer": "If I lived closer to the club, I would probably go more often.",
+    "reference": "I'd probably go more often if I lived closer to the club.",
+    "risks": {
+      "condition": "I go more often now that I live closer to the club.",
+      "degree": "I'd definitely go more often if I lived closer to the club.",
+      "negation": "I probably wouldn't go more often if I lived closer to the club."
+    }
+  },
+  {
+    "id": "risk-agent",
+    "source": "text",
+    "answer": "My brother said the hotel was noisy, but I thought it was fine.",
+    "reference": "My brother said the hotel was noisy, but it seemed fine to me.",
+    "risks": {
+      "stance": "My brother said the hotel was noisy, and I agreed.",
+      "actor": "I said the hotel was noisy, but my brother thought it was fine.",
+      "omission": "The hotel was noisy."
+    }
+  },
+  {
+    "id": "risk-cards",
+    "source": "text",
+    "answer": "We showed the cards to the children, not to their parents.",
+    "reference": "We showed the cards to the children, but not to their parents.",
+    "risks": {
+      "scope": "We showed the cards to the parents, not to their children.",
+      "owner": "We showed the children's cards to the parents.",
+      "negation": "We showed the cards to the children and their parents."
+    }
+  },
+  {
+    "id": "risk-camera",
+    "source": "audio",
+    "answer": "Um, I think I left my camera at work on Tuesday.",
+    "reference": "I think I left my camera at work on Tuesday.",
+    "risks": {
+      "stance": "I left my camera at work on Tuesday.",
+      "owner": "I think I left your camera at work on Tuesday.",
+      "time": "I think I left my camera at work on Thursday."
+    }
+  },
+  {
+    "id": "risk-class",
+    "source": "audio",
+    "answer": "Well, I have been taking this class since April, and I'm still enjoying it.",
+    "reference": "I've been taking this class since April and I'm still enjoying it.",
+    "risks": {
+      "tense": "I took this class in April, and I enjoyed it.",
+      "omission": "I'm still enjoying this class.",
+      "time": "I've been taking this class since August and I'm still enjoying it."
+    }
+  },
+  {
+    "id": "risk-train",
+    "source": "audio",
+    "answer": "Uh, the train had already left when I reached the station.",
+    "reference": "The train had already left by the time I got to the station.",
+    "risks": {
+      "sequence": "The train left after I got to the station.",
+      "negation": "The train hadn't left when I got to the station.",
+      "completion": "The train was about to leave when I got to the station."
+    }
+  }
+]

@@ -202,6 +202,10 @@ class AnswerFeedback(BaseModel):
     correction: AnswerCorrection | None = None
     tip: str | None = None
     content_tip: str | None = None
+    # Keep natural_version compatible with older clients. The new view
+    # exposes verified repairs separately, even if a rewrite was withheld.
+    corrected_version: str | None = None
+    correction_only: bool = False
     natural_version: str | None = None
     natural_status: NaturalStatus | None = None
     edits: list[AnswerEdit] = Field(default_factory=list)
@@ -226,6 +230,12 @@ class AnswerResponse(BaseModel):
     start_prep_timer: bool = False
     llm_duration_ms: int | None = None
     total_duration_ms: int | None = None
+    queue_ms: int = 0
+    model_calls: int = 0
+    replayed: bool = False
+    natural_proposal: str | None = None
+    natural_selection: str | None = None
+    natural_guard: str | None = None
 
 
 class ReportRequest(BaseModel):
@@ -240,6 +250,8 @@ class TranscriptionResponse(BaseModel):
     text: str
     elapsed_ms: int | None = None
     stt_duration_ms: int | None = None
+    recognition: Literal["local", "remote"] | None = None
+    queue_ms: int = 0
 
 
 class TTSRequest(BaseModel):
@@ -261,6 +273,8 @@ class RuntimeDiagnosticsResponse(BaseModel):
     frontend_available: bool
     llm_configured: bool
     stt_configured: bool
+    local_stt_status: str
+    meaning_model_status: str
     provider_base_configured: bool
     transcription_model_configured: bool
     tts_enabled: bool

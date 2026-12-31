@@ -14,11 +14,11 @@ For 'rewrite_optional' cases the learner's original is already idiomatic.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import argparse
 from difflib import SequenceMatcher
 import json
 from pathlib import Path
 import re
-import sys
 
 from .feedback_guard import normalize_spoken_text_for_similarity as normalize
 from .natural_version import rewrite_guard_reason
@@ -30,6 +30,18 @@ def load_cases(*, include_challenges: bool = True) -> list[dict]:
     if include_challenges:
         cases.extend(json.loads((folder / "feedback_challenges.json").read_text(encoding="utf-8")))
     return cases
+
+
+def load_holdout() -> list[dict]:
+    """First live holdout, now a known regression set outside default paid runs."""
+    path = Path(__file__).with_name("fixtures") / "feedback_holdout.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def control_key(text: str) -> tuple[str, ...]:
+    """Formatting can vary. Preserve numeric separators, signs and currency in adversarial pairs."""
+    return tuple(re.findall(r"\d+(?:[.:/,]\d+)*|[^\W\d_]+(?:'[^\W\d_]+)*|[£$€¥%‰°+<>−]|-(?=\d)",
+                            text.casefold().replace("’", "'")))
 
 
 def _span(text: str, phrase: str) -> re.Match | None:
@@ -85,7 +97,7 @@ def _inline_changes(answer: str, edits: list[dict]) -> set[tuple] | None:
     return changes if original == answer.split() else None
 
 
-def _match_targets(case: dict, feedback: dict) -> tuple[set[str], set[str], int, int]:
+def matched_targets(case: dict, feedback: dict) -> tuple[set[str], set[str], int, int]:
     answer = normalize(case["answer"])
     targets = {}
     for phrase, alternatives in case.get("fixes", {}).items():
@@ -131,7 +143,7 @@ def correction_coverage(case: dict, feedback: dict) -> dict[str, int]:
     An unlisted alternative needs review. No credit for mere span overlap, an
     optional wording suggestion, or a good rewrite without a marked repair.
     """
-    top, inline, extra_top, extra_inline = _match_targets(case, feedback if feedback.get("available") else {})
+    top, inline, extra_top, extra_inline = matched_targets(case, feedback if feedback.get("available") else {})
     return {
         "expected": len(case.get("fixes", {})),
         "top": len(top),
@@ -158,7 +170,7 @@ def assess(case: dict, feedback: dict) -> list[str]:
     fix = feedback.get("correction")
     if expected == "fix":
         targets = case.get("fixes") or {case["error"]: []}
-        top, inline, extra_top, extra_inline = _match_targets(case, feedback)
+        top, inline, extra_top, extra_inline = matched_targets(case, feedback)
         if not fix:
             flags.append("missing_top_fix")
         else:
@@ -195,7 +207,7 @@ def assess(case: dict, feedback: dict) -> list[str]:
                 flags.append("check_rewrite_repair")
     elif natural:
         flags.append("unexpected_rewrite")
-    if natural and case.get("contrast") and normalize(natural) == normalize(case["contrast"]):
+    if natural and case.get("contrast") and control_key(natural) == control_key(case["contrast"]):
         flags.append("known_meaning_change")
     if natural and any(not any(_span(natural, phrase) for phrase in group) for group in case.get("facts", [])):
         flags.append("check_rewrite_facts")
@@ -239,9 +251,13 @@ def result_report(cases: list[dict], path: Path) -> dict:
         flags = defaultdict(list)
         repairs = Counter()
         outcomes = Counter()
+        stages = defaultdict(Counter)
         multi = Counter()
         for row in rows:
             case, feedback = by_id[row["id"]], row.get("feedback") or {}
+            for key in ("proposal", "selection", "guard", "natural_form"):
+                if value := row.get(key):
+                    stages[key][value] += 1
             if feedback.get("natural_status"):
                 outcomes[feedback["natural_status"]] += 1
             if case.get("fixes"):
@@ -263,10 +279,16 @@ def result_report(cases: list[dict], path: Path) -> dict:
             report[variant]["multi_error"] = dict(multi)
         if outcomes:
             report[variant]["rewrite_outcomes"] = dict(outcomes)
+        if stages:
+            report[variant]["rewrite_stages"] = dict(stages)
     return report
 
 
 if __name__ == "__main__":
-    examples = load_cases()
-    result = result_report(examples, Path(sys.argv[1])) if sys.argv[1:] else guard_report(examples)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--holdout", action="store_true")
+    parser.add_argument("results", type=Path, nargs="?")
+    args = parser.parse_args()
+    examples = load_holdout() if args.holdout else load_cases()
+    result = result_report(examples, args.results) if args.results else guard_report(examples)
     print(json.dumps(result, indent=2))

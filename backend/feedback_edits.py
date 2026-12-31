@@ -85,6 +85,17 @@ def corrected_text(answer: str, pairs: tuple[tuple[str, str], ...]) -> str:
     return answer
 
 
+def fixes_agree(answer: str, fix: tuple[str, str] | None, checked: tuple[tuple[str, str], ...],
+                reported: tuple[tuple[str, str], ...]) -> bool:
+    """Compare the edits themselves, even if Top Fix quotes an extra subject."""
+    if not fix or not checked or checked != reported:
+        return False
+    if fix in checked:
+        return True
+    headline = _patches(answer, (fix,))
+    return bool(headline) and any(headline == _patches(answer, (pair,)) for pair in checked)
+
+
 def _change(before: str, after: str, category: str) -> AnswerEdit:
     op = "insert" if not before else "delete" if not after else "replace"
     return AnswerEdit(op=op, text=before or after, replacement=after if op == "replace" else None,

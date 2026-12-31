@@ -8,9 +8,9 @@ import re
 
 from . import feedback_service as legacy
 from .core.scheduler import Busy
-from .feedback_edits import confirmed_pairs, corrected_text
+from .feedback_edits import confirmed_pairs, corrected_text, fixes_agree
 from .feedback_guard import (
-    GRAMMAR_WORDS, accepted_pairs, content_roots, correction_text_anchors,
+    GRAMMAR_WORDS, accepted_pairs, content_roots, correction_text_anchors, misquoted_usage_pairs,
     normalize_spoken_text_for_similarity, ungrounded_pair_reason, wording_only,
 )
 from .feedback_prompts import feedback_messages
@@ -140,6 +140,8 @@ def _check_pair(answer: str, quote: str | None, replacement: str | None) -> tupl
         return None, "unchanged"
     match = matches[0]
     candidate = f"{answer[:match.start()]}{replacement}{answer[match.end():]}".strip()
+    if wording_only(answer, candidate):
+        return None, "unchanged"
     reason = correction_guard_reason(answer, candidate)
     return (None, reason) if reason else (candidate, "passed")
 
@@ -349,11 +351,13 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
         rewrite, rewrite_state, rewrite_guard = select_natural(
             answer, raw_rewrite, minimal, source, fix, baseline=baseline, question=question,
             style_tip=tip if not raw_correction and not parsed.errors else None,
-            verified_repairs=parsed.coverage == "direct" and fix in errors and errors == parsed.errors,
+            verified_repairs=parsed.coverage == "direct" and fixes_agree(answer, fix, errors, parsed.errors),
             style_pair=legacy.style_anchor(answer, rejected_pair, parsed, raw_rewrite) if not correction else None,
             allow_original_sentences=(parsed.coverage == "direct" and not raw_correction and not parsed.errors
                                       and not get("CORRECTION_QUOTE") and not get("CORRECTION_REPLACEMENT")),
         )
+    legacy.natural_selection(rewrite_state, rewrite_guard, primary=raw_rewrite, final=rewrite,
+                             correction_proposed=raw_correction or parsed.errors or get("CORRECTION_QUOTE"))
     if not correction and kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
         pairs = tuple(confirmed_pairs(answer, rewrite, errors)) if rewrite else errors
         correction = correction_from_pairs(answer, pairs)
@@ -397,6 +401,8 @@ def coach_part1_answer(question: str, answer: str, include_upgrade: bool,
         observation = (support, reason)
     notes = legacy.CoachingNotes()
     if kind == "relevant" and len(answer) <= MAX_ANSWER_CHARS:
+        if not rewrite and include_upgrade and get("GROUNDED") == "YES" and parsed.coverage == "direct":
+            errors += misquoted_usage_pairs(answer, raw_rewrite, parsed.errors)
         notes = legacy.CoachingNotes(
             parsed.why if correction_filter in {"shown", "text_anchor_fallback"} else None,
             useful_expression_tip(answer, parsed.content_tip) if parsed.coverage != "direct" else None,

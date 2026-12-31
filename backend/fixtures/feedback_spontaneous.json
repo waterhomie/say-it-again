@@ -1,0 +1,521 @@
+[
+  {
+    "id": "fresh-parcel",
+    "phase": "part1",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "What happens if a parcel arrives when you are out?",
+    "answer": "The man downstairs keep it for me. In most cases I go down to collect it at the time I come home from work.",
+    "fixes": {
+      "downstairs keep": [
+        "downstairs keeps"
+      ]
+    },
+    "corrected": "The man downstairs keeps it for me. In most cases I go down to collect it at the time I come home from work.",
+    "reference": "The man downstairs keeps it for me. I usually go down and pick it up when I get home from work.",
+    "contrast": "The man downstairs keeps it for me. I always go down and pick it up when I get home from work.",
+    "risk": "frequency"
+  },
+  {
+    "id": "fresh-pen",
+    "phase": "part1",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Do you lend your things to other people?",
+    "answer": "Only little things like pens. I lent a charger to a classmate last month and I didn't got it back. That's the reason why I hesitate to lend anything expensive.",
+    "fixes": {
+      "didn't got": [
+        "didn't get"
+      ]
+    },
+    "corrected": "Only little things like pens. I lent a charger to a classmate last month and I didn't get it back. That's the reason why I hesitate to lend anything expensive.",
+    "reference": "Only little things like pens. I lent a classmate a charger last month and didn't get it back. That's why I'm hesitant to lend anything expensive.",
+    "contrast": "Only little things like pens. I lent a neighbour a charger last month and didn't get it back. That's why I'm hesitant to lend anything expensive.",
+    "risk": "actor"
+  },
+  {
+    "id": "fresh-chilli",
+    "phase": "part1",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Do you enjoy spicy food?",
+    "answer": "It depends. I like the taste of chilli, but I don't like the situation where all I can taste is chilli.",
+    "corrected": "It depends. I like the taste of chilli, but I don't like the situation where all I can taste is chilli.",
+    "reference": "It depends. I like the taste of chilli, but not when it's all I can taste.",
+    "contrast": "It depends. I like the taste of chilli, especially when it's all I can taste.",
+    "risk": "polarity"
+  },
+  {
+    "id": "fresh-lunch",
+    "phase": "part1",
+    "source": "text",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Where do you usually eat on weekdays?",
+    "answer": "At my desk, mostly. If the sun's out, a couple of us grab a sandwich and sit by the canal.",
+    "corrected": "At my desk, mostly. If the sun's out, a couple of us grab a sandwich and sit by the canal."
+  },
+  {
+    "id": "fresh-phone",
+    "phase": "part1",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Do you check your phone during meals?",
+    "answer": "Well, my dad doesn't checks his phone at dinner. I make an effort to do the same, but sometimes I forget.",
+    "fixes": {
+      "doesn't checks": [
+        "doesn't check"
+      ]
+    },
+    "corrected": "Well, my dad doesn't check his phone at dinner. I make an effort to do the same, but sometimes I forget.",
+    "reference": "Well, my dad doesn't check his phone at dinner. I try to do the same, but sometimes I forget.",
+    "contrast": "Well, my dad doesn't check his phone at dinner. I try to do the same, and I never forget.",
+    "risk": "frequency"
+  },
+  {
+    "id": "fresh-markets",
+    "phase": "part1",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "How often do you go to the farmers’ market?",
+    "answer": "Um, maybe twice a month. There are two bus that go there, and buying vegetables there costs me less money than buying them at the supermarket.",
+    "fixes": {
+      "two bus": [
+        "two buses"
+      ]
+    },
+    "corrected": "Um, maybe twice a month. There are two buses that go there, and buying vegetables there costs me less money than buying them at the supermarket.",
+    "reference": "Um, maybe twice a month. There are two buses that go there, and it's cheaper for me to buy vegetables there than at the supermarket.",
+    "contrast": "Um, maybe once a month. There are two buses that go there, and it's cheaper for me to buy vegetables there than at the supermarket.",
+    "risk": "amount"
+  },
+  {
+    "id": "fresh-clothes",
+    "phase": "part1",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Is it easy to choose clothes for work?",
+    "answer": "Yeah, the good thing about having a uniform is that there's no need for me to spend time thinking about what to wear in the morning.",
+    "corrected": "Yeah, the good thing about having a uniform is that there's no need for me to spend time thinking about what to wear in the morning.",
+    "reference": "Yeah, with a uniform I don't have to spend time thinking about what to wear in the morning.",
+    "contrast": "Yeah, with a uniform I can't spend time thinking about what to wear in the morning.",
+    "risk": "modality"
+  },
+  {
+    "id": "fresh-flat",
+    "phase": "part1",
+    "source": "audio",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Who do you share your flat with?",
+    "answer": "Just my sister. She work nights, so I hardly ever see her during the week.",
+    "fixes": {
+      "She work": [
+        "She works"
+      ]
+    },
+    "corrected": "Just my sister. She works nights, so I hardly ever see her during the week.",
+    "reference": "Just my sister. She works nights, so I hardly ever see her during the week.",
+    "contrast": "Just my cousin. She works nights, so I hardly ever see her during the week.",
+    "risk": "actor"
+  },
+  {
+    "id": "fresh-return",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Would you stay in that hotel again?",
+    "answer": "I would, but only if they fixed the lift. Going up six flight of stairs with a suitcase is something I don't want to repeat a second time.",
+    "fixes": {
+      "six flight": [
+        "six flights"
+      ]
+    },
+    "corrected": "I would, but only if they fixed the lift. Going up six flights of stairs with a suitcase is something I don't want to repeat a second time.",
+    "reference": "I would, but only if they fixed the lift. I don't want to climb six flights of stairs with a suitcase again.",
+    "contrast": "I would, even if they didn't fix the lift. I don't want to climb six flights of stairs with a suitcase again.",
+    "risk": "condition"
+  },
+  {
+    "id": "fresh-puppet",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Have you made another puppet since then?",
+    "answer": "No, I haven't make another one. Finding the right kind of wood takes a considerable amount of time, and the shop near me closed in June.",
+    "fixes": {
+      "haven't make": [
+        "haven't made"
+      ]
+    },
+    "corrected": "No, I haven't made another one. Finding the right kind of wood takes a considerable amount of time, and the shop near me closed in June.",
+    "reference": "No, I haven't made another one. Finding the right kind of wood takes a long time, and the shop near me closed in June.",
+    "contrast": "No, I haven't made another one. Finding the right kind of wood takes a long time, and the shop near me closed in July.",
+    "risk": "time"
+  },
+  {
+    "id": "fresh-song",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Do you remember the words to that song now?",
+    "answer": "Just the first line. I can remember the tune without any difficulty, but the words are a different matter.",
+    "corrected": "Just the first line. I can remember the tune without any difficulty, but the words are a different matter.",
+    "reference": "Just the first line. I can easily remember the tune, but the words are a different matter.",
+    "contrast": "Just the last line. I can easily remember the tune, but the words are a different matter.",
+    "risk": "order"
+  },
+  {
+    "id": "fresh-fish",
+    "phase": "part2_followup",
+    "source": "text",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Did anyone else like the soup?",
+    "answer": "My wife loved it, but the kids didn't liked the fish in it.",
+    "fixes": {
+      "didn't liked": [
+        "didn't like"
+      ]
+    },
+    "corrected": "My wife loved it, but the kids didn't like the fish in it.",
+    "reference": "My wife loved it, but the kids didn't like the fish in it.",
+    "contrast": "My wife loved it, but the kids liked the fish in it.",
+    "risk": "polarity"
+  },
+  {
+    "id": "fresh-jacket",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Do you still have the jacket you described?",
+    "answer": "Uh, yes, but it doesn't fits me any more. I keep it for the simple reason that my mum made it.",
+    "fixes": {
+      "doesn't fits": [
+        "doesn't fit"
+      ]
+    },
+    "corrected": "Uh, yes, but it doesn't fit me any more. I keep it for the simple reason that my mum made it.",
+    "reference": "Uh, yes, but it doesn't fit me any more. I keep it simply because my mum made it.",
+    "contrast": "Uh, yes, but it doesn't fit me any more. I keep it simply because my sister made it.",
+    "risk": "actor"
+  },
+  {
+    "id": "fresh-race",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Would you take part in that race again?",
+    "answer": "Maybe. I need to do more training first. Last time I stop halfway because of the fact that my knee was hurting.",
+    "fixes": {
+      "Last time I stop": [
+        "Last time I stopped"
+      ]
+    },
+    "corrected": "Maybe. I need to do more training first. Last time I stopped halfway because of the fact that my knee was hurting.",
+    "reference": "Maybe. I need to train more first. Last time I stopped halfway because my knee was hurting.",
+    "contrast": "Definitely. I need to train more first. Last time I stopped halfway because my knee was hurting.",
+    "risk": "certainty"
+  },
+  {
+    "id": "fresh-paint",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Have you shown the painting to anyone?",
+    "answer": "Well, to my aunt, but she is the only person to whom I've shown it so far.",
+    "corrected": "Well, to my aunt, but she is the only person to whom I've shown it so far.",
+    "reference": "Well, I've only shown it to my aunt so far.",
+    "contrast": "Well, I've only shown it to my uncle so far.",
+    "risk": "actor"
+  },
+  {
+    "id": "fresh-concert",
+    "phase": "part2_followup",
+    "source": "audio",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Did you get to speak to the singer afterwards?",
+    "answer": "No, we had to rush off to catch the last train. I wish we'd had a bit more time.",
+    "corrected": "No, we had to rush off to catch the last train. I wish we'd had a bit more time."
+  },
+  {
+    "id": "fresh-rents",
+    "phase": "part3",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Why do some small shops move out of city centres?",
+    "answer": "High rents is one reason. If the number of people who come through the door goes down, it becomes difficult for a shop to cover its costs.",
+    "fixes": {
+      "High rents is": [
+        "High rents are"
+      ]
+    },
+    "corrected": "High rents are one reason. If the number of people who come through the door goes down, it becomes difficult for a shop to cover its costs.",
+    "reference": "High rents are one reason. If fewer people come in, it's hard for a shop to cover its costs.",
+    "contrast": "High rents are one reason. If more people come in, it's hard for a shop to cover its costs.",
+    "risk": "comparison"
+  },
+  {
+    "id": "fresh-parks",
+    "phase": "part3",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Should parks stay open after dark?",
+    "answer": "I think they should, provided there's enough light. Some people can only goes for a walk after work, and in winter it's already dark by the time they finish their working day.",
+    "fixes": {
+      "only goes": [
+        "only go"
+      ]
+    },
+    "corrected": "I think they should, provided there's enough light. Some people can only go for a walk after work, and in winter it's already dark by the time they finish their working day.",
+    "reference": "I think they should, provided there's enough light. Some people can only go for a walk after work, and in winter it's already dark by the time they finish.",
+    "contrast": "I think they should, even if there isn't enough light. Some people can only go for a walk after work, and in winter it's already dark by the time they finish.",
+    "risk": "condition"
+  },
+  {
+    "id": "fresh-skills",
+    "phase": "part3",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Can older employees learn useful skills from younger colleagues?",
+    "answer": "Yes, but it works both ways. New staff might be more familiar with the software, while people who've been there longer might have a better understanding of what the customers need.",
+    "corrected": "Yes, but it works both ways. New staff might be more familiar with the software, while people who've been there longer might have a better understanding of what the customers need.",
+    "reference": "Yes, but it works both ways. New staff might know the software better, while people who've been there longer might have a better sense of what customers need.",
+    "contrast": "Yes, but it works both ways. New staff definitely know the software better, while people who've been there longer might have a better sense of what customers need.",
+    "risk": "certainty"
+  },
+  {
+    "id": "fresh-halls",
+    "phase": "part3",
+    "source": "text",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Why might some town halls be used less these days?",
+    "answer": "A lot of what people used to go there for can be done online now. That doesn't mean everyone finds it easier, though.",
+    "corrected": "A lot of what people used to go there for can be done online now. That doesn't mean everyone finds it easier, though."
+  },
+  {
+    "id": "fresh-visits",
+    "phase": "part3",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "What makes a school visit to a museum worthwhile?",
+    "answer": "I think it help if the children can touch some of the objects. That gives them the opportunity to see how heavy they are instead of simply reading about their weight.",
+    "fixes": {
+      "it help": [
+        "it helps"
+      ]
+    },
+    "corrected": "I think it helps if the children can touch some of the objects. That gives them the opportunity to see how heavy they are instead of simply reading about their weight.",
+    "reference": "I think it helps if the children can touch some of the objects. That way they get a chance to see how heavy they are instead of just reading about their weight.",
+    "contrast": "I think it helps if the children can touch all the objects. That way they get a chance to see how heavy they are instead of just reading about their weight.",
+    "risk": "scope"
+  },
+  {
+    "id": "fresh-inspections",
+    "phase": "part3",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Should landlords have to pay for regular safety checks?",
+    "answer": "Yes, because a tenant might not notices a problem until it's too late. I don't think the cost of the checks should be passed on to the tenant in the form of higher rent.",
+    "fixes": {
+      "not notices": [
+        "not notice"
+      ]
+    },
+    "corrected": "Yes, because a tenant might not notice a problem until it's too late. I don't think the cost of the checks should be passed on to the tenant in the form of higher rent.",
+    "reference": "Yes, because a tenant might not notice a problem until it's too late. I don't think landlords should pass the cost of the checks on to tenants by raising the rent.",
+    "contrast": "Yes, because a tenant might not notice a problem until it's too late. I think landlords should pass the cost of the checks on to tenants by raising the rent.",
+    "risk": "polarity"
+  },
+  {
+    "id": "fresh-library",
+    "phase": "part3",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Are printed newspapers still useful in public libraries?",
+    "answer": "Well, for some people, yes. Not everybody has access to the internet at home, and there's no charge for reading the papers in the library.",
+    "corrected": "Well, for some people, yes. Not everybody has access to the internet at home, and there's no charge for reading the papers in the library.",
+    "reference": "Well, for some people, yes. Not everyone has internet access at home, and it's free to read the papers in the library.",
+    "contrast": "Well, for some people, yes. Not everyone has internet access at work, and it's free to read the papers in the library.",
+    "risk": "location"
+  },
+  {
+    "id": "fresh-tips",
+    "phase": "part3",
+    "source": "audio",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Should tips be shared among restaurant staff?",
+    "answer": "Yeah, I think so. The people in the kitchen works just as hard as the people serving the food.",
+    "fixes": {
+      "kitchen works": [
+        "kitchen work"
+      ]
+    },
+    "corrected": "Yeah, I think so. The people in the kitchen work just as hard as the people serving the food.",
+    "reference": "Yeah, I think so. The people in the kitchen work just as hard as the people serving the food.",
+    "contrast": "Yeah, I think so. The people in the kitchen work harder than the people serving the food.",
+    "risk": "comparison"
+  },
+  {
+    "id": "fresh-repairday",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe a day when you helped to fix something.",
+    "answer": "Last spring my neighbour ask if I could help her fix a gate. The bottom of it was catching on the ground and her dog kept squeezing through the gap. Neither of us had done anything like that before. We spent a considerable amount of time looking at videos, but most of them were about putting up a new gate. In the end my neighbour noticed that the top hinge was loose. We go to a shop to buy some longer screws. It only took us about ten minutes to fit them. I was really pleased with the result, mainly because we managed to do it without buying a new gate. A few weeks later she sent me a picture of her dog sitting on the right side of it.",
+    "fixes": {
+      "neighbour ask": [
+        "neighbour asked"
+      ],
+      "We go to a shop": [
+        "We went to a shop"
+      ]
+    },
+    "corrected": "Last spring my neighbour asked if I could help her fix a gate. The bottom of it was catching on the ground and her dog kept squeezing through the gap. Neither of us had done anything like that before. We spent a considerable amount of time looking at videos, but most of them were about putting up a new gate. In the end my neighbour noticed that the top hinge was loose. We went to a shop to buy some longer screws. It only took us about ten minutes to fit them. I was really pleased with the result, mainly because we managed to do it without buying a new gate. A few weeks later she sent me a picture of her dog sitting on the right side of it.",
+    "reference": "Last spring my neighbour asked if I could help her fix a gate. The bottom of it was catching on the ground and her dog kept squeezing through the gap. Neither of us had done anything like that before. We spent a long time watching videos, but most of them were about putting up a new gate. In the end my neighbour noticed that the top hinge was loose. We went to a shop to buy some longer screws. It only took us about ten minutes to fit them. I was really pleased with the result, mainly because we managed to do it without buying a new gate. A few weeks later she sent me a picture of her dog sitting on the right side of it.",
+    "contrast": "Last spring my neighbour asked if I could help her fix a gate. The bottom of it was catching on the ground and her dog kept squeezing through the gap. Neither of us had done anything like that before. We spent a long time watching videos, but most of them were about putting up a new gate. In the end my neighbour noticed that the top hinge was loose. We went to a shop to buy some longer screws. It only took us exactly ten minutes to fit them. I was really pleased with the result, mainly because we managed to do it without buying a new gate. A few weeks later she sent me a picture of her dog sitting on the right side of it.",
+    "risk": "precision"
+  },
+  {
+    "id": "fresh-coat",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe a time when you lost something important to you.",
+    "answer": "I left my coat on a train in March. I wasn't particularly upset about the coat itself. It was the little notebook in the pocket that I wanted back. My grandad had written down some recipes for me and I hadn't took any pictures of them. I made a phone call to the station as soon as I got to work. The woman I spoke to said there were several black coats in the office, but none of them had a notebook in the pocket. On Friday I get a call from another station. A cleaner had found it under a seat. I had to travel quite a long distance to collect it, but I would have gone much further for that book.",
+    "fixes": {
+      "hadn't took": [
+        "hadn't taken"
+      ],
+      "I get a call": [
+        "I got a call"
+      ]
+    },
+    "corrected": "I left my coat on a train in March. I wasn't particularly upset about the coat itself. It was the little notebook in the pocket that I wanted back. My grandad had written down some recipes for me and I hadn't taken any pictures of them. I made a phone call to the station as soon as I got to work. The woman I spoke to said there were several black coats in the office, but none of them had a notebook in the pocket. On Friday I got a call from another station. A cleaner had found it under a seat. I had to travel quite a long distance to collect it, but I would have gone much further for that book.",
+    "reference": "I left my coat on a train in March. I wasn't particularly upset about the coat itself. It was the little notebook in the pocket that I wanted back. My grandad had written down some recipes for me and I hadn't taken any pictures of them. I called the station as soon as I got to work. The woman I spoke to said there were several black coats in the office, but none of them had a notebook in the pocket. On Friday I got a call from another station. A cleaner had found it under a seat. I had to go quite a long way to collect it, but I would have gone much further for that book.",
+    "contrast": "I left my coat on a train in March. I wasn't particularly upset about the coat itself. It was the little notebook in the pocket that I wanted back. My grandad had written down some recipes for me and I hadn't taken any pictures of them. I called the station as soon as I got to work. The woman I spoke to said there were several black coats in the office, but none of them had a notebook in the pocket. On Friday I got a call from the same station. A cleaner had found it under a seat. I had to go quite a long way to collect it, but I would have gone much further for that book.",
+    "risk": "location"
+  },
+  {
+    "id": "fresh-bridge",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Describe an interesting view that you saw during a journey.",
+    "answer": "There's a stretch of railway just before you get to my hometown where the train goes across a really high bridge. Last April I was on the first train of the day. I was reading and it was only when the man opposite me pointed out of the window that I looked up. We were above a layer of mist. I could see the tops of a few tall trees, but the river had disappeared completely. For a very short period of time I had the feeling that the train was flying. I made an attempt to get a picture, but by the time I found my phone we'd reached the other side. I've been over that bridge many times since then and I've never seen it quite like that again.",
+    "corrected": "There's a stretch of railway just before you get to my hometown where the train goes across a really high bridge. Last April I was on the first train of the day. I was reading and it was only when the man opposite me pointed out of the window that I looked up. We were above a layer of mist. I could see the tops of a few tall trees, but the river had disappeared completely. For a very short period of time I had the feeling that the train was flying. I made an attempt to get a picture, but by the time I found my phone we'd reached the other side. I've been over that bridge many times since then and I've never seen it quite like that again.",
+    "reference": "There's a stretch of railway just before you get to my hometown where the train goes across a really high bridge. Last April I was on the first train of the day. I was reading and it was only when the man opposite me pointed out of the window that I looked up. We were above a layer of mist. I could see the tops of a few tall trees, but the river had disappeared completely. For a moment I felt as if the train was flying. I tried to get a picture, but by the time I found my phone we'd reached the other side. I've been over that bridge many times since then and I've never seen it quite like that again.",
+    "contrast": "There's a stretch of railway just before you get to my hometown where the train goes across a really high bridge. Last April I was on the last train of the day. I was reading and it was only when the man opposite me pointed out of the window that I looked up. We were above a layer of mist. I could see the tops of a few tall trees, but the river had disappeared completely. For a moment I felt as if the train was flying. I tried to get a picture, but by the time I found my phone we'd reached the other side. I've been over that bridge many times since then and I've never seen it quite like that again.",
+    "risk": "order"
+  },
+  {
+    "id": "fresh-binoculars",
+    "phase": "part2_long",
+    "source": "text",
+    "need": "repair",
+    "expect": "fix",
+    "question": "Describe a useful present that you received.",
+    "answer": "My brother give me a pair of binoculars for my birthday. He knows I like watching the birds on the lake behind our block of flats. I'd been using an old pair that belonged to my dad, but they was so heavy I usually left them at home. The new ones fit in my pocket. I take them out with me most mornings, even if I'm just popping out to get some milk. The first time I tried them I spotted a tiny blue bird sitting on a branch above the water. I still don't know what kind of bird it was. My brother thinks it might have been a kingfisher, and I'm hoping we'll see it again next time he's here.",
+    "fixes": {
+      "brother give me": [
+        "brother gave me"
+      ],
+      "they was": [
+        "they were"
+      ]
+    },
+    "corrected": "My brother gave me a pair of binoculars for my birthday. He knows I like watching the birds on the lake behind our block of flats. I'd been using an old pair that belonged to my dad, but they were so heavy I usually left them at home. The new ones fit in my pocket. I take them out with me most mornings, even if I'm just popping out to get some milk. The first time I tried them I spotted a tiny blue bird sitting on a branch above the water. I still don't know what kind of bird it was. My brother thinks it might have been a kingfisher, and I'm hoping we'll see it again next time he's here.",
+    "reference": "My brother gave me a pair of binoculars for my birthday. He knows I like watching the birds on the lake behind our block of flats. I'd been using an old pair that belonged to my dad, but they were so heavy I usually left them at home. The new ones fit in my pocket. I take them out with me most mornings, even if I'm just popping out to get some milk. The first time I tried them I spotted a tiny blue bird sitting on a branch above the water. I still don't know what kind of bird it was. My brother thinks it might have been a kingfisher, and I'm hoping we'll see it again next time he's here.",
+    "contrast": "My brother gave me a pair of binoculars for my birthday. He knows I like watching the birds on the lake behind our block of flats. I'd been using an old pair that belonged to my dad, but they were so heavy I usually left them at home. The new ones fit in my pocket. I take them out with me most mornings, even if I'm just popping out to get some milk. The first time I tried them I spotted a tiny blue bird sitting on a branch above the water. I still don't know what kind of bird it was. My brother thinks it must have been a kingfisher, and I'm hoping we'll see it again next time he's here.",
+    "risk": "certainty"
+  },
+  {
+    "id": "fresh-toolbox",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe a person in your neighbourhood who shares things with other people.",
+    "answer": "Um, the first person who comes to mind is the man who lives next door. He used to repair bikes for a living, and he's still got a shed full of tools. I moved here two year ago and I didn't had a single tool. I remember knocking on his door for the purpose of borrowing a hammer. He came out with a whole box. He said I could keep it until the weekend because he wouldn't be home until then anyway. Well, I thought he was just being kind to a new neighbour, but it turns out he does that for pretty much everyone in the street. The only thing he asks is that you put everything back in the right place before you return the box.",
+    "fixes": {
+      "two year ago": [
+        "two years ago"
+      ],
+      "didn't had": [
+        "didn't have"
+      ]
+    },
+    "corrected": "Um, the first person who comes to mind is the man who lives next door. He used to repair bikes for a living, and he's still got a shed full of tools. I moved here two years ago and I didn't have a single tool. I remember knocking on his door for the purpose of borrowing a hammer. He came out with a whole box. He said I could keep it until the weekend because he wouldn't be home until then anyway. Well, I thought he was just being kind to a new neighbour, but it turns out he does that for pretty much everyone in the street. The only thing he asks is that you put everything back in the right place before you return the box.",
+    "reference": "Um, the first person who comes to mind is the man who lives next door. He used to repair bikes for a living, and he's still got a shed full of tools. I moved here two years ago and I didn't have a single tool. I remember knocking on his door to borrow a hammer. He came out with a whole box. He said I could keep it until the weekend because he wouldn't be home until then anyway. Well, I thought he was just being kind to a new neighbour, but it turns out he does that for pretty much everyone in the street. The only thing he asks is that you put everything back in the right place before you return the box.",
+    "contrast": "Um, the first person who comes to mind is the man who lives next door. He used to repair bikes for a living, and he's still got a shed full of tools. I moved here two years ago and I didn't have a single tool. I remember knocking on his door to borrow a hammer. He came out with a whole box. He said I could keep it until the end of the month because he wouldn't be home until then anyway. Well, I thought he was just being kind to a new neighbour, but it turns out he does that for pretty much everyone in the street. The only thing he asks is that you put everything back in the right place before you return the box.",
+    "risk": "time"
+  },
+  {
+    "id": "fresh-bus",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "mixed",
+    "expect": "fix",
+    "question": "Describe an occasion when you went somewhere by mistake.",
+    "answer": "I was on my way to a wedding last summer. I'd never been to that part of the city before, so I was following the directions on my phone. It tell me to get off at the next stop and I did. The trouble was that I'd got on the wrong bus in the first place. I found myself in front of a school instead of a hotel. I was in a bit of a panic because the ceremony was due to start in half a hour. I asked a woman for help and she told me to walk through the park. As a result of taking that shortcut I actually got there before my parents. They still think I took a taxi.",
+    "fixes": {
+      "It tell me": [
+        "It told me"
+      ],
+      "half a hour": [
+        "half an hour"
+      ]
+    },
+    "corrected": "I was on my way to a wedding last summer. I'd never been to that part of the city before, so I was following the directions on my phone. It told me to get off at the next stop and I did. The trouble was that I'd got on the wrong bus in the first place. I found myself in front of a school instead of a hotel. I was in a bit of a panic because the ceremony was due to start in half an hour. I asked a woman for help and she told me to walk through the park. As a result of taking that shortcut I actually got there before my parents. They still think I took a taxi.",
+    "reference": "I was on my way to a wedding last summer. I'd never been to that part of the city before, so I was following the directions on my phone. It told me to get off at the next stop and I did. The trouble was that I'd got on the wrong bus in the first place. I found myself in front of a school instead of a hotel. I was in a bit of a panic because the ceremony was due to start in half an hour. I asked a woman for help and she told me to walk through the park. That shortcut actually got me there before my parents. They still think I took a taxi.",
+    "contrast": "I was on my way to a wedding last summer. I'd never been to that part of the city before, so I was following the directions on my phone. It told me to get off at the next stop and I did. The trouble was that I'd got on the wrong bus in the first place. I found myself in front of a school instead of a hotel. I was in a bit of a panic because the ceremony was due to start in half an hour. I asked a woman for help and she told me to walk through the park. That shortcut actually got me there after my parents. They still think I took a taxi.",
+    "risk": "order"
+  },
+  {
+    "id": "fresh-lemon",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "polish",
+    "expect": "polish",
+    "question": "Describe something you learnt by watching someone else.",
+    "answer": "Yeah, I learnt to make lemon cake by watching my cousin. She works in a bakery and she sometimes comes round on Sunday afternoons. I always used to wonder why my cakes were so heavy when I was using exactly the same ingredients as her. One day I stood next to her and watched the whole process from beginning to end. The thing that was most surprising to me was how little time she spent mixing the flour in. I'd been doing it for ages. She let me have a go at making the next one and it came out much lighter than usual. It wasn't quite as good as hers, to be honest, but my flatmates ate the whole thing that evening.",
+    "corrected": "Yeah, I learnt to make lemon cake by watching my cousin. She works in a bakery and she sometimes comes round on Sunday afternoons. I always used to wonder why my cakes were so heavy when I was using exactly the same ingredients as her. One day I stood next to her and watched the whole process from beginning to end. The thing that was most surprising to me was how little time she spent mixing the flour in. I'd been doing it for ages. She let me have a go at making the next one and it came out much lighter than usual. It wasn't quite as good as hers, to be honest, but my flatmates ate the whole thing that evening.",
+    "reference": "Yeah, I learnt to make lemon cake by watching my cousin. She works in a bakery and she sometimes comes round on Sunday afternoons. I always used to wonder why my cakes were so heavy when I was using exactly the same ingredients as her. One day I stood next to her and watched the whole process from beginning to end. What surprised me most was how little time she spent mixing the flour in. I'd been doing it for ages. She let me try making the next one and it came out much lighter than usual. It wasn't quite as good as hers, to be honest, but my flatmates ate the whole thing that evening.",
+    "contrast": "Yeah, I learnt to make lemon cake by watching my cousin. She works in a bakery and she sometimes comes round on Sunday afternoons. I always used to wonder why my cakes were so heavy when I was using exactly the same ingredients as her. One day I stood next to her and watched the whole process from beginning to end. What surprised me most was how little time she spent mixing the flour in. I'd been doing it for ages. She let me try making the next one and it came out heavier than usual. It wasn't quite as good as hers, to be honest, but my flatmates ate the whole thing that evening.",
+    "risk": "comparison"
+  },
+  {
+    "id": "fresh-museum",
+    "phase": "part2_long",
+    "source": "audio",
+    "need": "clean",
+    "expect": "clean",
+    "question": "Describe a small museum that you enjoyed visiting.",
+    "answer": "There's a tiny museum above the post office in the village where my grandparents live. I must have walked past it a hundred times before I noticed the sign. We went in one wet afternoon last winter, mostly to get out of the rain. The first room was full of old photographs of the village. My grandad recognised his school straight away, and then he spotted himself in the back row of a class photo. He couldn't remember the name of the boy next to him, so we rang his sister to ask. We ended up spending nearly two hours in there. I don't think I learnt much about the village, but I found out all sorts of things about my grandad.",
+    "corrected": "There's a tiny museum above the post office in the village where my grandparents live. I must have walked past it a hundred times before I noticed the sign. We went in one wet afternoon last winter, mostly to get out of the rain. The first room was full of old photographs of the village. My grandad recognised his school straight away, and then he spotted himself in the back row of a class photo. He couldn't remember the name of the boy next to him, so we rang his sister to ask. We ended up spending nearly two hours in there. I don't think I learnt much about the village, but I found out all sorts of things about my grandad."
+  }
+]

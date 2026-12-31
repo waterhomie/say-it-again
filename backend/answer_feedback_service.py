@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import re
 
-from .feedback_edits import build_edits
+from .feedback_edits import build_edits, corrected_text
 from .feedback_explanation import repair_reason
 from .feedback_service import CoachingNotes, FILLER_WORDS
-from .feedback_guard import confirmed_usage_pairs, spoken_correction_anchors
+from .feedback_guard import confirmed_usage_pairs, spoken_correction_anchors, wording_only
 from .schemas import AnswerCorrection, AnswerFeedback, AnswerHesitation
 
 
@@ -68,6 +68,17 @@ def build_correction(correction: str | None, answer: str, phase: str) -> AnswerC
     )
 
 
+def _same_wording(corrected: str, rewrite: str) -> bool:
+    """Contractions and punctuation alone don't warrant a second reading."""
+    def expand(text: str) -> str:
+        text = text.lower().replace("’", "'")
+        for ending, auxiliary in (("re", "are"), ("ve", "have"), ("ll", "will")):
+            text = re.sub(rf"\b(i|we|you|they|he|she|it)'{ending}\b", rf"\1 {auxiliary}", text)
+        return text
+
+    return wording_only(expand(corrected), expand(rewrite))
+
+
 def build_answer_feedback(
     *,
     answer: str,
@@ -110,8 +121,15 @@ def build_answer_feedback(
     hesitations = find_hesitations(answer) if source == "audio" else []
     status = None
     edits = []
+    corrected = None
     if coaching:
         status = notes.natural_status if feedback_available else "unavailable"
+        if feedback_available and errors and coverage not in {"off_topic", "insufficient"}:
+            # Only unique, supported patches from the learner's own text.
+            # Never copy any part of an unchecked full rewrite into this view.
+            repaired = corrected_text(answer, errors)
+            if repaired != answer:
+                corrected = repaired
         edits = build_edits(answer, natural_version, errors, include_single=not (fix and fix.quote_in_answer))
         # A paraphrase can subsume a verified repair ("did a suggestion"
         # -> "made a suggestion" -> "suggested"). Keep the actual repairs
@@ -129,6 +147,8 @@ def build_answer_feedback(
         correction=fix,
         tip=tip if coaching else None,
         content_tip=notes.content_tip if coaching and feedback_available else None,
+        corrected_version=corrected,
+        correction_only=bool(corrected and natural_version and _same_wording(corrected, natural_version)),
         natural_version=natural_version if coaching else None,
         natural_status=status,
         edits=edits,

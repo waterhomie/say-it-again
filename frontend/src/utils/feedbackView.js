@@ -160,6 +160,19 @@ export function hasMarks(feedback) {
   return Boolean(feedback?.hesitations?.length || feedback?.edits?.some((edit) => edit.op !== "equal") || feedback?.correction?.quote_in_answer);
 }
 
+// Older saved reviews only have natural_version. Never reconstruct a
+// correction from coloured spans, which can also contain optional edits.
+export function answerVersions(feedback) {
+  if (!feedback || feedback.coaching === false || feedback.available === false ||
+      feedback.natural_status === "unavailable") return {};
+  const corrected = feedback.corrected_version?.trim();
+  const natural = feedback.natural_version?.trim();
+  const versions = {};
+  if (corrected) versions.Corrected = corrected;
+  if (natural && !feedback.correction_only && natural !== corrected) versions.Natural = natural;
+  return versions;
+}
+
 // A missing Natural tab alone says nothing about how good the answer was.
 export function reviewNotice(feedback) {
   if (feedback?.coaching === false) return null;
@@ -167,6 +180,7 @@ export function reviewNotice(feedback) {
     return "Feedback isn’t available for this answer. You can still review your answer here.";
   }
   if (feedback.natural_version?.trim()) return null;
+  if (feedback.corrected_version?.trim() && feedback.natural_status !== "withheld") return null;
   switch (feedback.natural_status) {
     case "already_natural":
       return "Clara thinks your wording already sounds natural.";

@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
 
-async function checkRecovery(browser, origin, width, height) {
+async function checkRecovery(browser, origin, width, height, processed) {
   const context = await browser.newContext({
     viewport: { width, height }, serviceWorkers: "block", reducedMotion: "reduce",
   });
@@ -29,20 +29,43 @@ async function checkRecovery(browser, origin, width, height) {
   }
   async function interrupt(page, mode, text) {
     const path = "**/api/answer";
-    const attempts = [];
+    // For a lost response, let the server advance the session first.
+    // For a lost request, keep it out of the backend entirely.
+    const finalPacket = body => {
+      const last = JSON.parse(body.trim().split("\n").at(-1));
+      return last.answer?.session ? last.answer : last;
+    };
+    const attempts = [], receipts = [];
     page.on("request", request => {
-      if (request.url().endsWith("/api/answer")) attempts.push(request.postDataJSON().answer);
+      if (request.url().endsWith("/api/answer")) {
+        attempts.push(request.postDataJSON().answer);
+        receipts.push(request.headers()["x-submission-id"]);
+      }
     });
     let release;
     const held = new Promise(resolve => { release = resolve; });
+    let finish, fail;
+    const completed = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     await page.route(path, async route => {
+      if (processed) {
+        try {
+          const result = await route.fetch({ timeout: 6500 });
+          assert.ok(result.ok());
+          finish(finalPacket(await result.text()));
+        } catch (error) { fail(error); }
+      }
       await held;
       await route.abort().catch(() => {}); // The reload can already have cancelled it.
     });
+    let original;
     try {
       const sent = page.waitForRequest(path);
       await id(page, "type-send").click();
       await sent;
+      if (processed) {
+        original = await completed;
+        assert.equal(original.replayed, false);
+      }
       await resume(page, mode);
       await id(page, "error-submission_interrupted").waitFor();
       assert.deepEqual(attempts, [text], "refresh never resubmits a pending answer");
@@ -52,10 +75,18 @@ async function checkRecovery(browser, origin, width, height) {
       release();
       await page.unroute(path);
     }
-    const retry = page.waitForRequest(path);
+    const retry = page.waitForResponse(path);
     await page.getByRole("button", { name: "Send again" }).click();
-    await retry;
+    const final = finalPacket(await (await retry).text());
+    assert.equal(final.replayed, processed);
+    if (processed) {
+      assert.equal(final.model_calls, 0);
+      assert.ok(JSON.stringify(final.session) === JSON.stringify(original.session), "retry returns the same turn");
+    }
     assert.deepEqual(attempts, [text, text]);
+    assert.ok(/^[0-9a-f]{64}$/.test(receipts[0]) && receipts[0] === receipts[1],
+      "the same pending submission survives a reload");
+    await page.waitForFunction(key => !JSON.stringify([sessionStorage, localStorage]).includes(key), receipts[0]);
   }
   try {
     // Both tabs have already opened the home screen when the first answer arrives.
@@ -112,7 +143,8 @@ async function checkRecovery(browser, origin, width, height) {
     await id(a, "review-screen").waitFor();
     await interrupt(b, "mock", "A draft for a different question.");
     assert.deepEqual(errors, []);
-    console.log("Passed", width + "x" + height, "independent tabs, save warning, export, interrupted answers and retry");
+    console.log("Passed", width + "x" + height, "independent tabs, save warning, export and retry",
+      processed ? "after processing" : "before processing");
   } finally {
     await context.close();
   }

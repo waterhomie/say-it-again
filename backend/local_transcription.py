@@ -6,12 +6,15 @@ from functools import lru_cache
 import io
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
+from time import monotonic
 
 from .core import config
+from .core.measurements import current
 
 
 _inference = BoundedSemaphore(config.LOCAL_WHISPER_WORKERS)
 _load_lock = Lock()
+_model_status = "loading"
 _SAMPLE_RATE = 16000
 
 
@@ -38,8 +41,19 @@ def _load_model(directory: str):
 def local_model(directory: str):
     # lru_cache can run its initializer twice on simultaneous misses. Only
     # serialize loading, then let Whisper schedule independent recordings.
+    global _model_status
     with _load_lock:
-        return _load_model(directory)
+        try:
+            model = _load_model(directory)
+        except Exception:
+            _model_status = "unavailable"
+            raise
+        _model_status = "ready"
+        return model
+
+
+def model_status() -> str:
+    return _model_status if config.LOCAL_WHISPER_DIR else "disabled"
 
 
 def _decode(data: bytes):
@@ -70,7 +84,12 @@ def _decode(data: bytes):
 
 
 def transcribe_locally(data: bytes, directory: str) -> str:
-    if not _inference.acquire(timeout=8):
+    started = monotonic()
+    acquired = _inference.acquire(timeout=8)
+    timing = current.get()
+    if timing is not None:
+        timing.queue_seconds += monotonic() - started
+    if not acquired:
         raise TimeoutError("Local transcription busy")
     try:
         try:

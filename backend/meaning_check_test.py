@@ -9,7 +9,7 @@ from . import meaning_check, meaning_model
 from .answer_feedback_service import build_answer_feedback
 from .feedback_guard import supported_pair
 from .feedback_service import coach_spoken_answer_detailed, rewrite_fields
-from .natural_version import select_natural
+from .natural_version import rewrite_guard_reason, select_natural
 from .part1_paraphrase import register_suggestion
 from .part1_feedback_service import coach_part1_answer
 
@@ -25,6 +25,37 @@ def select(a, b, **kwargs):
 class MeaningAssertions(unittest.TestCase):
     """A high semantic score can support a reading, never override a changed fact."""
 
+    def test_linked_action_and_possession_require_one_unambiguous_head(self):
+        from .feedback_guard import supported_pair
+
+        examples = (
+            ("When we got home we helped them cook and eat dinner.", "and eat", "and ate"),
+            ("When I got home I watched them sing and play.", "and play", "and played"),
+            ("He saw me sit and read a book.", "sit", "sat"),
+            ("He asked me to sit and eat with him.", "and eat", "and ate"),
+            ("She told them how to buy and sell tickets.", "and sell", "and sold"),
+            ("I hang posters after class.", "hang", "hung"),
+            ("Both my sister who lives abroad and my brother called.", "my sister", "my sisters"),
+            ("Both my mother and my grandmother came.", "my mother", "my mothers"),
+            ("I asked my teacher because I was stuck.", "my teacher", "my teachers"),
+        )
+        for answer, old, new in examples:
+            with self.subTest(old=old), patch.object(meaning_check, "entailment", return_value=(1., 1.)):
+                self.assertFalse(supported_pair(answer, old, new))
+                self.assertNotEqual(select(answer, answer.replace(old, new)), answer.replace(old, new))
+
+    def test_purpose_reduction_keeps_the_object_even_if_a_judge_approves_the_swap(self):
+        for text, shortened, swap in (
+            ("She kept these folders for the purpose of saving her receipts.",
+             "She kept these folders to save her receipts.", "sketches"),
+            ("We bought two bags for the purpose of carrying dog food.",
+             "We bought two bags to carry dog food.", "cat food"),
+        ):
+            with self.subTest(text=text), patch.object(meaning_check, "entailment", return_value=(1., 1.)):
+                misleading = shortened.replace("dog food", swap).replace("receipts", swap)
+                self.assertEqual(select(text, shortened), shortened)
+                self.assertIn(select(text, misleading), (None, shortened))
+
     def assert_contrasts(self, source, candidate, *changes):
         with patch.object(meaning_check, "entailment", return_value=(.999, .999)):
             for old, new in changes:
@@ -35,6 +66,233 @@ class MeaningAssertions(unittest.TestCase):
 
 
 class GroundedStyleTests(MeaningAssertions):
+    def test_shortening_retains_duration_actor_and_comparison(self):
+        examples = (
+            ("It doesn't take a long time for us to check the tyres.",
+             "It doesn't take us long to check the tyres.", ("us", "them"), ("doesn't", "didn't")),
+            ("It takes a considerable amount of time to plan each route.",
+             "It takes quite a while to plan each route.", ("quite a while", "a while"), ("each", "one")),
+            ("Taking the bus costs us less money than hiring a car.",
+             "Taking the bus costs us less than hiring a car.", ("less", "more"), ("us", "me")),
+        )
+        for original, candidate, *swaps in examples:
+            with self.subTest(original=original), patch.object(meaning_check, "entailment", return_value=None):
+                self.assertEqual(select(original, candidate), candidate)
+            self.assert_contrasts(original, candidate, *swaps)
+
+    def test_temporal_comma_does_not_change_the_action_or_its_arguments(self):
+        for original, candidate, change in (
+            ("After my shift, I made a phone call to the clinic.",
+             "After my shift I called the clinic.", ("clinic", "pharmacy")),
+            ("Before the party we had a discussion about what we should bring.",
+             "Before the party, we discussed what we should bring.", ("should", "could")),
+        ):
+            with self.subTest(candidate=candidate), patch.object(meaning_check, "entailment", return_value=(.99, .99)):
+                self.assertEqual(select(original, candidate), candidate)
+                self.assert_contrasts(original, candidate, change, ("After", "Before") if "After" in candidate
+                                      else ("Before", "After"))
+        with patch.object(meaning_check, "entailment", return_value=None):
+            self.assertIsNone(select("I made a phone call to book a room.", "I called book a room."))
+
+    def test_independent_rewording_survives_only_with_all_repairs_and_original_facts(self):
+        original = "She like tea. I made a decision to stay. I have two dogs."
+        repaired = original.replace("She like", "She likes")
+        wanted = repaired.replace("made a decision", "decided")
+        with patch.object(meaning_check, "entailment", return_value=(.999, .999)):
+            candidate = wanted.replace("two dogs", "five dogs")
+            self.assertEqual(select(original, candidate, baseline=repaired, verified_repairs=True), wanted)
+            for bad in (candidate, candidate.replace("She likes", "She like"), candidate.replace("I decided", "We decided")):
+                self.assertNotEqual(select(original, bad, baseline=repaired, verified_repairs=True), bad)
+            self.assertNotEqual(select(original, candidate, baseline=repaired), wanted)
+
+    def test_proving_a_local_reduction_never_proves_a_different_fact(self):
+        for original, spoken, changes in (
+            ("We can make an appointment without having to make a phone call.",
+             "We can book an appointment without having to call.",
+             (("We", "They"), ("can", "must"), ("without", "by"))),
+            ("I was responsible for the task of sorting these cards.",
+             "I was responsible for sorting these cards.",
+             (("sorting", "printing"), ("cards", "books"), ("these cards", "those books"))),
+            ("I was responsible for the task of sorting these cards.",
+             "My job was to sort these cards.",
+             (("sort", "print"), ("was", "is"), ("My", "Her"))),
+            ("The reason we chose that path was that it was quieter.",
+             "We chose that path because it was quieter.",
+             (("quieter", "safer"), ("path", "train"), ("because", "although"))),
+        ):
+            with self.subTest(original=original), patch.object(meaning_check, "entailment", return_value=(.999, .999)):
+                self.assertEqual(select(original, spoken), spoken)
+                self.assert_contrasts(original, spoken, *changes)
+        from .spoken_alignment import direct_reasons
+        duty = "I was responsible for the task of sorting donated food."
+        self.assertEqual(select(duty, "I sorted donated food."), "My job was to sort donated food.")
+        self.assertNotEqual(select(duty, "I sold donated food."), "I sold donated food.")
+        embedded = "The reason we thought that phones mattered was that nobody called."
+        self.assertEqual(direct_reasons(embedded), embedded)
+
+    def test_an_opportunity_is_not_an_event_and_a_habit_keeps_its_frequency(self):
+        with patch.object(meaning_check, "entailment", return_value=(1., 1.)):
+            a = "Several children get a chance to meet the musicians."
+            b = "Several children meet the musicians."
+            self.assertNotEqual(select(a, b), b)
+            self.assertNotEqual(select(b, a), a)
+            a = "I am in the habit of growing mint in my garden."
+            self.assertEqual(select(a, "I grow mint in my garden."), "I regularly grow mint in my garden.")
+            self.assert_contrasts(a, "I grow mint in my garden.", ("mint", "sage"), ("my", "their"))
+
+    def test_time_is_supported_by_a_specific_event_and_a_linked_past_action(self):
+        for text, verb, past in (
+            ("A friend ask me to help out, and I said yes.", "ask", "asked"),
+            ("My friends finish before I did.", "finish", "finished"),
+        ):
+            self.assertTrue(supported_pair("We went to a fair. " + text, verb, past))
+            self.assertFalse(supported_pair(text, verb, past))
+        self.assertFalse(supported_pair("We went to a fair. My friends finish at five.", "finish", "finished"))
+        self.assertFalse(supported_pair("We went to a fair. My friends work there and I said hello.", "work", "worked"))
+        self.assertTrue(supported_pair("When I got home, I hang it up and leave it there until it was dry.",
+                                       "leave it", "left it"))
+        self.assertTrue(supported_pair("I bought two lamps. I hang them outside because the hall was full. "
+                                       "We took them down after dinner.", "hang", "hung"))
+        self.assertFalse(supported_pair("I hang them outside because the hall was full.", "hang", "hung"))
+        self.assertFalse(supported_pair("When I got home I watched it jump and run.", "run", "ran"))
+        self.assertTrue(supported_pair("I lost it. On Tuesday I get an email. A neighbour had found it.",
+                                       "I get", "I got"))
+        for claim in ("On Tuesday I get an email.", "Each Tuesday I get an email.",
+                      "I lost it. On Tuesday I get an email if someone finds it. He called later.",
+                      "I called the shop. On Tuesday I get an email. I went to bed."):
+            self.assertFalse(supported_pair(claim, "I get", "I got"))
+        trip = "I broke a chair. We drive to the workshop to get a drill. It took us ten minutes to fix it."
+        self.assertTrue(supported_pair(trip, "We drive", "We drove"))
+        self.assertFalse(supported_pair(trip.replace("took us", "took him"), "We drive", "We drove"))
+        gift = "My sister buy me a scarf for my graduation. The first time I wore it I got lots of compliments."
+        self.assertTrue(supported_pair(gift, "sister buy", "sister bought"))
+        self.assertFalse(supported_pair(gift.split(".")[0], "sister buy", "sister bought"))
+        self.assertFalse(supported_pair(gift.replace("buy", "buys"), "sister buys", "sister bought"))
+        self.assertFalse(supported_pair("I saw my sister buy me a scarf.", "sister buy", "sister bought"))
+
+    def test_recover_a_clear_article_from_the_accepted_text_only(self):
+        from .feedback_guard import confirmed_usage_pairs
+        self.assertIn(("a hour", "an hour"), confirmed_usage_pairs("We waited half a hour.", "We waited half an hour."))
+        self.assertFalse(confirmed_usage_pairs("We waited a hour.", "We waited a while."))
+        self.assertFalse(confirmed_usage_pairs("It was a hotel.", "It was an hotel."))
+        self.assertFalse(confirmed_usage_pairs("I bought a herb.", "I bought an herb."))
+
+    def test_misquotation_needs_both_a_local_rule_and_the_exact_proposed_edit(self):
+        from .feedback_guard import misquoted_usage_pairs
+
+        text = "We left half a hour later."
+        proposal = "We left half an hour later and stopped for coffee."
+        quote = ("a half a hour", "half an hour")
+        self.assertEqual(misquoted_usage_pairs(text, proposal, (quote,)), (("a hour", "an hour"),))
+        self.assertFalse(misquoted_usage_pairs(text, None, (quote,)))
+        self.assertFalse(misquoted_usage_pairs(text, text, (quote,)))
+        self.assertFalse(misquoted_usage_pairs(text, proposal, (("left half a hour late", "half an hour"),)))
+        self.assertFalse(misquoted_usage_pairs(text, proposal, (("quite a hour", "half an hour"),)))
+        self.assertFalse(misquoted_usage_pairs(text + " I waited a hour.", proposal, (quote,)))
+
+    def test_valid_spoken_complement_is_not_a_required_fix(self):
+        from .part1_feedback_service import grounded_correction_candidate
+        for answer, before, after in (
+            ("I like it quiet.", "I like it quiet", "I like it to be quiet"),
+            ("My brother prefers it hot.", "it hot", "it to be hot"),
+            ("I prefer it to be simple.", "it to be simple", "it simple"),
+        ):
+            self.assertIsNone(grounded_correction_candidate(answer, before, after))
+            self.assertFalse(supported_pair(answer, before, after))
+        self.assertTrue(supported_pair("She like it quiet.", "She like", "She likes"))
+
+    def test_top_fix_and_error_pair_may_quote_different_context_for_the_same_patch(self):
+        from .feedback_edits import fixes_agree
+        a = "I didn't had a choice."
+        pairs = (("didn't had", "didn't have"),)
+        top = ("I didn't had", "I didn't have")
+        self.assertTrue(fixes_agree(a, top, pairs, pairs))
+        self.assertFalse(fixes_agree(a, top, pairs, pairs + (("choice", "job"),)))
+        self.assertFalse(fixes_agree(a, ("I didn't had", "I couldn't have"), pairs, pairs))
+        self.assertFalse(fixes_agree(a + " " + a, top, pairs, pairs))
+
+    def test_reason_has_to_retain_both_events_even_in_an_unpunctuated_transcript(self):
+        a = "the reason i cancelled the lesson was that my bike broke and it still hasn't been repaired"
+        b = "I cancelled the lesson because my bike broke, and it still hasn’t been repaired."
+        with patch.object(meaning_check, "entailment", return_value=None):
+            self.assertEqual(select(a, b), b)
+            self.assertFalse(supported_pair(a, a, b))
+        self.assert_contrasts(a, b, ("because", "although"), ("cancelled", "booked"),
+                              ("still hasn’t", "has"), ("my bike", "my train"))
+        with patch.object(meaning_check, "entailment", return_value=(1., 1.)):
+            self.assertIsNone(select(a, "My bike broke and it still hasn't been repaired."))
+            self.assertIsNone(select(a, "I cancelled the lesson."))
+
+    def test_deciding_is_not_doing_and_does_not_settle_an_open_question(self):
+        a = "They have not yet made a decision about whether they will move abroad."
+        b = "They haven't decided yet whether they'll move abroad."
+        with patch.object(meaning_check, "entailment", return_value=None):
+            self.assertEqual(select(a, b), b)
+            self.assertFalse(supported_pair(a, a, b))
+        self.assert_contrasts(a, b, ("whether they'll", "to"), ("haven't", "have"),
+                              ("they'll", "they can"), ("yet ", ""))
+        for unsafe in ("They decided to move abroad.", "They moved abroad.", "They haven't decided yet."):
+            with self.subTest(unsafe=unsafe):
+                kept = select(a, unsafe)
+                if kept:
+                    self.assertEqual(kept, "They have not yet decided whether they will move abroad.")
+
+    def test_narrative_needs_local_timing_and_the_same_object(self):
+        frame = "Last Wednesday my uncle brought two boxes. {} My cousins picked them up that evening."
+        for verb, past in (("pack", "packed"), ("wrap", "wrapped")):
+            action = f"I {verb} them in cloth because I didn't have any paper."
+            story = frame.format(action)
+            self.assertTrue(supported_pair(story, verb, past))
+            self.assertEqual(select(story, story.replace(verb, past)), story.replace(verb, past))
+            self.assertFalse(supported_pair(story, verb + " them", past + " it"))
+            for text in (action, frame.format(action.replace("I ", "I still ", 1)),
+                         frame.format(action.replace("because I didn't have any paper", "each week")),
+                         frame.format(action.replace("because I didn't have any paper", "because it saves paper"))):
+                with self.subTest(text=text):
+                    self.assertFalse(supported_pair(text, verb, past))
+        self.assertFalse(supported_pair(frame.format("I keep them because I had no choice."), "keep", "kept"))
+
+    def test_agreement_does_not_link_different_stems_or_legitimise_reverse_errors(self):
+        for who, verb, correct in (("My sister", "refuse", "refuses"), ("She", "propose", "proposes"),
+                                    ("They", "promises", "promise")):
+            original = f"{who} {verb} to help."
+            self.assertTrue(supported_pair(original, verb, correct))
+            self.assertFalse(supported_pair(original.replace(verb, correct), correct, verb))
+            self.assertFalse(supported_pair(original, verb, "hopes"))
+
+    def test_irregular_past_is_not_an_uninflected_present_tense_stem(self):
+        for subject in ("She", "He", "My sister", "Their teacher"):
+            for predicate in ("chose the blue one", "rose at dawn", "arose early"):
+                past = predicate.split()[0]
+                original = f"{subject} {predicate}."
+                with self.subTest(text=original):
+                    self.assertFalse(supported_pair(original, past, past + "s"))
+                    self.assertIsNone(select(original, original.replace(past, past + "s")))
+
+    def test_specific_objects_keep_their_number_even_if_the_judge_always_agrees(self):
+        with patch.object(meaning_check, "entailment", return_value=(1., 1.)):
+            for singular, plural in (("fee", "fees"), ("key", "keys"), ("box", "boxes"),
+                                     ("letter", "letters"), ("diary", "diaries"), ("scarf", "scarves")):
+                for word, other in ((singular, plural), (plural, singular)):
+                    for frame in ("I checked the {}.", "I found the {} in my bag."):
+                        with self.subTest(noun=word, frame=frame):
+                            original, proposal = frame.format(word), frame.format(other)
+                            self.assertFalse(supported_pair(original, word, other))
+                            self.assertIsNone(select(original, proposal))
+                            self.assertEqual(meaning_check.recover_style(original, proposal, source="text"), original)
+        self.assertTrue(supported_pair("I found two key in my bag.", "two key", "two keys"))
+
+    def test_time_reductions_retain_the_original_approximation_unit_and_context(self):
+        for a, b in (("I stayed there for a period of about three weeks.", "I stayed there for about three weeks."),
+                     ("I waited for a period of half an hour.", "I waited for half an hour."),
+                     ("We stayed for a period of about half a day.", "We stayed for about half a day."),
+                     ("In the month of August, I took a break.", "In August, I took a break.")):
+            self.assertIsNone(rewrite_guard_reason(a, b))
+            self.assertEqual(select(a, b), b)
+            self.assertFalse(supported_pair(a, a, b))
+        self.assert_contrasts("I stayed there for a period of about three weeks.",
+                              "I stayed there for about three weeks.", ("about ", ""), ("weeks", "months"))
+
     def test_spoken_shortcuts_need_the_same_claim_and_support_in_both_directions(self):
         for source, spoken, changes in (
             ("We could make a reduction in the number of meetings.", "We could reduce the number of meetings.",

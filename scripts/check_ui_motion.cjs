@@ -2,6 +2,7 @@
 // Node 20+, Playwright and the backend's Python dependencies. No provider calls.
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
 const { createServer } = require("node:net");
 const { resolve } = require("node:path");
@@ -10,6 +11,7 @@ const { chromium } = require("playwright");
 const { checkRecovery } = require("./check_practice_recovery.cjs");
 
 const root = resolve(__dirname, "..");
+const testAdmin = randomUUID();
 
 async function withLocalApp(run) {
   const probe = createServer().listen(0, "127.0.0.1");
@@ -21,6 +23,7 @@ async function withLocalApp(run) {
     windowsHide: true, cwd: root, stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, FAKE_BACKEND_PORT: String(port), FRONTEND_DIST: resolve(root, "frontend/dist"),
       API_KEY: "", STREAMLIT_API_KEY: "", STT_BASE_URL: "", STT_API_KEY: "", LOCAL_WHISPER_DIR: "",
+      ADMIN_TOKEN: testAdmin, APP_GIT_SHA: "0123456789abcdef", APP_VERSION: "v5-local-0123456789abcdef",
       TTS_PROVIDER: "openai_compatible", APP_ENV: "local-fake", RATE_LIMIT_PER_MINUTE: "0" },
   });
   try {
@@ -74,6 +77,8 @@ async function checkReading(page) {
       } }), { headers: response.headers, status: response.status });
     };
   });
+  const recorded = page.waitForResponse(response =>
+    response.url().endsWith("/api/telemetry") && response.request().postDataJSON()?.event === "answer");
   await id("type-send").click();
   await id("quick-check").waitFor();
   const copy = page.locator(".review .answer-copy");
@@ -90,6 +95,21 @@ async function checkReading(page) {
   const y = await position();
   await page.evaluate(() => window.finishReview());
   await id("next-button").waitFor();
+  const receipt = await recorded;
+  const { details } = receipt.request().postDataJSON();
+  assert.equal(details.outcome, "success");
+  assert.equal(details.phase, "part2_long");
+  assert.ok(details.first_feedback_ms >= 0 && details.first_feedback_ms < details.complete_feedback_ms);
+  assert.ok(["available", "absent"].includes(details.natural_display));
+  assert.doesNotMatch(receipt.request().postData(), /cooking|garden|submissionId|[a-f0-9]{64}/);
+  const summary = await fetch(new URL("/api/telemetry/summary", page.url()), {
+    headers: { "X-Admin-Token": testAdmin }, redirect: "error",
+  });
+  assert.ok(summary.ok);
+  const report = await summary.json();
+  assert.ok(report.by_event.answer.timings.first_feedback_ms.count > 0);
+  assert.ok(report.recent.some(row => row.event === "answer"
+    && row.details.complete_feedback_ms === details.complete_feedback_ms));
   assert.equal(await copy.getAttribute("data-view"), "Original");
   assert.equal(await page.evaluate(() => String(window.getSelection())), "very like");
   assert.ok(Math.abs(await position() - y) < 2, "Finishing the review moved the paragraph");
@@ -119,6 +139,11 @@ async function check(browser, origin, width, height, reduce) {
   try {
     await page.goto(origin);
     await id("topic-select").waitFor();
+    await id("open-settings").click();
+    await id("open-system-check").click();
+    await id("system-check").getByText("0123456 · 01234567", { exact: true }).waitFor();
+    assert.ok(await id("system-check").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.keyboard.press("Escape");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => document.querySelector(".scene img")?.naturalWidth);
     const startY = () => id("start-button").evaluate(el => el.getBoundingClientRect().top);
@@ -201,9 +226,37 @@ async function check(browser, origin, width, height, reduce) {
     await id("call-button").click();
     const editor = id("type-input");
     await button("Type your answer").click();
-    await editor.fill("I very like listening to music when I walk home.");
+    const original = "My sister take me climbing last spring. After that I made the decision to join her club.";
+    const corrected = original.replace("take me", "took me");
+    const natural = corrected.replace("that I made the decision", "that, I decided");
+    await editor.fill(original);
     await id("type-send").click();
     await id("review-screen").waitFor();
+    const transcript = id("transcript-sheet");
+    const versions = transcript.getByRole("group", { name: "Answer view" });
+    await versions.getByRole("button", { name: "Corrected" }).waitFor();
+    assert.deepEqual(await versions.getByRole("button").allTextContents(),
+      ["Original", "Changes", "Corrected", "Natural"]);
+    assert.equal(await transcript.locator(".answer-copy").getAttribute("data-view"), "Changes");
+    for (const w of mobile ? [320, width] : [width]) {
+      await page.setViewportSize({ width: w, height });
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await versions.getByRole("button").evaluateAll(nodes =>
+        nodes.every(el => el.clientWidth >= el.scrollWidth && el.clientHeight >= 44)),
+      "Answer tabs must fit and remain tappable at " + w);
+    }
+    for (const [name, text] of [["Original", original], ["Corrected", corrected], ["Natural", natural]]) {
+      await versions.getByRole("button", { name }).click();
+      assert.equal(await transcript.locator(".answer-copy").textContent(), text);
+      // One sample per session, alongside the prompt and the next question.
+      // Exercise both controls without raising the normal three-clip limit.
+      if (name === (mobile ? "Natural" : "Corrected")) {
+        const listen = button("Listen to the " + name.toLowerCase() + " version");
+        const response = page.waitForResponse(r => r.url().endsWith("/api/tts") && r.request().postDataJSON().text === text);
+        await listen.click();
+        assert.ok((await response).ok());
+      }
+    }
     await id("next-button").click();
     await button("Type your answer").click();
     await editor.fill("A different answer for the next question.");
@@ -221,6 +274,11 @@ async function check(browser, origin, width, height, reduce) {
       await find(".desk").evaluate(el => el.dispatchEvent(new WheelEvent("wheel", { deltaX: 85, bubbles: true })));
     }
     await id("history-review").waitFor();
+    await versions.getByRole("button", { name: "Corrected" }).click();
+    assert.equal(await transcript.locator(".answer-copy").textContent(), corrected);
+    await versions.getByRole("button", { name: "Natural" }).click();
+    assert.equal(await transcript.locator(".answer-copy").textContent(), natural);
+    assert.equal(await transcript.getByRole("button", { name: /^Listen/ }).count(), 0);
     await id("close-review").click();
     await id("history-review").waitFor({ state: "detached" });
     assert.deepEqual(await editor.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, el === document.activeElement]),
@@ -242,8 +300,10 @@ withLocalApp(async origin => {
     await check(browser, origin, 1440, 900, false);
     await check(browser, origin, 393, 852, false);
     await check(browser, origin, 375, 667, true);
-    await checkRecovery(browser, origin, 1440, 900);
-    await checkRecovery(browser, origin, 393, 852);
+    for (const processed of [false, true]) {
+      await checkRecovery(browser, origin, 1440, 900, processed);
+      await checkRecovery(browser, origin, 393, 852, processed);
+    }
   } finally {
     await browser.close();
   }

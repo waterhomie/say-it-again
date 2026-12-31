@@ -7,10 +7,12 @@ import json
 import re
 
 from .ai_provider import call_model
+from .core.measurements import current, natural_selection
 from .core.scheduler import Busy
-from .feedback_edits import confirmed_pairs, corrected_text
+from .feedback_edits import confirmed_pairs, corrected_text, fixes_agree
 from .feedback_guard import (
-    normalize_spoken_text_for_similarity, spoken_correction_anchors, validate_spoken_fixes, wording_only,
+    misquoted_usage_pairs, normalize_spoken_text_for_similarity, spoken_correction_anchors, validate_spoken_fixes,
+    wording_only,
 )
 from .feedback_prompts import feedback_messages
 from .meaning_check import quoted_simplification, supported_style_edit
@@ -106,6 +108,14 @@ def rewrite_fields(result: str, enabled: bool, *, answer: str, has_issue: bool, 
     primary = extract_feedback_field(result, "UPGRADED[_ ]ANSWER")
     minimal = extract_feedback_field(result, "MINIMAL_REWRITE")
     marker = "ALREADY_NATURAL"
+    values = current.get()
+    if values is not None:
+        if primary and marker in primary.upper():
+            values.proposal = "already_natural"
+        elif primary and wording_only(answer, primary):
+            values.proposal = "unchanged"
+        else:
+            values.proposal = "provided" if primary else "minimal_only" if minimal else "missing"
     if minimal and marker in minimal.upper():
         has_issue = True
         minimal = None
@@ -226,6 +236,7 @@ def coach_spoken_answer_detailed(
                   else "Give one detail that answers the question.")
         return (None, action, None, True), CoachingNotes(coverage=notes.coverage)
     correction = extract_feedback_field(result, "CORRECTION")
+    proposed_fix = bool(correction or notes.errors)
     style_only = notes.coverage == "direct" and not correction and not notes.errors
     expression_tip = extract_feedback_field(result, "EXPRESSION_TIP")
     upgraded_answer, minimal, status = rewrite_fields(
@@ -250,10 +261,10 @@ def coach_spoken_answer_detailed(
         baseline = corrected_text(answer, pairs)
         allow_local = (phase == "part2_long" and bool(upgraded_answer)
                        and any(new.casefold() in upgraded_answer.casefold() for _, new in pairs))
-        natural, rewrite_state, _ = select_natural(
+        natural, rewrite_state, guard = select_natural(
             answer, upgraded_answer, minimal, source, fix,
             baseline=baseline, question=question, allow_local_paraphrase=allow_local,
-            verified_repairs=notes.coverage == "direct" and fix in errors and errors == notes.errors,
+            verified_repairs=notes.coverage == "direct" and fixes_agree(answer, fix, errors, notes.errors),
             style_pair=style_anchor(answer, proposed_pair, notes, upgraded_answer) if not correction else None,
             style_tip=expression_tip if not correction and not notes.errors else None,
             allow_original_sentences=style_only,
@@ -262,6 +273,9 @@ def coach_spoken_answer_detailed(
                 and notes.errors == errors and corrected_text(answer, errors) == baseline):
             sentence_edit = _narrative_sentences(answer, baseline, upgraded_answer)
             natural, _, _ = select_natural(answer, sentence_edit, None, source, fix, baseline=baseline)
+            if natural:
+                rewrite_state = "sentence_fallback"
+        natural_selection(rewrite_state, guard, primary=upgraded_answer, final=natural, correction_proposed=proposed_fix)
     # A missing rewrite must not hide an independently verified correction.
     # Never promote a change contradicted by the model's own full sentence.
     if not correction and errors and notes.coverage in {"direct", "partial"}:
@@ -270,6 +284,8 @@ def coach_spoken_answer_detailed(
         if pair:
             correction = f'Say "{pair[1]}" instead of "{pair[0]}".'
             expression_tip = None
+    if not natural and include_upgrade and notes.coverage == "direct":
+        errors += misquoted_usage_pairs(answer, upgraded_answer, notes.errors)
     content_tip = None if notes.coverage == "direct" else notes.content_tip
     notes = CoachingNotes(why, content_tip, errors, notes.coverage, "shown" if natural else status,
                           preserve_repairs=rewrite_state == "repair_paraphrase")

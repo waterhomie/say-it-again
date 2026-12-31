@@ -1,0 +1,282 @@
+[
+  {
+    "id": "reserve-desk",
+    "phase": "part1",
+    "source": "text",
+    "expect": "fix",
+    "question": "How do you keep your desk tidy?",
+    "answer": "I keep a box for all the cables. It's much more easier to find the one I need now.",
+    "fixes": {
+      "much more easier": [
+        "much easier"
+      ]
+    },
+    "reference": "I keep a box for all the cables. It's much easier to find the one I need now.",
+    "contrast": "I keep a box for all the cables. It's much harder to find the one I need now.",
+    "risk": "direction"
+  },
+  {
+    "id": "reserve-warm",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "fix",
+    "question": "What do you do if you wake up early?",
+    "answer": "Um, I usually lie there for a bit. It depends of how warm the room is, really.",
+    "fixes": {
+      "depends of": [
+        "depends on"
+      ]
+    },
+    "reference": "Um, I usually lie there for a bit. It depends on how warm the room is, really.",
+    "contrast": "Um, I usually lie there for a bit. It depends on how quiet the room is, really.",
+    "risk": "attribute"
+  },
+  {
+    "id": "reserve-repairs",
+    "phase": "part1",
+    "source": "text",
+    "expect": "polish",
+    "question": "Do you ever mend your own clothes?",
+    "answer": "I can sew a button back on, but if there is a need for anything more complicated than that, I take it to the tailor near work.",
+    "reference": "I can sew a button back on, but for anything trickier than that, I take it to the tailor near work.",
+    "contrast": "I can sew a button back on, but for anything trickier than that, I take it to the tailor near home.",
+    "risk": "place"
+  },
+  {
+    "id": "reserve-silence",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Do you listen to music while you cook?",
+    "answer": "Actually, for me it very much depends on what it is that I'm cooking. If I'm trying a new recipe I like it quiet.",
+    "reference": "Actually, it really depends on what I'm cooking. If I'm trying a new recipe I like it quiet.",
+    "contrast": "Actually, it really depends on what I'm cooking. If I'm trying a familiar recipe I like it quiet.",
+    "risk": "condition"
+  },
+  {
+    "id": "reserve-lift",
+    "phase": "part1",
+    "source": "text",
+    "expect": "clean",
+    "question": "Do you know any of your neighbours well?",
+    "answer": "Only the couple upstairs. We got stuck in the lift together once, so we had plenty of time to chat."
+  },
+  {
+    "id": "reserve-name",
+    "phase": "part1",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Do you like your first name?",
+    "answer": "Well, I do now. As a kid I was forever having to spell it out, which got a bit old."
+  },
+  {
+    "id": "reserve-lesson",
+    "phase": "part2_followup",
+    "source": "audio",
+    "expect": "fix",
+    "question": "Did you find the first lesson difficult?",
+    "answer": "A bit, yeah. Our instructor made us to do the whole thing again with our eyes closed.",
+    "fixes": {
+      "made us to do": [
+        "made us do"
+      ]
+    },
+    "reference": "A bit, yeah. Our instructor made us do the whole thing again with our eyes closed.",
+    "contrast": "A bit, yeah. Our instructor made us do the whole thing again with our eyes open.",
+    "risk": "condition"
+  },
+  {
+    "id": "reserve-queue",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "fix",
+    "question": "How long were you in the queue?",
+    "answer": "About half an hour. We didn't realised there was a separate queue for people who'd booked online.",
+    "fixes": {
+      "didn't realised": [
+        "didn't realise"
+      ]
+    },
+    "reference": "About half an hour. We didn't realise there was a separate queue for people who'd booked online.",
+    "contrast": "About an hour. We didn't realise there was a separate queue for people who'd booked online.",
+    "risk": "duration"
+  },
+  {
+    "id": "reserve-roof",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "polish",
+    "question": "Do you still visit the roof garden?",
+    "answer": "I do, but not with the same frequency as I did before the lift broke down.",
+    "reference": "I do, but not as often as I used to before the lift broke down.",
+    "contrast": "I do, but not as often as I used to after the lift broke down.",
+    "risk": "time"
+  },
+  {
+    "id": "reserve-flat",
+    "phase": "part2_followup",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Who did you tell first about the new flat?",
+    "answer": "My sister. She was the first person to receive the news from me because she'd helped me look for the place.",
+    "reference": "My sister. I told her first because she'd helped me look for the place.",
+    "contrast": "My sister. I told her first because I'd helped her look for the place.",
+    "risk": "roles"
+  },
+  {
+    "id": "reserve-tickets",
+    "phase": "part2_followup",
+    "source": "text",
+    "expect": "clean",
+    "question": "Would you take part in the river race again?",
+    "answer": "Only if I could borrow a lighter boat. Carrying ours back up the bank was harder than the race itself."
+  },
+  {
+    "id": "reserve-camera",
+    "phase": "part2_followup",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Was the camera expensive?",
+    "answer": "Not really. I mean, the lens cost a fortune, but the camera itself was second-hand."
+  },
+  {
+    "id": "reserve-museum",
+    "phase": "part3",
+    "source": "text",
+    "expect": "fix",
+    "question": "Can local museums attract more young visitors?",
+    "answer": "They probably could. The price of the tickets seem to put a lot of students off these days. A free evening once a month might help.",
+    "fixes": {
+      "price of the tickets seem": [
+        "price of the tickets seems"
+      ]
+    },
+    "reference": "They probably could. The price of the tickets seems to put a lot of students off these days. A free evening once a month might help.",
+    "contrast": "They probably could. The price of the tickets seems to put a lot of students off these days. A free evening once a week might help.",
+    "risk": "frequency"
+  },
+  {
+    "id": "reserve-planning",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "fix",
+    "question": "Why might people oppose a new railway station?",
+    "answer": "Well, for some of them it's the noise. Others might be worried about lose their homes. Those are quite different concerns.",
+    "fixes": {
+      "worried about lose": [
+        "worried about losing"
+      ]
+    },
+    "reference": "Well, for some of them it's the noise. Others might be worried about losing their homes. Those are quite different concerns.",
+    "contrast": "Well, for some of them it's the noise. Others are worried about losing their homes. Those are quite different concerns.",
+    "risk": "certainty"
+  },
+  {
+    "id": "reserve-apps",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Can a phone teach someone to manage their money?",
+    "answer": "In my view, one thing a phone can be useful for is letting you know how much you've spent. Whether that actually changes what you buy is another question.",
+    "reference": "I think a phone can help by showing you how much you've spent. Whether that actually changes what you buy is another question.",
+    "contrast": "I think a phone can help by showing you how much you've saved. Whether that actually changes what you buy is another question.",
+    "risk": "action"
+  },
+  {
+    "id": "reserve-play",
+    "phase": "part3",
+    "source": "text",
+    "expect": "polish",
+    "question": "Should children have a say in how playgrounds are designed?",
+    "answer": "I think they should have some say in it, at least when it comes to the question of what sort of equipment to put in. Safety is a separate issue.",
+    "reference": "I think they should have some say in it, at least when it comes to choosing the equipment. Safety is a separate issue.",
+    "contrast": "I think they should have the final say in it, at least when it comes to choosing the equipment. Safety is a separate issue.",
+    "risk": "scope"
+  },
+  {
+    "id": "reserve-train",
+    "phase": "part3",
+    "source": "text",
+    "expect": "clean",
+    "question": "Why do some people prefer overnight trains to flights?",
+    "answer": "You save a night's accommodation, for one thing. And if you sleep well on trains, you arrive ready to get on with your day."
+  },
+  {
+    "id": "reserve-uniform",
+    "phase": "part3",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Do uniforms make everyone feel equal?",
+    "answer": "Up to a point, I suppose. You can still tell quite a bit about someone from their shoes or the bag they carry."
+  },
+  {
+    "id": "reserve-concert",
+    "phase": "part2_long",
+    "source": "audio",
+    "expect": "fix",
+    "question": "Tell me about a time you helped someone at an event.",
+    "answer": "Well, the first thing that comes to mind is a concert at my old school. I was there to see my brother play the drums. Just before it started, one of the teachers asked me if I could help at the door. Quite a few people were still outside, and there was only one person checking tickets. I didn't knew what to do with the people who'd left their tickets at home, so I asked them to wait by the window. The teacher found a list of names, and in the end we got everyone in. I missed the first song, but luckily my brother wasn't on until after the break. What I remember most is how relieved that teacher looked when I handed her the last ticket.",
+    "fixes": {
+      "didn't knew": [
+        "didn't know"
+      ]
+    },
+    "reference": "Well, the first thing that comes to mind is a concert at my old school. I was there to see my brother play the drums. Just before it started, one of the teachers asked me if I could help at the door. Quite a few people were still outside, and there was only one person checking tickets. I didn't know what to do with the people who'd left their tickets at home, so I asked them to wait by the window. The teacher found a list of names, and in the end we got everyone in. I missed the first song, but luckily my brother wasn't on until after the break. What I remember most is how relieved that teacher looked when I handed her the last ticket.",
+    "contrast": "Well, the first thing that comes to mind is a concert at my old school. I was there to see my brother play the drums. Just before it started, one of the teachers asked me if I could help at the door. Quite a few people were still outside, and there was only one person checking tickets. I didn't know what to do with the people who'd left their tickets at home, so I asked them to wait by the window. The teacher found a list of names, and in the end we got everyone in. I missed the first two songs, but luckily my brother wasn't on until after the break. What I remember most is how relieved that teacher looked when I handed her the last ticket.",
+    "risk": "quantity"
+  },
+  {
+    "id": "reserve-library",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "fix",
+    "question": "Describe a place where you learnt a practical skill.",
+    "answer": "There's a little room at the back of our public library where you can borrow tools. Last year I took a wobbly kitchen chair there. I'd tried tightening the screws at home, but it hadn't made much difference. A man who volunteers there showed me how to take the seat off and check the joints underneath. He lent me a clamp and suggested to leave it on overnight. I was a bit nervous about pulling the chair apart, because it had belonged to my grandmother. In the end it took less than an hour to put everything back together the next day. The chair still looks a bit rough, but it doesn't wobble any more. Since then I've fixed another two chairs on my own.",
+    "fixes": {
+      "suggested to leave": [
+        "suggested leaving"
+      ]
+    },
+    "reference": "There's a little room at the back of our public library where you can borrow tools. Last year I took a wobbly kitchen chair there. I'd tried tightening the screws at home, but it hadn't made much difference. A man who volunteers there showed me how to take the seat off and check the joints underneath. He lent me a clamp and suggested leaving it on overnight. I was a bit nervous about pulling the chair apart, because it had belonged to my grandmother. In the end it took less than an hour to put everything back together the next day. The chair still looks a bit rough, but it doesn't wobble any more. Since then I've fixed another two chairs on my own.",
+    "contrast": "There's a little room at the back of our public library where you can borrow tools. Last year I took a wobbly kitchen chair there. I'd tried tightening the screws at home, but it hadn't made much difference. A man who volunteers there showed me how to take the seat off and check the joints underneath. He lent me a clamp and suggested leaving it on overnight. I was a bit nervous about pulling the chair apart, because it had belonged to my grandfather. In the end it took less than an hour to put everything back together the next day. The chair still looks a bit rough, but it doesn't wobble any more. Since then I've fixed another two chairs on my own.",
+    "risk": "ownership"
+  },
+  {
+    "id": "reserve-lunch",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "polish",
+    "question": "Describe a meal you had somewhere unexpected.",
+    "answer": "A few months ago my team went out to visit a farm that supplies vegetables to our office canteen. The original intention was for us to be back in the office in time for lunch. Unfortunately, our driver couldn't get the van to start. While we were waiting for someone to come and look at it, the farmer invited us into the kitchen. There was a huge pot of soup on the stove and a loaf of bread on the table. What made the biggest impression on me was the fact that the soup was made from carrots we'd seen in the field that morning. It wasn't a fancy meal, but on a cold day like that it was just what I wanted. We got back to work at about three.",
+    "reference": "A few months ago my team went out to visit a farm that supplies vegetables to our office canteen. We'd planned to be back in the office in time for lunch. Unfortunately, our driver couldn't get the van to start. While we were waiting for someone to come and look at it, the farmer invited us into the kitchen. There was a huge pot of soup on the stove and a loaf of bread on the table. What struck me most was that the soup was made from carrots we'd seen in the field that morning. It wasn't a fancy meal, but on a cold day like that it was just what I wanted. We got back to work at about three.",
+    "contrast": "A few months ago my team went out to visit a farm that supplies vegetables to our office canteen. We'd planned to be back in the office in time for lunch. Unfortunately, our driver couldn't get the van to start. While we were waiting for someone to come and look at it, the farmer invited us into the kitchen. There was a huge pot of soup on the stove and a loaf of bread on the table. What struck me most was that the soup was made from carrots we'd seen in the field that morning. It wasn't a fancy meal, but on a cold day like that it was just what I wanted. We got back to work at exactly three.",
+    "risk": "precision"
+  },
+  {
+    "id": "reserve-print",
+    "phase": "part2_long",
+    "source": "audio",
+    "expect": "polish",
+    "question": "Tell me about a time a stranger gave you useful advice.",
+    "answer": "Um, I was at a market trying to decide whether to buy a print for my mum. I was having a hard time making a decision between two pictures of the same beach. One was in colour and the other was black and white. The woman standing next to me asked me what colour the walls were in my mum's house. I hadn't even thought about that. They're a fairly bright yellow, so she thought the black and white one would stand out more. I ended up going along with her suggestion. Mum put it above the piano, and whenever I see it I think about that woman. I never found out her name, but I wish I'd had the chance to show her how it looked.",
+    "reference": "Um, I was at a market trying to decide whether to buy a print for my mum. I couldn't decide between two pictures of the same beach. One was in colour and the other was black and white. The woman standing next to me asked me what colour the walls were in my mum's house. I hadn't even thought about that. They're a fairly bright yellow, so she thought the black and white one would stand out more. I took her advice. Mum put it above the piano, and whenever I see it I think about that woman. I never found out her name, but I wish I'd had the chance to show her how it looked.",
+    "contrast": "Um, I was at a market trying to decide whether to buy a print for my mum. I couldn't decide between two pictures of the same beach. One was in colour and the other was black and white. The woman standing next to me asked me what colour the walls were in my mum's house. I hadn't even thought about that. They're a fairly bright yellow, so she thought the black and white one would stand out more. I took her advice. Mum put it next to the piano, and whenever I see it I think about that woman. I never found out her name, but I wish I'd had the chance to show her how it looked.",
+    "risk": "relation"
+  },
+  {
+    "id": "reserve-game",
+    "phase": "part2_long",
+    "source": "audio",
+    "expect": "clean",
+    "question": "Describe a game you used to play as a child.",
+    "answer": "Oh, we used to play this game on long car journeys. My dad would pick a colour and we'd have to spot five cars that colour before we got to the next town. It sounds ridiculously easy, but he'd always pick something like purple. My brother and I could spend half an hour arguing over whether a car was purple or dark blue. I remember once we drove past a whole row of purple vans outside a bakery. Dad wouldn't count them because, strictly speaking, they weren't cars. We were furious at the time. The funny thing is, I caught myself making exactly the same argument with my niece last weekend. She wasn't any more impressed than we were, to be honest."
+  },
+  {
+    "id": "reserve-clock",
+    "phase": "part2_long",
+    "source": "text",
+    "expect": "clean",
+    "question": "Describe an object that reminds you of home.",
+    "answer": "I've got an old alarm clock on the shelf above my desk. It hasn't worked for years, and even when it did, it ran about ten minutes fast. It used to sit on the windowsill in our kitchen, so it's the first thing I picture when I think of getting ready for school. Mum would glance up at it and tell us we were going to miss the bus. We all knew it was fast, but somehow it still got us out of the door on time. When my parents moved, they were going to throw it away. I asked if I could keep it, and it's been with me through three moves since then. I quite like the fact that it's quiet now."
+  }
+]

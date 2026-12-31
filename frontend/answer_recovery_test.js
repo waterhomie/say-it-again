@@ -42,8 +42,13 @@ async function checkInterruptedAnswer(failure) {
     stopCurrentAudio() {}, clearPendingSpeech() {}, unlockAudio() {},
   };
   const controller = mount(() => useExamController({ state, dispatch, speech, getRecording: () => null }));
-  globalThis.fetch = async (_, { body }) => {
+  let receipt;
+  globalThis.fetch = async (_, { body, headers }) => {
     const payload = JSON.parse(body);
+    const key = headers["X-Submission-Id"];
+    assert.ok(/^[0-9a-f]{64}$/.test(key) && !body.includes(key));
+    if (requests === 0) receipt = key;
+    else assert.ok(receipt === key, "a transport retry must reuse the pending receipt");
     assert.equal(payload.answer, answer);
     assert.equal(payload.session.part1_index, 1);
     if (++requests > 1) return Response.json(result);
@@ -60,7 +65,9 @@ async function checkInterruptedAnswer(failure) {
     controller.startRetake(state.marking.id);
     assert.equal(state.screen, SCREENS.MARKING);
     const snapshot = buildSessionSnapshot(state);
-    assert.deepEqual(snapshot.pendingAnswer, { answer, source: "audio", duration: 4 });
+    const { submissionId, ...pending } = snapshot.pendingAnswer;
+    assert.ok(submissionId === receipt);
+    assert.deepEqual(pending, { answer, source: "audio", duration: 4 });
     assert.equal(appReducer(initialState, restored(snapshot)).error.kind, "submission_interrupted");
     if (failure === "offline") navigator.onLine = false;
     if (failure === "error") stream.enqueue(new TextEncoder().encode('{"error":"answer_failed"}\n'));
@@ -81,6 +88,7 @@ async function checkInterruptedAnswer(failure) {
   assert.equal(state.turns.length, 1);
   assert.equal(state.turns[0].answer, answer);
   assert.equal(state.pendingAnswer, null);
+  assert.ok(!JSON.stringify(buildSessionSnapshot(state)).includes(receipt));
   assert.equal(prefetches, 1, "the completed answer never waits for TTS");
 }
 

@@ -1,0 +1,130 @@
+[
+  {
+    "id": "mix-pier", "phase": "part1", "source": "text",
+    "question": "Do you enjoy getting up early on holiday?",
+    "corrected": "The reason why I get up early on holiday is that my dad likes fishing. We usually walk to the pier before six.",
+    "spoken": "I get up early on holiday because my dad likes fishing. We usually walk to the pier before six.",
+    "repairs": {"my dad like fishing":"my dad likes fishing"},
+    "risk": "time", "drift": ["before six","after six"]
+  },
+  {
+    "id": "mix-jars", "phase": "part1", "source": "audio",
+    "question": "What do you do with old glass jars?",
+    "corrected": "Well, I keep a few for the purpose of storing spices. The other ones go in the recycling bin.",
+    "spoken": "Well, I keep a few to store spices. The other ones go in the recycling bin.",
+    "repairs": {"The other ones goes":"The other ones go"},
+    "risk": "quantity", "drift": ["a few","all of them"]
+  },
+  {
+    "id": "mix-climb", "phase": "part1", "source": "audio",
+    "question": "How did you get into rock climbing?",
+    "corrected": "Um, my sister took me climbing twice last spring. After that I made the decision to join her club.",
+    "spoken": "Um, my sister took me climbing twice last spring. After that I decided to join her club.",
+    "repairs": {"my sister take me":"my sister took me"},
+    "risk": "frequency", "drift": ["twice","once"]
+  },
+  {
+    "id": "mix-stalls", "phase": "part1", "source": "text",
+    "question": "How often do you buy food from street stalls?",
+    "corrected": "I go about once a week. It's a lot cheaper than the restaurant at work, and it doesn't take a long time for them to serve me.",
+    "spoken": "I go about once a week. It's a lot cheaper than the restaurant at work, and they don't take long to serve me.",
+    "repairs": {"a lot more cheaper":"a lot cheaper"},
+    "risk": "approximation", "drift": ["about once","exactly once"]
+  },
+  {
+    "id": "mix-train", "phase": "part2_followup", "source": "audio",
+    "question": "Would you book the same night train again?",
+    "corrected": "Yeah, if the price stays the same. I was able to get a decent amount of sleep on it.",
+    "spoken": "Yeah, if the price stays the same. I managed to get a decent amount of sleep on it.",
+    "repairs": {"the price stay":"the price stays"},
+    "risk": "condition", "drift": ["if","even if"]
+  },
+  {
+    "id": "mix-gloves", "phase": "part2_followup", "source": "text",
+    "question": "Who uses those gardening gloves now?",
+    "corrected": "My niece uses them now. I gave them to her at a time when she was still at college.",
+    "spoken": "My niece uses them now. I gave them to her when she was still at college.",
+    "repairs": {"My niece use them":"My niece uses them","she were still":"she was still"},
+    "risk": "actor", "drift": ["My niece","My cousin"]
+  },
+  {
+    "id": "mix-choir", "phase": "part2_followup", "source": "text",
+    "question": "Did you stay in touch with anyone from the choir?",
+    "corrected": "Only two people. I still send them messages on a weekly basis, but we haven't met since May.",
+    "spoken": "Only two people. I still message them every week, but we haven't met since May.",
+    "repairs": {"two person":"two people"},
+    "risk": "date", "drift": ["since May","since March"]
+  },
+  {
+    "id": "mix-ferry", "phase": "part2_followup", "source": "audio",
+    "question": "Would you recommend the ferry trip to families?",
+    "corrected": "Probably, yeah. The children get a chance to see the seals, but that depends on the weather conditions at the time.",
+    "spoken": "Probably, yeah. The children get a chance to see the seals, but that depends on the weather at the time.",
+    "repairs": {"that depends of":"that depends on"},
+    "risk": "polarity", "drift": ["Probably, yeah","Probably not"]
+  },
+  {
+    "id": "mix-buses", "phase": "part3", "source": "text",
+    "question": "Why might some people avoid late buses?",
+    "corrected": "A lot of people worry about their safety. In my opinion, one of the reasons for this is the fact that some stops don't have lights.",
+    "spoken": "A lot of people worry about their safety. I think one reason is that some stops don't have lights.",
+    "repairs": {"people worries":"people worry","some stops doesn't":"some stops don't"},
+    "risk": "quantifier", "drift": ["some stops","most stops"]
+  },
+  {
+    "id": "mix-rents", "phase": "part3", "source": "audio",
+    "question": "Can a new university change the local housing market?",
+    "corrected": "Yeah, it can. If more students move in, rents might go up. That's something that can cause problems for the people who already live there.",
+    "spoken": "Yeah, it can. If more students move in, rents might go up. That can cause problems for people who already live there.",
+    "repairs": {"more students moves":"more students move"},
+    "risk": "certainty", "drift": ["might go up","will go up"]
+  },
+  {
+    "id": "mix-fund", "phase": "part3", "source": "text",
+    "question": "Should towns spend more on small arts groups?",
+    "corrected": "I think it depends on the town. Providing financial support for small groups can be useful, especially in places where there isn't much for teenagers to do.",
+    "spoken": "I think it depends on the town. Funding small groups can help, especially where there isn't much for teenagers to do.",
+    "repairs": {"it depend on":"it depends on","there aren't much":"there isn't much"},
+    "risk": "beneficiary", "drift": ["for teenagers","for children"]
+  },
+  {
+    "id": "mix-pets", "phase": "part3", "source": "audio",
+    "question": "Why do people sometimes give up their pets?",
+    "corrected": "Well, one reason is that the cost of taking care of them can be high. Some owners have to move to a flat where they're not allowed to keep animals.",
+    "spoken": "Well, one reason is that looking after them can be expensive. Some owners have to move to a flat where they're not allowed to keep animals.",
+    "repairs": {"owners has to":"owners have to"},
+    "risk": "obligation", "drift": ["have to move","choose to move"]
+  },
+  {
+    "id": "mix-lamp", "phase": "part2_long", "source": "text",
+    "question": "Describe an object you repaired with someone else's help.",
+    "corrected": "I'd like to talk about a little lamp I keep on my desk. It was a present from my aunt when I moved out, and I use it nearly every night. Last winter it suddenly stopped working. I thought the bulb had gone, but a new one made no difference. My neighbour knows a lot about old lamps, so I took it round to his flat. It took him about ten minutes to find the problem. There was a loose wire inside the plug. He showed me what had happened and fixed it while I watched. The reason I was so pleased was that I didn't have to throw the lamp away. It's nothing fancy, but it reminds me of my first night in the flat.",
+    "spoken": "I'd like to talk about a little lamp I keep on my desk. It was a present from my aunt when I moved out, and I use it nearly every night. Last winter it suddenly stopped working. I thought the bulb had gone, but a new one made no difference. My neighbour knows a lot about old lamps, so I took it round to his flat. It took him about ten minutes to find the problem. There was a loose wire inside the plug. He showed me what had happened and fixed it while I watched. I was so pleased because I didn't have to throw the lamp away. It's nothing fancy, but it reminds me of my first night in the flat.",
+    "repairs": {"My neighbour know":"My neighbour knows","ten minute to":"ten minutes to"},
+    "risk": "duration", "drift": ["ten minutes","twenty minutes"]
+  },
+  {
+    "id": "mix-shelter", "phase": "part2_long", "source": "audio",
+    "question": "Describe something you did to help at an event.",
+    "corrected": "Well, there was a little race in our village last June. A friend asked me to help out, and I said yes because I'd never seen the race before. My job was to stand by the bridge and give the runners some water. It was quite sunny at first, but after about half an hour it started raining. The man next to me had a big umbrella. We shared it until the last runner went past. After the race we had a discussion about whether we should go straight home or wait for the results. In the end we stayed. I didn't know any of the winners, but it was nice to see how happy they were. I'd probably do it again if I had the time.",
+    "spoken": "Well, there was a little race in our village last June. A friend asked me to help out, and I said yes because I'd never seen the race before. My job was to stand by the bridge and give the runners some water. It was quite sunny at first, but after about half an hour it started raining. The man next to me had a big umbrella. We shared it until the last runner went past. After the race we discussed whether to go straight home or wait for the results. In the end we stayed. I didn't know any of the winners, but it was nice to see how happy they were. I'd probably do it again if I had the time.",
+    "repairs": {"A friend ask me":"A friend asked me"},
+    "risk": "sequence", "drift": ["until the last runner","until the first runner"]
+  },
+  {
+    "id": "mix-atlas", "phase": "part2_long", "source": "text",
+    "question": "Describe a book you borrowed and later bought.",
+    "corrected": "There's an old atlas on the shelf next to my bed. I first saw a copy of it at the local library when I was about twelve. I borrowed it for two weeks, and my brother and I spent most evenings looking at the maps. We used to pick a city and try to work out how to get there from our house without flying. Sometimes we got as far as the coast and had to start again. A few years later I found the same edition in a shop near the station. I didn't have enough money with me at that point in time, so I went back the following day. I bought it with my own money. I still look at it when I can't sleep.",
+    "spoken": "There's an old atlas on the shelf next to my bed. I first saw a copy of it at the local library when I was about twelve. I borrowed it for two weeks, and my brother and I spent most evenings looking at the maps. We used to pick a city and try to work out how to get there from our house without flying. Sometimes we got as far as the coast and had to start again. A few years later I found the same edition in a shop near the station. I didn't have enough money with me then, so I went back the following day. I bought it with my own money. I still look at it when I can't sleep.",
+    "repairs": {"for two week":"for two weeks","I didn't had enough":"I didn't have enough"},
+    "risk": "transport", "drift": ["without flying","by flying"]
+  },
+  {
+    "id": "mix-pottery", "phase": "part2_long", "source": "audio",
+    "question": "Describe an activity you tried on a rainy day.",
+    "corrected": "Um, I went to a pottery class with two friends last month. We were going to play tennis, but it was pouring and the courts were closed. There was a place across the street that still had a few spaces on a beginners' course. We'd never tried anything like that before. The teacher gave us a choice between making a plate and making a cup. I chose the cup, mainly because I thought it would be easier. Actually, it was really hard to get the handle to stay on. I had to make three attempts before it stayed in place. My friends finished before I did, but they waited for me. I picked up the cup a week later and now I use it for my morning coffee.",
+    "spoken": "Um, I went to a pottery class with two friends last month. We were going to play tennis, but it was pouring and the courts were closed. There was a place across the street that still had a few spaces on a beginners' course. We'd never tried anything like that before. The teacher gave us a choice between making a plate and making a cup. I chose the cup, mainly because I thought it would be easier. Actually, it was really hard to get the handle to stay on. I had to try three times before it stayed in place. My friends finished before I did, but they waited for me. I picked up the cup a week later and now I use it for my morning coffee.",
+    "repairs": {"My friends finish":"My friends finished","two friend last":"two friends last"},
+    "risk": "order", "drift": ["before I did","after I did"]
+  }
+]

@@ -37,7 +37,7 @@ async function startPreferredRecorder(attempt) {
     }
     attempt.recorder = new WavRecorder({ targetSampleRate: 16000 });
     await attempt.recorder.start(signal);
-    recordTranscriptionDiagnostic({ stage: "recorder-fallback", from: "media", to: "wav", reason: error.message });
+    recordTranscriptionDiagnostic({ stage: "recorder-fallback", from: "media", to: "wav" });
   }
 }
 
@@ -45,9 +45,15 @@ async function serverTranscribe(attempt, source) {
   const { result, controller: { signal } } = attempt;
   const started = Date.now();
   const upload = result.uploadBlob || result.blob;
+  attempt.transcriptionMetrics = null;
   const transcription = await transcribeAudio(upload, signal);
   if (signal.aborted) return "";
   if (typeof transcription?.text !== "string") throw new Error("Incomplete transcription response.");
+  // Keep source and latency even when the completeness check rejects a transcript.
+  attempt.transcriptionMetrics = {
+    serverTotalMs: Date.now() - started, recognition: transcription.recognition,
+    stt_duration_ms: transcription.stt_duration_ms ?? transcription.elapsed_ms, queue_ms: transcription.queue_ms,
+  };
   const text = transcription.text.trim();
   const words = countTranscriptWords(text);
   // Coach inserts into an editable draft. Exam answers would go directly
@@ -60,8 +66,8 @@ async function serverTranscribe(attempt, source) {
   }
   if (!text) throw new Error("No clear speech was detected.");
   recordTranscriptionDiagnostic({
-    stage: "transcription-completed", source, serverTotalMs: Date.now() - started,
-    stt_duration_ms: transcription.stt_duration_ms || transcription.elapsed_ms || null,
+    stage: "transcription-completed", source, ...attempt.transcriptionMetrics, outcome: "success",
+    total_duration_ms: Date.now() - attempt.stoppedAt,
     recorderType: result.recorderType || "unknown", blobSize: upload.size, duration: result.duration,
   });
   return text;
@@ -84,6 +90,9 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     const attempt = active.current;
     active.current = null;
     if (attempt) {
+      if (attempt.phase === "transcribing") recordTranscriptionDiagnostic({
+        stage: "transcription-cancelled", outcome: "cancelled", total_duration_ms: Date.now() - attempt.stoppedAt,
+      });
       attempt.controller.abort();
       attempt.speech?.cancel();
       attempt.recorder?.cleanup();
@@ -114,8 +123,12 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     attempt.speech?.cancel();
     attempt.recorder?.cleanup();
     setPhase("idle");
-    recordTranscriptionDiagnostic({ stage: "transcription-failed", source: stage, status: error?.status, error: error?.name });
     const recovery = transcriptionRecovery(error);
+    recordTranscriptionDiagnostic({
+      stage: "transcription-failed", source: stage, status: error?.status, kind: recovery.kind, outcome: "failed",
+      ...attempt.transcriptionMetrics,
+      total_duration_ms: attempt.stoppedAt ? Date.now() - attempt.stoppedAt : undefined,
+    });
     const retry = Boolean(attempt.result?.blob && recovery.retryAudio);
     attempt.phase = retry ? "retryable" : "idle";
     setCanRetry(retry);
@@ -201,6 +214,7 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     attempt.phase = "transcribing";
     setPhase("transcribing");
     const startedAt = Date.now();
+    attempt.stoppedAt = startedAt;
     try {
       const [result, browserText] = await Promise.all([
         attempt.recorder.stop(), attempt.speech?.stop({ graceMs: 900 }),
@@ -233,6 +247,7 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
       if (useBrowser) {
         recordTranscriptionDiagnostic({
           stage: "transcription-completed", source: "browser", stt_duration_ms: Date.now() - startedAt,
+          total_duration_ms: Date.now() - startedAt, recognition: "browser", outcome: "success",
           recorderType: result.recorderType || "unknown", blobSize: result.blob.size, duration: result.duration,
         });
         await deliver(attempt, fastText);
@@ -250,6 +265,7 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
   async function retryLast() {
     const attempt = active.current;
     if (!attempt?.result || attempt.phase !== "retryable") return;
+    attempt.stoppedAt = Date.now();
     attempt.phase = "transcribing";
     attempt.candidateText = "";
     setCandidateText("");

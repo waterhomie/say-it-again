@@ -38,7 +38,7 @@ import { previewLevels } from "./src/utils/audioSilence.js";
 import { shouldReview, reviewForWorkspace, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips, retakePayload } from "./src/utils/feedbackView.js";
 import { parseReport } from "./src/utils/reportView.js";
 import { attemptsFor, retakeProgress } from "./src/utils/retakeProgress.js";
-import { answerFacts, reviewNotice } from "./src/utils/feedbackView.js";
+import { answerFacts, answerVersions, reviewNotice } from "./src/utils/feedbackView.js";
 import { buildPracticeRecordText } from "./src/utils/downloads.js";
 import { buildSessionSnapshot, readSessionRecord, snapshotForStorage, writeSessionRecord } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
@@ -294,6 +294,19 @@ function assertFeedbackView() {
     ],
   };
   assert.match(reviewNotice(fixesOnly), /didn’t provide/);
+  const corrected = "My sister rides to work. Her brother lives nearby.";
+  const natural = "My sister rides to work and her brother lives close by.";
+  const withFixes = { ...fixesOnly, corrected_version: corrected };
+  assert.deepEqual(answerVersions(withFixes), { Corrected: corrected });
+  assert.equal(reviewNotice(withFixes), null);
+  assert.match(reviewNotice({ ...withFixes, natural_status: "withheld" }), /keep your meaning/);
+  assert.deepEqual(answerVersions({ ...withFixes, natural_version: corrected }), { Corrected: corrected });
+  assert.deepEqual(answerVersions({ ...withFixes, natural_version: corrected.slice(0, -1), correction_only: true }),
+    { Corrected: corrected });
+  assert.deepEqual(answerVersions({ ...withFixes, natural_version: natural }), { Corrected: corrected, Natural: natural });
+  assert.deepEqual(answerVersions({ natural_version: natural }), { Natural: natural }, "saved reviews before split");
+  assert.deepEqual(answerVersions({ ...withFixes, coaching: false, natural_version: natural }), {});
+  assert.deepEqual(answerVersions({ ...withFixes, available: false }), {});
   assert.equal(hasMarks(fixesOnly), true);
   assert.equal(topFix(fixesOnly).to, "sister rides");
   const fixes = transcriptSegments("My sister ride to work. Her brother live nearby.", fixesOnly);
@@ -911,4 +924,5 @@ await import("./answer_recovery_test.js");
 await import("./api_timeout_test.js");
 await import("./transcript_completeness_test.js");
 await import("./session_storage_test.js");
+await import("./diagnostics_test.js");
 console.log("Frontend smoke test passed");

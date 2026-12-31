@@ -26,7 +26,22 @@ def _initial(text: str) -> str:
 # about a short man with a brief appearance.
 _ON_FOOT = r"(there|home) (?:by walking|on foot)(?=$|[,.!;]| (?:when|if|after|before|and|but|because|with|every)\b)"
 _TIME_NOUN = r"(?:amount|period|length) of time"
+_LIGHT_FORMS = tuple((re.compile(rf"\b(?:{pattern})\b", re.I), forms) for pattern, *forms in (
+    # Remove the wrapper, never the action, its timing or its modality.
+    (r"the weather conditions(?=[,.!;]|$| (?:at|on|in|when|during)\b)", "the weather"),
+    # A dative can also become the subject ("they didn't take long").
+    # Leave alternative constructions to the independent actor checks.
+    (r"(take|takes|took) a long time for (me|you|her|him|us|them) to (?=[a-z])",
+     r"\1 \2 a long time to "),
+    (r"((?:do|does|did)(?:n['’]t| not) take) a long time for (me|you|her|him|us|them) to (?=[a-z])",
+     r"\1 \2 long to "),
+))
+# These reductions involve a degree, place, participant or another detail
+# that could easily be lost. Only allow them with an exact surrounding match.
 _REDUNDANT = tuple((re.compile(rf"\b(?:{pattern})\b", re.I), forms) for pattern, *forms in (
+    (r"responsible for the task of (?=[a-z]+ing\b)", "responsible for "),
+    (r"at a time when (?=(?:i|we|he|she|they|it|you) )", "when "),
+    (r"^(this|that)(?: is|['’]s) something that (?=(?:can|could|might|may|will|would|should) )", r"\1 "),
     (r"((?:was|were|is|are|became|felt|looked) very) ([a-z]{3,}) and \2(?=[,.!;]|$)", r"\1 \2"),
     # Keep the named building. "Outside my office" can still mean
     # inside the building, so the reverse edit isn't generally sound.
@@ -35,6 +50,13 @@ _REDUNDANT = tuple((re.compile(rf"\b(?:{pattern})\b", re.I), forms) for pattern,
     # "Quite a while" expresses a long duration. A bare "a while"
     # leaves it unspecified. Keep degrees and comparisons otherwise.
     (r"quite a long (?:(?:amount|period|length) of )?time", "quite a while"),
+    # The original subject, degree and the whole following activity stay
+    # in place. "For a while" alone drops the degree.
+    (r"(take|takes|took|taking|spend|spends|spent|spending|lasts?|lasted) a considerable amount of time"
+     r"(?=[.,!;]|$| (?:[a-z]+ing|to|before|after|on|in|with)\b)", r"\1 quite a while"),
+    # The price comparison must itself still identify a purchase.
+    (r"(costs?(?: (?:me|you|us|them|him|her))? (?:more|less)) money "
+     r"(?=than (?:buying|renting|hiring|paying|ordering|booking) )", r"\1 "),
     (r"a sufficient amount of (?=(?:time|money|space|room|food|water|sleep|energy|information)\b)", "enough "),
     (rf"a (long|short) {_TIME_NOUN}", r"a \1 while"),
     (rf"((?:long|short)(?:er)?) {_TIME_NOUN}", r"\1 time"),
@@ -72,9 +94,20 @@ _REDUNDANT = tuple((re.compile(rf"\b(?:{pattern})\b", re.I), forms) for pattern,
 ))
 
 
+def _assigned_task(text: str, proposal: str) -> str | None:
+    """An assignment is not proof of completion. Keep the duty even if the verb was shortened."""
+    duty = re.fullmatch(r"I (am|was) responsible for the task of (\w+ing)( .+)", text, re.I)
+    if duty and (verb := gerund_base(duty[2].lower())):
+        past = duty[1].lower() == "was"
+        result = f"My job {'was' if past else 'is'} to {verb}{duty[3]}"
+        if proposal in {_words(result), _words(f"I {past_form(verb) if past else verb}{duty[3]}")}:
+            return result
+    return None
+
+
 def _one_shortening(text: str, proposal: str) -> str | None:
     """Prove one local edit, keeping both sides and all other details verbatim."""
-    for pattern, forms in _REDUNDANT:
+    for pattern, forms in _LIGHT_FORMS + _REDUNDANT:
         match = pattern.search(text)
         if not match:
             continue
@@ -147,6 +180,12 @@ _DUTY = re.compile(r"\b(i|we|you|they|he|she) (?:was|were) required to (?=[a-z])
 # Single grammatical changes. Compare the entire rest of the claim, then
 # require strong support both ways. Do not substitute words in isolation.
 _SPOKEN_FORMS = tuple((re.compile(pattern), form) for pattern, form in (
+    # Keep a noun object. "I made a phone call to book a table" has a
+    # purpose clause instead and cannot become "I called book a table".
+    (r"\bmade a phone call to (?=(?:the|my|our|your|her|his|their) [a-z])", "called "),
+    (r"\bmake(s?) a phone call to (?=(?:the|my|our|your|her|his|their) [a-z])", r"call\1 "),
+    (r"\bhad a discussion about (?=whether |how |why |when |where |what |which )", "discussed "),
+    (r"\bto receive the news from (?=\w)", "to hear the news from "),
     (r"\bmake a reduction in (?=the (?:amount|number|level|size|length|cost|price) of )", "reduce "),
     (r"\bmade a reduction in (?=the (?:amount|number|level|size|length|cost|price) of )", "reduced "),
     (r"^(the (?:main )?reason) for my interest in (?=(?:[a-z]+ ){1,6}is that )", r"\1 i am interested in "),
@@ -340,26 +379,53 @@ def _degree(text: str, proposal: str) -> str | None:
     return None
 
 
+_REASON = re.compile(
+    r"(?P<start>^|(?<=[.!?])\s+)the (?P<degree>(?:main|primary|biggest|most important) )?"
+    r"reason (?:why )?(?P<action>(?:i|we|they|you|he|she) (?P<verb>[a-z]+)(?: [\w'’-]+){0,10}?) "
+    r"(?P<link>is|was) (?:that|because) (?=\w)", re.I,
+)
+
+
+def direct_reasons(text: str) -> str:
+    """Expose the action and its cause for both ordered comparison and reconstruction."""
+    def direct(match: re.Match) -> str:
+        action, verb = match["action"], match["verb"].lower()
+        # A demonstrative can head a direct object ("we chose that route").
+        # Don't treat an embedded claim ("we thought that ...") as an object.
+        if re.search(r"\bthat\b", action, re.I) and not re.fullmatch(
+                r"\w+ (?:chose|picked|bought|used|took|visited|left|choose|pick|buy|use|take|visit|leave) "
+                r"that (?!i$|we$|you$|she$|he$|it$|they$)[a-z]+", action, re.I):
+            return match[0]
+        if re.search(r"\b(?:and|but|or|unless|if|when|because|not)\b|n['’]t\b", action, re.I):
+            return match[0]
+        # Removing the copula must not silently relocate a justification in time.
+        past = ((verb.endswith("ed") and not verb.endswith("eed"))
+                or verb in IRREGULAR_ROOTS or verb in {"had", "was", "were", "did"})
+        if (match["link"].lower() == "was") != past:
+            return match[0]
+        link = " mainly because " if match["degree"] else " because "
+        return match["start"] + _initial(action) + link
+
+    return _REASON.sub(direct, text)
+
+
 def _reason(text: str, proposal: str) -> str | None:
-    """Remove the frame around a cause, keeping the whole action and reason."""
-    reason = re.fullmatch(
-        r"[Tt]he reason (?:why )?((?:I|we|they|you|he|she) ([a-z]+)(?: [\w'’-]+){0,10}?) "
-        r"(is|was) (?:because|that) (.+)", text)
-    if not reason or re.search(r"\b(?:and|but|or|unless|if|when|because|that|not)\b|n['’]t\b", reason[1]):
+    direct = direct_reasons(text)
+    if direct == text or " mainly because " in direct:
         return None
-    # Do not turn a past justification into a reason that still holds.
-    past = ((reason[2].endswith("ed") and not reason[2].endswith("eed"))
-            or reason[2] in IRREGULAR_ROOTS or reason[2] in {"had", "was", "were", "did"})
-    if (reason[3] == "was") != past:
-        return None
-    action = _initial(reason[1])
+    action, _, explanation = direct.partition(" because ")
+    # "Pleased that ..." can refer to the cause. Retain the explicit
+    # causal connector from the source when the two clauses match.
+    if (re.search(r"\b(?:am|is|are|was|were) (?:so |really |very )?(?:pleased|glad|happy|sad|upset)$", action)
+            and proposal == _words(f"{action} that {explanation}")):
+        return direct
     # A model can omit what the speaker wanted to learn. Keep that
     # complement from the original, even with an implied prior referent.
     short = action.removesuffix(" how to do it") if action.endswith("learn how to do it") else action
-    cause = reason[4].rstrip(".!")
-    if (any(proposal == _words(f"{a} because {reason[4]}") for a in (action, short))
+    cause = explanation.rstrip(".!")
+    if (any(proposal == _words(f"{a} because {explanation}") for a in (action, short))
             or proposal == _words(f"{cause}, so {action}")):
-        return f"{action} because {reason[4]}"
+        return direct
     return None
 
 
@@ -377,12 +443,36 @@ _PROCESS = re.compile(
     r"frustrating|stressful)(?=[,.!]|$)")
 
 
+_PURPOSE_FRAME = re.compile(r"\bfor the purpose of ([a-z]+ing)\b(?= ([a-z]+)\b)", re.I)
+
+
+def shorten_purpose(text: str, proposal: str) -> str:
+    """Take the verb form from the suggestion, keeping all its arguments from the source."""
+    purpose = _PURPOSE_FRAME.search(text)
+    if not purpose or re.match(r"[^.!?;]*\b(?:and|or) \w+ing\b", text[purpose.end():], re.I):
+        return text
+    actions = [v for v in re.findall(rf"\bto ([a-z]+) {purpose[2].lower()}\b", proposal.lower())
+               if purpose[1].lower() in {v + "ing", v.removesuffix("e") + "ing", v + v[-1] + "ing"}]
+    if len(actions) != 1:
+        return text
+    link = "To " if purpose[0][0].isupper() else "to "
+    return text[:purpose.start()] + link + actions[0] + text[purpose.end():]
+
+
 def conflicting_shortening(text: str, proposal: str) -> bool:
     """A recognised reduction cannot justify a second change elsewhere.
 
     A two-way score for the entire sentence can remain high after replacing
     a single fact. For a known frame the surrounding words are the evidence.
     """
+    if _PURPOSE_FRAME.search(text) and not _PURPOSE_FRAME.search(proposal):
+        # A fluent infinitive can mask a change of object later in the phrase.
+        return _words(shorten_purpose(text, proposal)) != _words(proposal)
+    if _REASON.match(text) and not _REASON.match(proposal):
+        # Keep both the action and the explanation. A high score on the
+        # surviving half is not evidence for the missing half.
+        proposed = _words(proposal)
+        return proposed != _words(direct_reasons(text)) and not _reason(text, proposed)
     if _COMPARISON.fullmatch(text):
         return not _comparison(text, _words(proposal))
     if _OPINION.fullmatch(text) and not _OPINION.fullmatch(proposal):
@@ -516,6 +606,19 @@ def _part_and_whole(text: str, proposal: str) -> str | None:
 
 
 def _habit(text: str, proposal: str) -> str | None:
+    # A bare present tense can lose the habit. Restore it explicitly,
+    # keeping the original quantity, object and location. No adjustment
+    # when a second action or another frequency could change the scope.
+    routine = re.fullmatch(r"((?:Yes, |Well, )?)(I am|We are|They are) in the habit of "
+                           r"([a-z]+ing) ((?:[a-z]+ ){0,11}[a-z]+[.!]?)", text)
+    if routine and (verb := gerund_base(routine[3])) and not re.search(
+            r"\b(?:and|but|or|if|not|never|whenever|when|every|each|before|after|until|once|twice|"
+            r"often|sometimes|always|usually|[a-z]+ly)\b", routine[4]):
+        subject = routine[1] + routine[2].split()[0]
+        rest = f"{verb} {routine[4]}"
+        short = _words(f"{subject} {rest}")
+        if proposal in {short, short.replace(" a small amount of ", " a little ", 1)}:
+            return f"{subject} regularly {rest}"
     # In a list of past habits the model may drop both instances of
     # "used to". Share one only when both actions, objects and actor match.
     match = re.fullmatch(r"(.*\b)(I|we|they|he|she) used to ([a-z]+) ([^,.!?;]+),? and \2 "
@@ -571,9 +674,12 @@ def shorten_from_source(text: str, suggestion: str, previous: str = "", *, sourc
     if not suggestion or len(text) > 900 or "?" in text:
         return None
     proposed = _words(suggestion)
-    shorter = _one_shortening(text, proposed) or _retain_head(text, proposed)
+    shorter = _one_shortening(text, proposed) or _assigned_task(text, proposed) or _retain_head(text, proposed)
     if shorter:
         return shorter
+    purpose = shorten_purpose(text, suggestion)
+    if purpose != text and _words(purpose) == proposed:
+        return purpose
     # The purpose clause can be shorter without losing the attempt.
     # Rebuild only when the remainder is unchanged, including negation.
     for effort in ("try", "attempt"):
@@ -638,7 +744,7 @@ def shorten_from_source(text: str, suggestion: str, previous: str = "", *, sourc
         event = _repeated_event(text, proposed)
         if event:
             return event
-    if text.count(" used to ") == 2:
+    if text.count(" used to ") == 2 or " in the habit of " in text:
         habitual = _habit(text, proposed)
         if habitual:
             return habitual

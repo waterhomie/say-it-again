@@ -158,17 +158,14 @@ export function useFrontendErrorTelemetry() {
   useEffect(() => {
     function handleWindowError(event) {
       sendTelemetryEvent("frontend-error", {
-        message: event.message || "window error",
-        source: event.filename || "",
+        kind: "window-error",
         line: event.lineno || 0,
         column: event.colno || 0,
       });
     }
 
-    function handleUnhandledRejection(event) {
-      sendTelemetryEvent("frontend-error", {
-        message: String(event.reason?.message || event.reason || "unhandled rejection"),
-      });
+    function handleUnhandledRejection() {
+      sendTelemetryEvent("frontend-error", { kind: "unhandled-rejection" });
     }
 
     window.addEventListener("error", handleWindowError);

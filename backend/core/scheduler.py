@@ -15,6 +15,7 @@ from time import monotonic
 from typing import TypeVar
 
 from . import config
+from .measurements import current, timed_model_call
 
 
 T = TypeVar("T")
@@ -200,7 +201,17 @@ class Scheduler:
         # Do not spend the entire response budget waiting to start.
         ticket = _Ticket(priority_for(operation), start, start + min(timeout / 2, self.queue_seconds),
                          model=operation not in {"transcribe", "tts", "prefetch"})
-        waited = self._admit(ticket, speculative=operation == "prefetch")
+        measurements = current.get()
+        try:
+            waited = self._admit(ticket, speculative=operation == "prefetch")
+        except Busy:
+            if measurements is not None:
+                measurements.queue_seconds += monotonic() - start
+            raise
+        if measurements is not None:
+            measurements.queue_seconds += waited
+            if ticket.model:
+                work = timed_model_call(work, measurements)
         if waited:
             logger.info("Provider admitted operation=%s queue_ms=%d", operation, waited * 1000)
         try:

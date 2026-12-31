@@ -170,16 +170,16 @@ _VERB_IRREGULAR = """
 begin began begun, break broke broken, bring brought, build built, buy bought, catch caught,
 choose chose chosen, come came come, do did done, draw drew drawn, drink drank drunk, drive drove driven,
 eat ate eaten, fall fell fallen, feel felt, find found, fly flew flown, forget forgot forgotten,
-get got, give gave given, go went gone, grow grew grown, hear heard, hold held, keep kept, know knew known,
+get got, give gave given, go went gone, grow grew grown, hang hung, hear heard, hold held, keep kept, know knew known,
 lead led, leave left, lend lent, lose lost, make made, meet met, pay paid, read read, ride rode ridden,
-run ran run, say said, see saw seen, sell sold, send sent, set set, sing sang sung, sit sat, sleep slept,
+run ran run, say said, see saw seen, sell sold, send sent, set set, show showed shown, sing sang sung, sit sat, sleep slept,
 speak spoke spoken, spend spent, stand stood, swim swam swum, take took taken, teach taught,
 tell told, think thought, throw threw thrown, understand understood, wake woke woken, wear wore worn, win won, write wrote written
 """
 _VERB_REGULAR = (
     "advise allow arrive ask attend borrow breathe call change check clean consider convert cook cycle decide divide encourage "
     "enjoy expect explain finish force help invite learn like listen live manage move open play practise "
-    "practice receive remember require sign start stay study talk transform translate try turn use "
+    "practice receive remember require sign sort start stay study talk transform translate try turn use "
     "visit wait walk want watch work"
 ).split()
 
