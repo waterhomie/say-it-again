@@ -4,12 +4,15 @@ import assert from "node:assert/strict";
 import "./speech_playback_test.js";
 import "./audio_silence_test.js";
 import "./recap_request_test.js";
+import "./coach_memory_test.js";
+import "./coach_conversation_test.js";
 import { readFileSync } from "node:fs";
 
 import { buildReport, fetchRuntimeDiagnostics, healthCheck, ANSWER_TIMEOUT_MS, REPORT_TIMEOUT_MS, sendAnswer, sendTelemetryEvent, synthesizeSpeech, TTS_TIMEOUT_MS } from "./src/api.js";
 import { browserSpeechTranscriptionIsSupported } from "./src/browserSpeechTranscriber.js";
 import { createAnswerRecorder } from "./src/recorder.js";
-import { STORAGE_KEY } from "./src/config/appConfig.js";
+import { PRACTICE_TYPES, STORAGE_KEY } from "./src/config/appConfig.js";
+import { sceneFor } from "./src/assets/scenes.js";
 import {
   answerFailed,
   answerSending,
@@ -29,7 +32,7 @@ import {
 } from "./src/state/actions.js";
 import { appReducer } from "./src/state/appReducer.js";
 import { initialState, SCREENS } from "./src/state/initialState.js";
-import { ERROR_KINDS, friendlyError, INVALID_ANSWER_MESSAGE, transcriptionRecovery, VOICE_UNAVAILABLE_MESSAGE } from "./src/utils/errors.js";
+import { ERROR_KINDS, answerRetryKind, friendlyError, INVALID_ANSWER_MESSAGE, transcriptionRecovery, VOICE_UNAVAILABLE_MESSAGE } from "./src/utils/errors.js";
 import { endSessionPlan } from "./src/utils/endSession.js";
 import { previewLevels } from "./src/utils/audioSilence.js";
 import { shouldReview, reviewForWorkspace, compareRetake, phraseRange, hasMarks, topFix, transcriptSegments, verdictChips, retakePayload } from "./src/utils/feedbackView.js";
@@ -39,8 +42,8 @@ import { answerFacts, reviewNotice } from "./src/utils/feedbackView.js";
 import { buildPracticeRecordText } from "./src/utils/downloads.js";
 import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
-import { reviewSwipeStep, reviewWheelStep } from "./src/hooks/useReviewSwipe.js";
-import { displayQuestion, parseCueCard, reviewHistoryFor, progressFor, progressReviewDisabled, questionsFor, reviewableTurnsForProgress, speakableText, stripMarkdown } from "./src/utils/sessionView.js";
+import { reviewDragOffset, reviewSwipeStep, reviewWheelStep } from "./src/hooks/useReviewSwipe.js";
+import { daylight, displayQuestion, greeting, greetingIcon, parseCueCard, reviewHistoryFor, progressFor, progressReviewDisabled, questionsFor, reviewableTurnsForProgress, speakableText, stripMarkdown } from "./src/utils/sessionView.js";
 
 function setNavigator(value) {
   Object.defineProperty(globalThis, "navigator", { value, configurable: true });
@@ -89,7 +92,35 @@ function assertProductMetadata() {
   const manifest = JSON.parse(readFileSync("./public/manifest.webmanifest", "utf8"));
   assert.match(indexHtml, /<title>Say It Again · IELTS Speaking Practice<\/title>/);
   assert.equal(manifest.name, "Say It Again");
+  assert.equal(manifest.short_name, manifest.name);
+  assert.ok(indexHtml.includes(`name="theme-color" content="${manifest.theme_color}"`));
+  assert.equal(manifest.background_color, manifest.theme_color);
+  assert.match(indexHtml, /rel="icon"[^>]+href="\/say-it-again\.svg"/);
+  // The favicon adapts to dark tabs but must use the same silhouettes as the wordmark.
+  const paths = file => readFileSync(file, "utf8").match(/<path [^>]+>/g);
+  const mark = paths("./src/assets/logo.svg");
+  assert.ok(mark?.length);
+  assert.deepEqual(paths("./public/say-it-again.svg"), mark);
+  const checkIcon = (path, size) => {
+    const png = readFileSync("./public" + path);
+    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a", path);
+    assert.equal(png.readUInt32BE(16), size, path);
+    assert.equal(png.readUInt32BE(20), size, path);
+  };
+  for (const [rel, size] of [["icon", 32], ["apple-touch-icon", 180]]) {
+    const link = indexHtml.match(new RegExp(`rel="${rel}"[^>]+sizes="${size}x${size}"[^>]+href="([^"]+)"`));
+    assert.ok(link, `Missing ${rel} PNG`);
+    checkIcon(link[1], size);
+  }
+  for (const [purpose, size] of [["any", 192], ["any", 512], ["maskable", 512]]) {
+    const icon = manifest.icons.find(item => item.purpose === purpose && item.sizes === `${size}x${size}`);
+    assert.ok(icon, `Missing ${purpose} icon at ${size}px`);
+    checkIcon(icon.src, size);
+  }
   assert.equal(STORAGE_KEY, "examiner-victoria-v4-state");
+  // The one-click launcher looks for this literal in the production bundle.
+  const modes = readFileSync("./src/components/SessionModeTabs.jsx", "utf8");
+  assert.match(modes, /["']mode-coach["']/);
   // The V4 UI is English only; no Chinese UI copy except WeChat menu names.
   const app = readFileSync("./src/App.jsx", "utf8");
   assert.doesNotMatch(app, /[一-鿿]/);
@@ -99,7 +130,27 @@ function assertProductMetadata() {
   }
 }
 
+function assertSessionScenes() {
+  const seen = new Set();
+  for (const { value: practiceType } of PRACTICE_TYPES) {
+    const practice = sceneFor({ practiceType, trainingMode: "practice" });
+    const mock = sceneFor({ practiceType, trainingMode: "mock" });
+    assert.equal(sceneFor({ practiceType }), practice);
+    assert.ok(!readFileSync(new URL(practice)).equals(readFileSync(new URL(mock))),
+      `Mock must have its own illustration for ${practiceType}`);
+    seen.add(practice);
+    seen.add(mock);
+  }
+  assert.equal(seen.size, PRACTICE_TYPES.length * 2);
+}
+
 function assertSessionView() {
+  const localHour = (hour) => new Date(2026, 11, 30, hour);
+  assert.deepEqual([4, 5, 14, 15, 18, 19].map(hour => daylight(localHour(hour))),
+    ["night", "morning", "morning", "sunset", "sunset", "night"]);
+  assert.equal(greetingIcon(localHour(22)), "moon");
+  assert.equal(greeting(localHour(11)), "Good morning");
+  assert.equal(greeting(localHour(17)), "Good afternoon");
   assert.equal(stripMarkdown("**Part 1 - Introduction and Interview**\n\nGood afternoon."), "Good afternoon.");
   assert.equal(speakableText("Thank you. That is the end of Part 1 practice. Tap **Score** to view your report."), "Thank you. That is the end of Part 1 practice.");
   const card = parseCueCard("Describe a building.\n\nYou should say:\n- what it is\n- where it is");
@@ -129,6 +180,12 @@ function assertProgressReview() {
   assert.equal(reviewSwipeStep(90, 5, 1200), 0);
   assert.equal(reviewSwipeStep(-90, 5, 300, true), 1, "desktop left goes back");
   assert.equal(reviewSwipeStep(90, 5, 300, true), -1, "desktop right returns");
+  assert.ok(reviewDragOffset(45, 4, false, 0, 2) > 0, "mobile follows the finger before the threshold");
+  assert.ok(reviewDragOffset(-45, 4, true, 0, 2) < 0, "desktop history moves left");
+  assert.equal(reviewDragOffset(45, 4, true, 0, 2), 0, "cannot go beyond the live question");
+  assert.equal(reviewDragOffset(45, 4, false, 2, 2), 0, "cannot go beyond the first answer");
+  assert.equal(reviewDragOffset(-45, 60, true, 0, 2), 0, "vertical scroll has no preview");
+  assert.equal(reviewDragOffset(900, 0, true, 2, 2), 26, "limit drag travel");
   const gesture = {};
   const wheel = (timeStamp, deltaX, deltaY = 0, ctrlKey = false) =>
     reviewWheelStep(gesture, { timeStamp, deltaX, deltaY, ctrlKey });
@@ -453,6 +510,11 @@ function assertReducerFlow() {
   const saved = session({ learner_support_profile: profile });
   const restoredState = appReducer(initialState, restored({ session: saved, turns: [turn], trainingMode: "practice" }));
   assert.equal(restoredState.session.learner_support_profile, profile);
+  const chosen = { ...initialState, questionBankSeason: "sep-dec", part1Topic: "work", cueCardTitle: "A painting" };
+  const otherBank = appReducer(chosen, restored({ session: saved }));
+  assert.deepEqual([otherBank.part1Topic, otherBank.cueCardTitle], ["", ""]);
+  const sameBank = appReducer(chosen, restored({ session: { ...saved, question_bank_season: "sep-dec" } }));
+  assert.deepEqual([sameBank.part1Topic, sameBank.cueCardTitle], ["work", "A painting"]);
   assert.equal(restoredState.screen, SCREENS.EXAM);
   assert.equal(appReducer(restoredState, goHome()).session, null);
 }
@@ -603,6 +665,10 @@ async function assertProgressiveAnswer() {
     };
     await sendAnswer({ ...data, session: session(settings) }, () => assert.fail("No coaching previews outside Practice"));
   }
+  globalThis.fetch = async () => new Response(JSON.stringify(partial) + "\n" + '{"error":"busy","retry_after":3}\n', { headers });
+  await assert.rejects(sendAnswer(data, () => {}), error =>
+    error.status === 503 && error.retryAfterMs === 3000 && answerRetryKind(error) === ERROR_KINDS.RATE_LIMIT);
+  assert.equal(transcriptionRecovery({ status: 503, retryAfterMs: 3000 }).retryAudio, true);
   for (const tail of ["", '{"error":"answer_failed"}', '{"answer":']) {
     globalThis.fetch = async () => new Response(JSON.stringify(partial) + "\n" + tail, { headers });
     await assert.rejects(sendAnswer(data, () => {}), tail.includes("answer_failed")
@@ -694,6 +760,17 @@ async function assertApiErrorMapping() {
   window.setTimeout = setTimeout;
   globalThis.fetch = async () => ({ ok: false, status: 429, headers: new Headers({ "Retry-After": "13" }) });
   await assert.rejects(synthesizeSpeech("Hello", "s-1"), { status: 429, retryAfterMs: 13000 });
+  const voiceRequests = [];
+  globalThis.fetch = async (_, opts) => {
+    voiceRequests.push(JSON.parse(opts.body));
+    return new Response(new Blob(["audio"], { type: "audio/mpeg" }));
+  };
+  await synthesizeSpeech("Hello", "s-1", true);
+  await synthesizeSpeech("Hello", "s-1");
+  assert.deepEqual(voiceRequests.map(r => r.prefetch), [true, undefined]);
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  assert.equal(await synthesizeSpeech("Hello", "s-1", true), null);
+  await assert.rejects(synthesizeSpeech("Hello", "s-1"));
   assert.equal(TTS_TIMEOUT_MS, 12000);
   globalThis.fetch = async () => {
     const error = new Error("aborted");
@@ -771,6 +848,9 @@ function assertRetakeProgress() {
   assert.match(saved, /Total retakes: 1/);
   assert.match(saved, /You fixed the word order/);
   assert.match(saved, /Candidate answers: 0/);
+  const failedDownload = buildPracticeRecordText(session(), "", [{ question: "Why?", answer: "It’s fun." }]);
+  assert.ok(failedDownload.includes("A: It’s fun."));
+  assert.ok(failedDownload.includes("The recap was not ready"));
   assert.equal(retakeProgress(arrived.turns, "mock"), null);
   assert.doesNotMatch(buildPracticeRecordText(session({ practice_mode: false }), "", arrived.turns), /Total retakes/);
 
@@ -818,6 +898,7 @@ await assertProgressiveAnswer();
 await assertReportDeadline();
 await assertApiErrorMapping();
 assertProductMetadata();
+assertSessionScenes();
 assertSessionView();
 assertProgressReview();
 assertFeedbackView();

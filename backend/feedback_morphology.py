@@ -103,6 +103,10 @@ _MODAL_PASSIVE = re.compile(
 )
 _DEGREE = r"(?:a bit |quite |very |really |too |so )?"
 _RULES = (
+    # "Walk" can be a travel verb. Align it as a counted noun only when
+    # the same preposition follows in the proposal. Never change the route.
+    (r"\b((?:for|took|take) (?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|\d{2,}|several)"
+     r"(?: (?:short|long|quick|slow))? (?:walk|ride|drive)) (in|on|at|from|to|for)\b", r"\1s \2"),
     # Count a duration without pluralising a modifier in "two night shifts".
     (r"\b(for (?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|\d{2,}) (?:morning|night))"
      r"(?=$|[.,!?;]| (?:in|at|on|before|after|while|until|during)\b)", r"\1s"),

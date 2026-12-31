@@ -181,7 +181,18 @@ export function formatClock(seconds) {
 
 export function greeting(date = new Date()) {
   const hour = date.getHours();
+  if (hour < 5) return "Welcome";
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+export function daylight(date = new Date()) {
+  const hour = date.getHours();
+  if (hour < 5 || hour >= 19) return "night";
+  return hour < 15 ? "morning" : "sunset";
+}
+
+export function greetingIcon(date = new Date()) {
+  return daylight(date) === "night" ? "moon" : "sun";
 }

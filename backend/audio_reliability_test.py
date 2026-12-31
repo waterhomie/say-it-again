@@ -11,13 +11,190 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from starlette.requests import Request
 
-from backend import audio_services as audio, local_transcription as local
+from backend import ai_provider, audio_services as audio, local_transcription as local
 from backend.core import config, inflight
 from backend.routes import audio as routes
 from backend.schemas import TTSRequest
 
 
 class TranscriptionTests(unittest.TestCase):
+    def setUp(self):
+        state = patch.multiple(audio, _stt_retry_at=None, _stt_failures=0)
+        state.start()
+        self.addCleanup(state.stop)
+        channel = patch.multiple(config, STT_BASE_URL="", STT_API_KEY="", STT_REMOTE_FIRST=True)
+        channel.start()
+        self.addCleanup(channel.stop)
+
+    def test_dedicated_speech_provider_never_borrows_chat_credentials(self):
+        with (
+            patch.multiple(ai_provider, _STT_CLIENT=None, _CLIENT=None, API_KEY="chat", BASE_URL="chat-url"),
+            patch.object(ai_provider, "_new_client", side_effect=[object(), object()]) as create,
+        ):
+            chat = ai_provider.get_client()
+            self.assertIs(ai_provider.get_client(transcription=True), chat)
+            for key, base in (
+                ("speech", ""), ("", "https://voice.example/v1"), ("speech", "voice.example"),
+                ("speech", "http://voice.example"), ("speech", "https://name@voice.example"),
+                ("speech", "https://voice.example:bad"), ("speech", "https://voice.example?a=1"),
+                ("speech", "https://[broken"), ("bad\nkey", "https://voice.example"),
+            ):
+                with patch.multiple(config, STT_API_KEY=key, STT_BASE_URL=base):
+                    self.assertFalse(config.remote_stt_configured())
+                    with self.assertRaises(RuntimeError):
+                        ai_provider.get_client(transcription=True)
+                    self.assertEqual(create.call_count, 1)
+            with patch.multiple(config, STT_API_KEY="speech", STT_BASE_URL="http://127.0.0.1:9001/v1"):
+                self.assertTrue(config.remote_stt_configured())
+            with patch.multiple(config, STT_API_KEY="speech", STT_BASE_URL="https://voice.example/v1"):
+                voice = ai_provider.get_client(transcription=True)
+                create.assert_called_with("speech", "https://voice.example/v1")
+                self.assertIsNot(voice, chat)
+                self.assertIs(ai_provider.get_client(transcription=True), voice)
+                self.assertIs(ai_provider.get_client(), chat)
+                self.assertEqual(create.call_count, 2)
+
+    def test_local_first_no_probes_or_uploads_for_good_quiet_invalid_or_busy_audio(self):
+        with (
+            patch.multiple(config, API_KEY="test", LOCAL_WHISPER_DIR="fixture", STT_REMOTE_FIRST=False),
+            patch.object(audio, "_remote_transcript") as remote,
+            patch.object(audio, "transcribe_locally", side_effect=lambda data, _: data.hex()) as recognise,
+            ThreadPoolExecutor(5) as pool,
+        ):
+            clips = [bytes([i]) for i in range(5)]
+            self.assertEqual(list(pool.map(audio.transcribe_audio, clips)), [c.hex() for c in clips])
+            recognise.side_effect = ["", local.RecordingTooLong(), ValueError(), TimeoutError()]
+            self.assertEqual(audio.transcribe_audio(b"silent"), "")
+            for error in (local.RecordingTooLong, ValueError, TimeoutError):
+                with self.assertRaises(error):
+                    audio.transcribe_audio(b"clip")
+            self.assertEqual(recognise.call_count, 9)
+            remote.assert_not_called()
+            self.assertIsNone(audio._stt_retry_at)
+
+    def test_local_first_missing_installation_falls_back_once_and_respects_cooldown(self):
+        unavailable = RuntimeError()
+        unavailable.status_code = 503
+        with (
+            patch.multiple(config, API_KEY="test", LOCAL_WHISPER_DIR="fixture", STT_REMOTE_FIRST=False),
+            patch.object(local, "_decode", return_value=SimpleNamespace(size=3, any=lambda: True)),
+            patch.object(local, "local_model", side_effect=FileNotFoundError()) as load,
+            patch.object(audio, "_remote_transcript", side_effect=["ok", "", unavailable]) as remote,
+            patch.object(audio.logger, "warning"),
+        ):
+            self.assertEqual(audio.transcribe_audio(b"one"), "ok")
+            self.assertEqual(audio.transcribe_audio(b"two"), "")
+            with self.assertRaises(audio.Busy):
+                audio.transcribe_audio(b"three")
+            with self.assertRaises(audio.Busy):
+                audio.transcribe_audio(b"four")
+            self.assertEqual(load.call_count, 4)
+            self.assertEqual(remote.call_count, 3)
+            self.assertGreater(audio._stt_retry_at, time.monotonic())
+            self.assertFalse(audio._stt_recovery.locked())
+
+    def test_dedicated_stt_has_priority_and_incomplete_pair_stays_local(self):
+        with (
+            patch.multiple(config, API_KEY="test", LOCAL_WHISPER_DIR="fixture", STT_REMOTE_FIRST=False,
+                           STT_BASE_URL="https://speech.example/v1", STT_API_KEY="speech"),
+            patch.object(audio, "_remote_transcript", return_value="dedicated") as remote,
+            patch.object(audio, "transcribe_locally", return_value="local") as recognise,
+        ):
+            self.assertEqual(audio.transcribe_audio(b"one"), "dedicated")
+            with patch.object(config, "STT_API_KEY", ""):
+                self.assertEqual(audio.transcribe_audio(b"two"), "local")
+            remote.assert_called_once_with(b"one", "audio/wav")
+            recognise.assert_called_once_with(b"two", "fixture")
+
+    def test_cold_probe_does_not_block_another_recording(self):
+        entered, release = Event(), Event()
+
+        def probe(*_):
+            entered.set()
+            self.assertTrue(release.wait(3))
+            return "first"
+
+        with (
+            patch.multiple(config, API_KEY="test", LOCAL_WHISPER_DIR="fixture"),
+            patch.object(audio, "_remote_transcript", side_effect=probe) as remote,
+            patch.object(audio, "transcribe_locally", return_value="second") as fallback,
+            ThreadPoolExecutor(2) as pool,
+        ):
+            first = pool.submit(audio.transcribe_audio, b"first")
+            try:
+                self.assertTrue(entered.wait(2))
+                other = pool.submit(audio.transcribe_audio, b"second")
+                self.assertEqual(other.result(timeout=1), "second")
+                fallback.assert_called_once_with(b"second", "fixture")
+                remote.assert_called_once()
+            finally:
+                release.set()
+            self.assertEqual(first.result(), "first")
+            self.assertEqual(audio.transcribe_audio(b"more"), "first")
+            self.assertEqual(remote.call_count, 2)
+
+    def test_long_outage_backs_off_once_per_window_and_resets_after_success(self):
+        with patch.object(audio.time, "monotonic", return_value=1000) as now:
+            for delay in (120, 240, 480, 900, 900):
+                audio._remote_failed()
+                expected = now.return_value + delay
+                self.assertEqual(audio._stt_retry_at, expected)
+                audio._remote_failed()
+                self.assertEqual(audio._stt_retry_at, expected)
+                now.return_value = expected + 1
+            audio._remote_ready()
+            self.assertEqual((audio._stt_retry_at, audio._stt_failures), (0, 0))
+            audio._remote_failed()
+            self.assertEqual(audio._stt_retry_at, now.return_value + 120)
+
+    def test_late_success_and_bad_upload_cannot_cancel_a_new_outage(self):
+        entered, release = Event(), Event()
+
+        def remote(data, _mime):
+            if data == b"older":
+                entered.set()
+                self.assertTrue(release.wait(3))
+                return "done"
+            raise TimeoutError()
+
+        with (
+            patch.multiple(config, API_KEY="test", LOCAL_WHISPER_DIR="fixture"),
+            patch.object(audio, "_stt_retry_at", 0.0),
+            patch.object(audio, "_remote_transcript", side_effect=remote) as upstream,
+            patch.object(audio, "transcribe_locally", side_effect=["local", ValueError(), "ok"]),
+            patch.object(audio.logger, "warning"),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            first = pool.submit(audio.transcribe_audio, b"older")
+            try:
+                self.assertTrue(entered.wait(2))
+                self.assertEqual(audio.transcribe_audio(b"newer"), "local")
+                deadline = audio._stt_retry_at
+                self.assertGreater(deadline, time.monotonic())
+            finally:
+                release.set()
+            self.assertEqual(first.result(), "done")
+            with self.assertRaises(ValueError):
+                audio.transcribe_audio(b"invalid")
+            self.assertEqual(audio._stt_retry_at, deadline)
+            self.assertEqual(audio.transcribe_audio(b"third"), "ok")
+            self.assertEqual(upstream.call_count, 2)
+
+    def test_unknown_channel_has_short_budget_only_with_a_local_alternative(self):
+        with (
+            patch.object(audio, "get_client") as factory,
+            patch.object(audio.provider_jobs, "run", side_effect=lambda _, job, budget: job(budget)),
+        ):
+            options = factory.return_value.with_options
+            options.return_value.audio.transcriptions.create.return_value = SimpleNamespace(text="fine")
+            for directory, status, length, expected in (
+                ("model", None, 8, 3), ("model", None, 300000, 10), ("model", 0.0, 8, 10), ("", None, 8, 35),
+            ):
+                with patch.object(config, "LOCAL_WHISPER_DIR", directory), patch.object(audio, "_stt_retry_at", status):
+                    audio._remote_transcript(b"0" * length, "audio/wav")
+                    factory.assert_called_with(transcription=True)
+                    options.assert_called_with(timeout=expected, max_retries=0)
+
     def test_local_silence_skips_model_but_quiet_speech_reaches_it(self):
         samples = SimpleNamespace(size=12, any=lambda: False)
         with patch.object(local, "_decode", return_value=samples), patch.object(local, "_load_model") as load:

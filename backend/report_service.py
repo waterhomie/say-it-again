@@ -4,6 +4,7 @@ from collections import Counter
 import re
 
 from .ai_provider import call_model
+from .core.scheduler import Busy
 from .feedback_guard import correction_text_anchors, wording_only
 from .part1_feedback_service import grounded_correction_candidate, rewrite_guard_reason
 from .schemas import CandidateAnswer, ExamSession
@@ -247,6 +248,8 @@ Raw answer log:
         if not isinstance(model_report, str):
             return build_fallback_report(session)
         return _assessed_report(session, model_report)
+    except Busy:
+        raise
     except Exception:
         return build_fallback_report(session)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from difflib import SequenceMatcher
 import re
 
@@ -110,6 +111,9 @@ _PAST_CUE = re.compile(
 _LAST_MONTH = re.compile(
     r"(?<!since )\blast (?:january|february|march|april|may|june|july|august|"
     r"september|october|november|december)\b"
+)
+_DATED_END = re.compile(
+    r"\b(?:in|during) (?:(?:the )?(?:spring|summer|autumn|fall|winter) (?:of )?)?((?:19|20)\d{2})$"
 )
 _PAST_FORMS = {"was", "were", "had", "did"} | (set(VERB_ROOTS) - {"goes"})
 _PREDICATE = re.compile(
@@ -269,6 +273,17 @@ def _single_verb_repair(words: list[str], index: int, replacement: str) -> bool:
     # Require a completed action in this same sentence, never a time cue
     # several claims away. Reject explicit present-day or habitual readings.
     suffix = " ".join(words[index + 1:]).split("sentencebreak", 1)[0]
+    # A dated job or stay can license a tense repair. Keep this local to
+    # one verb and its place. A building's opening year cannot date the job.
+    if prefix in {"i", "we", "they", "he", "she", "you"} and SIMPLE_PAST.get(verb) == replacement:
+        dated = _DATED_END.search(suffix)
+        if dated and int(dated[1]) < date.today().year:
+            place = suffix[:dated.start()].strip()
+            if not place or (re.fullmatch(r"(?:at|in|near|to)(?: [a-z]+){1,5}", place)
+                             and not _past_markers(place.split())
+                             and not re.search(r"\b(?:i|we|they|you|he|she|it|that|which|who|where|when|"
+                                               r"but|and|since|now|still|today|every|set|from|[a-z]*built)\b", place)):
+                return True
     # A singular person followed by a bare verb is already ungrammatical.
     # Date it only from the immediately linked past action, not a different
     # sentence, an earlier anecdote or a general statement about that person.

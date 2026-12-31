@@ -116,7 +116,7 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
     }
   }, [getAudioElement, onErrorChange, stopCurrentAudio]);
 
-  const fetchSpeechBlob = useCallback(async (text, sessionId) => {
+  const fetchSpeechBlob = useCallback(async (text, sessionId, prefetch = false) => {
     const key = speechCacheKey(text);
     const cache = speechBlobCacheRef.current;
     if (key && cache.has(key)) {
@@ -130,7 +130,8 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
     const startedAt = Date.now();
     let blob;
     try {
-      blob = await synthesizeSpeech(text, sessionId);
+      blob = await synthesizeSpeech(text, sessionId, prefetch);
+      if (prefetch && blob === null) return null;
       sendTelemetryEvent("tts", {
         source: "server",
         chars: text.length,
@@ -159,19 +160,26 @@ export function useSpeechPlayback({ audioEnabled, onErrorChange }) {
   }, []);
 
   const getSpeechBlob = useCallback(async (text, sessionId, requestId) => {
+    const prefetch = requestId == null;
     const key = speechCacheKey(text);
     const pending = pendingBlobsRef.current;
     // The server accepts one synthesis per session. Share a matching warm-up,
     // otherwise wait for it without playing a cancelled or superseded request.
     while (!speechBlobCacheRef.current.has(key) && pending.has(sessionId)) {
       const current = pending.get(sessionId);
-      if (current.key === key) return current.promise;
-      try { await current.promise; } catch { /* A failed warm-up needn't block playback. */ }
+      if (current.key === key && (!current.prefetch || prefetch)) return current.promise;
+      try {
+        const clip = await current.promise;
+        // Only a deliberately skipped prefetch (204) is safe to replace.
+        if (current.key === key && clip !== null) return clip;
+      } catch (err) {
+        if (current.key === key) throw err;
+      }
       if (requestId != null && requestId !== speechRequestRef.current) return null;
     }
     if (speechBlobCacheRef.current.has(key)) return fetchSpeechBlob(text, sessionId);
-    const promise = fetchSpeechBlob(text, sessionId).finally(() => pending.delete(sessionId));
-    pending.set(sessionId, { key, promise });
+    const promise = fetchSpeechBlob(text, sessionId, prefetch).finally(() => pending.delete(sessionId));
+    pending.set(sessionId, { key, promise, prefetch });
     return promise;
   }, [fetchSpeechBlob]);
 

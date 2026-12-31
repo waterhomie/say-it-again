@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,9 +11,12 @@ from fastapi.staticfiles import StaticFiles
 
 from .ai_provider import get_client
 from .core import config
+from .core.overload import RequestCapacity, handle_busy
 from .core.payload_limits import enforce_payload_limits
 from .core.rate_limit import REQUEST_LOG, enforce_rate_limit
-from .routes import answer, audio, health, report, sessions, telemetry
+from .core.scheduler import Busy
+from .local_transcription import local_model
+from .routes import answer, audio, coach, health, report, sessions, telemetry
 
 
 FRONTEND_DIST = config.FRONTEND_DIST
@@ -47,16 +51,29 @@ def configure_frontend(app: FastAPI) -> None:
         return FileResponse(FRONTEND_DIST / "index.html")
 
 
+def _warmup():
+    # Construct local resources only. No provider calls, downloads or recordings.
+    tasks = []
+    if config.API_KEY:
+        tasks.append(get_client)
+    if config.STT_BASE_URL and config.remote_stt_configured():
+        tasks.append(lambda: get_client(transcription=True))
+    if config.LOCAL_WHISPER_DIR:
+        tasks.append(lambda: local_model(config.LOCAL_WHISPER_DIR))
+    for prepare in tasks:
+        try:
+            prepare()
+        except Exception as error:
+            logging.getLogger("uvicorn.error").warning("Warm-up unavailable error_type=%s", type(error).__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Move the SDK import and connection-pool setup off the first learner request.
-    # Construction is local only. A failed warm-up must not block offline startup.
-    warmup = asyncio.create_task(asyncio.to_thread(get_client)) if config.API_KEY else None
+    warmup = asyncio.create_task(asyncio.to_thread(_warmup))
     try:
         yield
     finally:
-        if warmup:
-            await asyncio.gather(warmup, return_exceptions=True)
+        await asyncio.gather(warmup, return_exceptions=True)
 
 
 def create_app() -> FastAPI:
@@ -67,17 +84,21 @@ def create_app() -> FastAPI:
         description="Python API backend for the React/iOS-style IELTS speaking coach.",
     )
 
+    app.add_exception_handler(Busy, handle_busy)
+    app.add_middleware(RequestCapacity)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.get_cors_origins(),
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Retry-After"],
     )
 
     app.include_router(health.router)
     app.include_router(sessions.router)
     app.include_router(answer.router)
+    app.include_router(coach.router)
     app.include_router(audio.router)
     app.include_router(report.router)
     app.include_router(telemetry.router)

@@ -73,6 +73,14 @@ async function request(path, options = {}) {
   return response;
 }
 
+export function requestCoach(action, body, signal) {
+  return request("/api/coach/" + action, {
+    method: "POST", signal, body: JSON.stringify(body),
+    timeoutMs: action === "note" ? 20000 : 12000,
+    readSuccess: response => response.json(),
+  });
+}
+
 export async function healthCheck() {
   const response = await request("/api/health", { timeoutMs: 8000 });
   return response.json();
@@ -114,6 +122,7 @@ async function readAnswer(response, onReview) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.answer?.session) return event.answer;
+        if (event.error === "busy") return event;
         if (event.error) return null;
         const { review, partial = false } = event;
         const stage = partial ? 1 : 2;
@@ -141,6 +150,12 @@ export async function sendAnswer({ session, answer, source, duration }, onReview
     body: JSON.stringify({ session, answer, source, duration }),
   });
   // An explicit failure from a reachable server is not a network outage.
+  if (result?.error === "busy") {
+    const error = new Error("Clara is busy. Please try again in a moment.");
+    error.status = 503;
+    error.retryAfterMs = Math.min(60, Math.max(1, Number(result.retry_after) || 2)) * 1000;
+    throw error;
+  }
   if (!result?.session) {
     const error = new Error("Clara couldn't finish checking your answer.");
     error.name = "AnswerInterruptedError";
@@ -168,14 +183,15 @@ export async function transcribeAudio(blob, signal) {
   });
 }
 
-export async function synthesizeSpeech(text, sessionId = "") {
+export async function synthesizeSpeech(text, sessionId = "", prefetch = false) {
   const clip = await request("/api/tts", {
-    readSuccess: response => response.blob(),
+    readSuccess: response => prefetch && response.status === 204 ? null : response.blob(),
     method: "POST",
-    body: JSON.stringify({ text, session_id: sessionId || undefined }),
+    body: JSON.stringify({ text, session_id: sessionId || undefined, prefetch: prefetch || undefined }),
     timeoutMs: TTS_TIMEOUT_MS,
     timeoutMessage: TTS_TIMEOUT_MESSAGE,
   });
+  if (prefetch && clip === null) return null;
   // A proxy can return a successful but empty or HTML response. Never
   // cache it as a playable question.
   if (!clip.size || /^(?:text\/|application\/json)/i.test(clip.type)) throw new Error(TTS_TIMEOUT_MESSAGE);

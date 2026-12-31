@@ -20,6 +20,10 @@ backend/
     rate_limit.py
       Request rate limiting shared by API routes.
 
+    overload.py, scheduler.py
+      Admission before upload parsing, bounded priority scheduling of provider
+      calls, model backoff and recovery, deadlines and retryable busy responses.
+
     payload_limits.py
       Shared answer/session payload limit validation.
 
@@ -56,12 +60,19 @@ backend/
     clarification handling, and phase transitions.
 
   ai_provider.py
-    OpenAI-compatible client creation and chat model calls. Environment
-    parsing lives in `core/config.py`.
+    Shared OpenAI-compatible connection pools and chat model calls. A fully
+    configured transcription override has its own client and credentials.
 
   audio_services.py
-    Audio transcription, TTS generation, TTS text cleanup, and in-memory TTS
-    cache.
+    Transcription routing, remote recovery probes, TTS generation, TTS text
+    cleanup and in-memory TTS cache. A configured local model takes priority
+    unless dedicated STT credentials or STT_REMOTE_FIRST select the API.
+
+  local_transcription.py
+    Optional bounded CPU recognition using an installed Whisper model.
+
+  quick_check.py
+    Anchored early Practice hints. Only the final review advances an answer.
 
   feedback_service.py
     Spoken-answer correction, expression tips, natural-answer upgrade logic,
@@ -116,6 +127,7 @@ backend/
 - Answer logging, current-question updates, or reply assembly: `engine.py`.
 - Part 3 bank/dynamic/fallback rules, source tracking, and prompt behavior: `part3_service.py`.
 - Model name, base URL, API key loading, provider client: `ai_provider.py`.
+- [Concurrency limits, live trial commands and observations](../docs/CONCURRENCY.md)
 - Audio transcription or Victoria voice playback: `audio_services.py`.
 - Spoken correction or natural-answer upgrade rules: `feedback_service.py`.
 - Structured `feedback` object on `/api/answer` (edits, hesitations, pace):

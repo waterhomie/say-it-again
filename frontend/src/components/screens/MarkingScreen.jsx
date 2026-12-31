@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { answerFacts } from "../../utils/feedbackView.js";
+import { Icon } from "../ui.jsx";
 
 export function MarkingScreen({ turn, interrupted }) {
   const [waiting, setWaiting] = useState(false);
@@ -11,10 +11,12 @@ export function MarkingScreen({ turn, interrupted }) {
   }, [turn.id, interrupted]);
   return (
     <aside className="panel pending-feedback" role="status">
-      <strong>{interrupted ? "Checking paused" : "Checking your answer…"}</strong>
-      <p>{answerFacts(turn)}</p>
-      {!interrupted && <div className="feedback-lines" aria-hidden="true"><i /><i /><i /></div>}
-      {waiting && !interrupted && <p>Clara is still checking your answer. No need to send it again.</p>}
+      <div className="checking-title">
+        {interrupted ? <Icon name="pause" /> : <i className="studio-spinner" aria-hidden="true" />}
+        <strong>{interrupted ? "Checking paused" : "Checking your answer…"}</strong>
+      </div>
+      {!interrupted && !waiting && <div className="feedback-lines" aria-hidden="true" />}
+      {waiting && !interrupted && <p className="checking-note">This is taking longer than usual. You don’t need to send your answer again.</p>}
     </aside>
   );
 }

@@ -1,19 +1,20 @@
 """Local UI demo backend with a deterministic fake provider.
 
 LOCAL ONLY. Never deploy this. It does not read any API key and makes no
-network calls. It exists so the V4 screens can be clicked through (and
-screenshotted) without real LLM / STT / TTS credentials.
+network calls. Use it to try Practice, Mock and Coach in the browser
+without real LLM / STT / TTS credentials.
 
     python scripts/run_fake_backend.py            # http://127.0.0.1:8010
     FAKE_BACKEND_PORT=8020 python scripts/run_fake_backend.py
 
-The real FastAPI app, routes, exam flow and feedback guards all run as-is;
-only ``call_model``, transcription and speech synthesis are replaced.
+The real FastAPI routes, exam flow and feedback guards run with local
+replacements for model calls, transcription and speech synthesis.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import sys
@@ -25,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 os.environ["API_KEY"] = ""
 os.environ.setdefault("APP_ENV", "local-fake")
 
-from backend import ai_provider, exam_flow_service, feedback_service, part3_service, report_service  # noqa: E402
+from backend import ai_provider, exam_flow_service, feedback_service, part3_service, report_service, retake_service  # noqa: E402
 from backend.audio_services import TTSResult  # noqa: E402
 from backend.routes import audio as audio_routes  # noqa: E402
 
@@ -62,9 +63,26 @@ Around 6.0 (practice estimate) based on short but relevant answers.
 
 
 def fake_call_model(messages, *_args, **_kwargs) -> str:
+    operation = _kwargs.get("operation")
+    if operation == "coach_turn":
+        opening = json.loads(messages[-1]["content"]).get("intent") == "start"
+        reply = ("Tell me about a time your plans changed at the last minute." if opening
+                 else "Thanks for sharing that. What do you remember most about it?")
+        return json.dumps({"reply": reply, "cue": "none", "candidate": not opening})
+    if operation == "coach_help":
+        return json.dumps({"hint": "You could start with ‘We ended up…’", "cue": "other"})
+    if operation == "coach_note":
+        turns = json.loads(messages[-1]["content"])["messages"]
+        turn = next(item for item in reversed(turns) if item["role"] == "user")
+        return json.dumps({"summary": "Here’s one moment from our conversation.", "kind": "observation",
+                           "turn_id": turn["turn_id"], "quote": turn["text"][:240]})
+    if operation == "retake":
+        latest = json.loads(messages[-1]["content"])["latest_answer"]
+        return json.dumps({"change": "similar", "coverage": "direct", "focus": "unclear",
+                           "evidence": latest[:150], "observation": "Compare this detail with your first attempt."})
     joined = "\n".join(item.get("content", "") for item in messages)
     answer_match = re.search(r'"answer":\s*"((?:[^"\\]|\\.)*)"', joined)
-    if "ANSWER_KIND" in joined and answer_match:
+    if operation == "feedback" and "ANSWER_KIND" in joined and answer_match:
         answer = answer_match.group(1)
         for quote, replacement in FAKE_FIXES:
             if quote.lower() in answer.lower():
@@ -80,11 +98,13 @@ def fake_call_model(messages, *_args, **_kwargs) -> str:
             "EXPRESSION_TIP: Add one reason that is true for you.\nUPGRADED_ANSWER: NONE\n"
             "ANSWER_KIND: relevant\nGROUNDED: YES\nSUPPORT: unknown\nREASON: none\nEVIDENCE: NONE"
         )
-    if "exact labels requested" in joined:
+    # Part 2 and Part 3 use different prompts. Match the operation so a
+    # wording change cannot turn their feedback into a follow-up question.
+    if operation == "feedback":
         return "CORRECTION: NONE\nEXPRESSION_TIP: Give one example from your own life.\nUPGRADED_ANSWER: NONE"
-    if "IELTS Speaking practice report" in joined:
+    if operation == "report":
         return FAKE_REPORT
-    if "Rephrase" in joined:
+    if operation == "question_rephrase":
         return "Could you say that in a simpler way?"
     return "How might this change in the future?"
 
@@ -99,7 +119,7 @@ def silent_wav(seconds: float = 0.4) -> bytes:
     return buffer.getvalue()
 
 
-def fake_synthesize(_text: str) -> TTSResult:
+def fake_synthesize(_text: str, *, prefetch: bool = False) -> TTSResult:
     return TTSResult(audio=silent_wav(), content_type="audio/wav", provider="fake")
 
 
@@ -107,7 +127,7 @@ def fake_transcribe(*_args, **_kwargs):
     return "Um I very like pop music because it helps me relax after work."
 
 
-for module in (ai_provider, exam_flow_service, feedback_service, part3_service, report_service):
+for module in (ai_provider, exam_flow_service, feedback_service, part3_service, report_service, retake_service):
     module.call_model = fake_call_model
 audio_routes.synthesize_speech = fake_synthesize
 audio_routes.transcribe_audio = fake_transcribe

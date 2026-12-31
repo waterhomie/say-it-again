@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 from . import ai_provider as provider
 from .core import config
+from .core.scheduler import Scheduler
 from .engine import start_session
 from .feedback_preview import preview_observer
 from .routes.answer import _stream_answer
@@ -129,6 +130,10 @@ class ProviderTests(unittest.TestCase):
             request.return_value.__exit__.assert_called_once()
 
     def test_only_explicit_unsupported_stream_rejections_fall_back(self):
+        # The last case deliberately pauses chat admission. Give it a private window.
+        gate = Scheduler(2, 1, 1)
+        self.addCleanup(gate.close)
+        self.enterContext(patch.object(provider, "provider_jobs", gate))
         for code, param, retry in ((400, "stream", True), (400, "model", False), (429, "stream", False)):
             exc = RuntimeError()
             exc.status_code = code

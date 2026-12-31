@@ -1,112 +1,87 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { PRACTICE_TYPES, TRAINING_MODES } from "../../config/appConfig.js";
-import { greeting, isSessionComplete, progressFor, questionsFor } from "../../utils/sessionView.js";
+import { greeting, greetingIcon, isSessionComplete, progressFor, questionsFor } from "../../utils/sessionView.js";
 import { Icon } from "../ui.jsx";
 import { hasSavedWork } from "../../utils/sessionStorage.js";
 import { Sheet } from "../Sheets.jsx";
-import { Clara, Logo, MicLabel, Ribbons } from "../CoachLayout.jsx";
-import record from "../../assets/record.svg";
+import { TopicBrowser } from "../TopicBrowser.jsx";
+import { Clara } from "../CoachLayout.jsx";
+import { HomeArtwork } from "../HomeArtwork.jsx";
+import { sceneFor } from "../../assets/scenes.js";
 import underline from "../../assets/underline.svg";
 
-function TopicBrowser({ options, selected, showPreview, title, onSelect, onClose }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const categories = [...new Set(options.map(item => item.category).filter(Boolean))];
-  const filtered = options.filter(item => (!category || item.category === category)
-    && item.label.toLowerCase().includes(query.trim().toLowerCase()));
-  return (
-    <Sheet title={title} onClose={onClose} testId="topic-browser">
-      <div className="browser-tools">
-        <input type="search" aria-label="Search" placeholder="Search…" value={query} onChange={e => setQuery(e.target.value)} />
-        {categories.length > 0 && (
-          <select aria-label="Category" value={category} onChange={e => setCategory(e.target.value)}>
-            <option value="">All categories</option>
-            {categories.map(name => <option key={name}>{name}</option>)}
-          </select>
-        )}
-      </div>
-      <div className="bank-options">
-        <button data-dismiss aria-pressed={!selected} onClick={() => onSelect("")}>Any</button>
-        {filtered.map(item => (
-          <div key={item.label}>
-            <button data-dismiss aria-pressed={item.label === selected} onClick={() => onSelect(item.label)}>
-              {item.label}{item.label === selected && <Icon name="check" />}
-            </button>
-            {showPreview && item.preview && <details><summary>Preview</summary><p>{item.preview}</p></details>}
-          </div>
-        ))}
-        {!filtered.length && <p role="status">No matches. Try another keyword or category.</p>}
-      </div>
-    </Sheet>
-  );
-}
-
-function PartPreview({ type, mock }) {
+function PartPreview({ type, mock, scene, selected, hint, artwork }) {
   const title = mock && type.mockTitle ? "Full mock" : type.title;
+  const part = type.value === "full" ? "All parts" : type.label;
+  const choice = type.value === "part1" ? "Selected topic" : "Selected cue card";
   return (
     <aside className="part-preview" aria-live="polite" aria-atomic="true">
-      <Ribbons />
-      <div className="mic-art" aria-hidden="true"><Icon name="mic" size={64} strokeWidth={1.6} /></div>
-      <div className="inprogress"><i />{mock ? "Mock" : "Practice"} with Clara · {type.value === "full" ? "All parts" : type.label}</div>
-      <div className="preview-copy" key={title}>
-        <h2>{title}</h2>
-        <p>{mock && type.mockDescription ? type.mockDescription : type.description}</p>
-        <div className="preview-example">
-          <span>{type.exampleLabel || "Example question"}</span>
-          <div>{type.example}</div>
+      <div className="scene" data-scene={type.value}>
+        <HomeArtwork artwork={artwork} src={scene} mode={mock ? "mock" : "practice"} part={type.value} />
+        <div className="scene-caption" key={scene}>
+          <span>{part}<i />{type.minutes}</span>
+          <h2>{title}</h2>
+          <p className="scene-meta">{type.meta}</p>
+          <p className="scene-rule">{hint}</p>
         </div>
       </div>
-    </aside>
-  );
-}
-
-function ContinueCard({ desktop, resume, waiting, onResume, mock, type, selected }) {
-  const session = resume?.session;
-  const recap = resume && (resume.atRecap || resume.report || (!resume.reviewTurnId && isSessionComplete(session)));
-  const reviewing = resume && questionsFor(resume.turns || []).find(q => q.turns.some(t => t.id === resume.reviewTurnId));
-  const progress = progressFor(reviewing ? { ...session, phase: reviewing.turns[0].phase } : session);
-  const title = resume ? (recap ? "Your recap" : progress.label === "Part 1" && session.part1_topic || progress.label)
-    : selected || (mock ? type.mockTitle : "") || type.title;
-  const mode = (resume ? resume.trainingMode === "mock" : mock) ? "Mock" : "Practice";
-  const position = reviewing?.index || progress.current;
-  const detail = recap ? mode : [
-    progress.label !== title && progress.label,
-    position && `Question ${position} of ${progress.total}`,
-  ].filter(Boolean).join(" · ") || mode;
-  const recapAction = waiting ? "View progress" : resume?.report ? "Open recap" : "Retry recap";
-  const action = recap ? recapAction : "Resume";
-  if (desktop) {
-    return (
-      <div className="preview-column">
-        <PartPreview type={type} mock={mock} />
-        {resume && (
-          <button className="resume-row" onClick={onResume} data-testid="resume-session">
-            <Icon name="history" />
-            <span><strong>{title}</strong> · {detail}</span>
-            {action} <Icon name="arrow" size={17} />
-          </button>
+      <div className="preview-body">
+        <div className="preview-copy" key={scene}>
+          <p>{mock && type.mockDescription ? type.mockDescription : type.description}</p>
+          {/* Selected labels are safe to show in both modes. Never reveal a live prompt here. */}
+          <div className="preview-example">
+            {selected ? (
+              <><span><Icon name={type.value === "part1" ? "tag" : "card"} />{choice}</span>
+                <strong className="topic-label">{selected}</strong></>
+            ) : mock ? (
+              <><span><Icon name="book" />Question selection</span>
+                <strong>{type.value === "full" ? "All three parts, in order" : "Drawn from your question bank"}</strong></>
+            ) : (
+              <><span><Icon name="chat" />{type.exampleLabel || "Example question"}</span>
+                <blockquote>{type.example}</blockquote></>
+            )}
+          </div>
+        </div>
+        {mock ? (
+          <div className="exam-rule">
+            <Icon name="clock" size={22} />
+            <div><b>Exam conditions</b>
+              <p>Answer each question once. Your feedback comes after the final question.</p></div>
+          </div>
+        ) : (
+          <div className="clara-tip">
+            <Clara />
+            <div><b>Clara’s tip</b><p>{type.hint}</p></div>
+          </div>
         )}
       </div>
-    );
-  }
-  return (
-    <aside className="ongoing">
-      <Ribbons />
-      {/music|singing/i.test(title) ? <img className="album" src={record} alt="" /> :
-        <div className="mic-art" aria-hidden="true"><Icon name="mic" size={64} strokeWidth={1.6} /></div>}
-      <div className="inprogress"><i />{resume ? recap ? "Last session" : "In progress" : mode + " with Clara"}</div>
-      <h2 title={title}>{title}</h2>
-      <p>{resume ? detail : type.meta || "Short questions about everyday life"}</p>
-      {resume && <button onClick={onResume} data-testid="resume-session">
-        {action} <Icon name="arrow" />
-      </button>}
     </aside>
   );
 }
 
-export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, onStart, onResume, onRetryBank, onOpenSettings }) {
-  const [sheet, setSheet] = useState("");
+function ContinueCard({ resume, waiting, onResume }) {
+  const { session } = resume;
+  const recap = resume.atRecap || resume.report || (!resume.reviewTurnId && isSessionComplete(session));
+  const reviewing = questionsFor(resume.turns || []).find(q => q.turns.some(t => t.id === resume.reviewTurnId));
+  const progress = progressFor(reviewing ? { ...session, phase: reviewing.turns[0].phase } : session);
+  const title = recap ? "Your recap" : (progress.label === "Part 1" && session?.part1_topic) || progress.label;
+  const mode = resume.trainingMode === "mock" ? "Mock" : "Practice";
+  const position = reviewing?.index || progress.current;
+  const detail = recap ? mode : [progress.label !== title && progress.label,
+    position && `Q${position} of ${progress.total}`].filter(Boolean).join(" · ");
+  const action = !recap ? "Resume" : waiting ? "View progress" : resume.report ? "Open recap" : "Retry recap";
+  return (
+    <button className="resume-row" onClick={onResume} data-testid="resume-session">
+      <Icon name="history" />
+      <span><strong>{title}</strong>{detail && ` · ${detail}`}</span>
+      <b>{action}</b> <Icon name="arrow" size={17} />
+    </button>
+  );
+}
+
+export function HomeScreen({ state, memo, resume, waiting, onChange, onStart, onResume, onRetryBank, sheet, setSheet, artwork }) {
   const saved = resume?.previous || resume;
+  const savedMode = saved?.trainingMode === "mock" ? "mock" : "practice";
   const savedLabel = saved?.report || saved?.atRecap || isSessionComplete(saved?.session)
     ? "recap" : progressFor(saved?.session).label + " session";
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
@@ -121,6 +96,8 @@ export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, on
   const options = (interview ? topics : cards).map(item => ({ ...item, label: item.name || item.title }));
   const mock = trainingMode === "mock";
   const type = PRACTICE_TYPES.find(item => item.value === practiceType);
+  const hint = TRAINING_MODES.find(mode => mode.value === trainingMode)?.hint;
+  const resumeMode = resume?.trainingMode === "mock" ? "mock" : "practice";
   const close = () => setSheet("");
   const ready = state.bankStatus === "ready";
   const chooseSeason = id => {
@@ -128,39 +105,25 @@ export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, on
   };
   return (
     <>
-      <div className="coach" data-testid="home-screen">
-        <header className="mast"><div className="shell">
-          <Logo /><span className="product">IELTS Speaking</span><div className="grow" />
-          {(resume || memo?.text) && <button className="link" aria-label="History" onClick={() => setSheet("history")}>
-            <Icon name="history" /><span>History</span>
-          </button>}
-          <button className="round" aria-label="Settings" data-testid="open-settings" onClick={onOpenSettings}><Icon name="settings" size={21} /></button>
-        </div></header>
-        <main className="shell home">
+      <div className="coach exam-home" data-mode={trainingMode} data-testid="home-screen">
+        <main className="shell home start-page" data-saved={Boolean(resume)}>
           <div className="intro">
-            <div className="eyebrow"><Icon name="sun" />{greeting()}</div>
-            <h1>Ready to speak <em>again?<img className="swash" src={underline} alt="" /></em></h1>
+            {resume && trainingMode === resumeMode ? <ContinueCard {...{ resume, waiting, onResume }} />
+              : <div className="eyebrow"><Icon name={greetingIcon()} />{greeting()}</div>}
+            <h1>{mock ? "Ready for a " : "Ready to speak "}<em>{mock ? "mock?" : "again?"}<img className="swash" src={underline} alt="" /></em></h1>
+            <p className="hint"><Icon name={mock ? "clock" : "chat"} size={18} />{hint}</p>
           </div>
-          <ContinueCard {...{ desktop, resume, waiting, onResume, mock, type, selected }} />
-          <section className="setup">
-            <div className="flex">
-              <h2>New session</h2>
-              <div className="tabs" role="group" aria-label="Mode">
-                {TRAINING_MODES.map(mode => (
-                  <button key={mode.value} aria-pressed={trainingMode === mode.value} onClick={() => onChange({ trainingMode: mode.value })}
-                    data-testid={"mode-" + mode.value}>{mode.label}</button>
-                ))}
-              </div>
-            </div>
-            <p className="hint">{TRAINING_MODES.find(mode => mode.value === trainingMode)?.hint}</p>
+          <PartPreview {...{ type, mock, selected, hint, artwork }} scene={sceneFor(state)} />
+          <section className="setup" aria-label="New session">
             <div className="parts" role="group" aria-label="What to practise">
-              {PRACTICE_TYPES.map((part, i) => (
+              {PRACTICE_TYPES.map(part => (
                 <button key={part.value} aria-pressed={type === part} onClick={() => onChange({ practiceType: part.value })}
                   data-testid={"part-" + part.value}>
-                  <span className="particon"><Icon name={["chat","card","discuss","bars"][i]} size={24} /></span>
-                  <span><small>{part.value === "full" ? "All parts" : part.label}</small>
+                  {type === part && <span className="chosen"><Icon name="check" size={13} strokeWidth={3} /></span>}
+                  <span className="particon"><Icon name={part.icon} size={24} /></span>
+                  <span className="part-text"><small>{part.value === "full" ? "All parts" : part.label}</small>
                     <strong>{mock && part.mockTitle ? "Full mock" : part.title}</strong></span>
-                  <span className="dur">{part.minutes}</span>
+                  <span className="dur"><Icon name="clock" size={14} />{part.minutes}</span>
                 </button>
               ))}
             </div>
@@ -170,11 +133,11 @@ export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, on
                   <button className="row" data-testid="question-bank-season" onClick={() => setSheet("season")}>
                     <Icon name="book" />Question bank<b>{season?.label.split(" · ")[0] || practiceOptions.question_bank_label}</b><Icon name="chevron" />
                   </button>
-                  {desktop && full && <div className="row auto-topics">
-                    <Icon name="card" />Topics<b>Chosen automatically</b>
+                  {full && <div className="row auto-topics">
+                    <Icon name="card" />Topics<b>Automatic</b>
                   </div>}
                   {!full && <button className="row" data-testid="topic-select" onClick={() => setSheet("topics")}>
-                    <Icon name={interview ? "note" : "card"} />{interview ? "Topic" : "Cue card"}
+                    <Icon name={interview ? "tag" : "card"} />{interview ? "Topic" : "Cue card"}
                     <b className="topic-label">{selected || "Any"}</b><Icon name="chevron" />
                   </button>}
                 </>
@@ -185,23 +148,17 @@ export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, on
             <div className="dock">
               <button className="primary" disabled={!ready} data-testid="start-button"
                 onClick={() => hasSavedWork(resume) ? setSheet("new") : onStart()}>
-                <MicLabel>Start {trainingMode}</MicLabel>
+                Start {trainingMode}<Icon name="arrow" size={20} />
               </button>
             </div>
           </section>
-          <aside className="note">
-            <div className="byline"><Clara /> Clara’s note</div>
-            {memo?.text ? <><p data-testid="memo">“{memo.text}”</p>
-              <button className="link" onClick={() => setSheet("history")}>From your last session <Icon name="arrow" size={16} /></button></> :
-              <p>{mock ? "“Try to answer each question as you would in the exam.”" : "“Give a reason, then add one detail from your own life.”"}</p>}
-          </aside>
         </main>
       </div>
       {sheet === "new" && (
         <Sheet title="Start a new session?" onClose={close} testId="new-session-sheet">
           <div className="end-sheet-body">
             <p className="hint">
-              Your first answer will replace the saved {savedLabel} on this device once it’s accepted.
+              Your first answer will replace the saved {savedMode} {savedLabel} on this device once it’s accepted.
               {resume.previous && " Starting over will also discard your current draft."}
             </p>
             <div className="end-sheet-actions">
@@ -226,13 +183,13 @@ export function HomeScreen({ desktop, state, memo, resume, waiting, onChange, on
         </Sheet>
       )}
       {sheet === "topics" && <TopicBrowser title={interview ? "Choose a topic" : "Choose a cue card"} options={options}
-        selected={selected} showPreview={!mock && practiceType === "part2"} onClose={close}
+        selected={selected} interview={interview} showPreview={!mock && practiceType === "part2"} onClose={close}
         onSelect={value => onChange(interview ? { part1Topic: value } : { cueCardTitle: value })} />}
       {sheet === "history" && (
         <Sheet title="On this device" onClose={close}>
           <div className="bank-options">
-            {memo?.text && <p>From last time · {memo.text}</p>}
-            {resume && <button onClick={onResume}>Open saved session <Icon name="arrow" /></button>}
+            {resume && <button onClick={onResume}>Open saved {resumeMode} <Icon name="arrow" /></button>}
+            {memo?.text && <p data-testid="memo"><b>From last time</b><br />{memo.text}</p>}
           </div>
         </Sheet>
       )}

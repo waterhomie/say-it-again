@@ -1,7 +1,7 @@
 // Small shared UI pieces for the V4 screens.
 import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 
-export function Modal({ label, labelledBy, role = "dialog", onClose, children, dismissRef }) {
+export function useDialog(onClose, immediate = false) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -12,19 +12,7 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children, d
       dialog.setAttribute("open", "");
       dialog.querySelector("button, textarea")?.focus();
     }
-    // A phone keyboard can shrink the visual viewport without resizing the layout.
-    const viewport = window.visualViewport;
-    function fitDialog() {
-      if (!viewport || viewport.scale !== 1) return;
-      dialog.style.setProperty("--visible-height", `${viewport.height}px`);
-      dialog.style.setProperty("--visible-top", `${viewport.offsetTop}px`);
-    }
-    fitDialog();
-    viewport?.addEventListener("resize", fitDialog);
-    viewport?.addEventListener("scroll", fitDialog);
     return () => {
-      viewport?.removeEventListener("resize", fitDialog);
-      viewport?.removeEventListener("scroll", fitDialog);
       dialog.close?.();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
@@ -35,13 +23,13 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children, d
   function dismiss() {
     const dialog = ref.current;
     if (!onClose || !dialog || dialog.classList.contains("leaving")) return;
+    if (immediate) return onClose();
     dialog.classList.add("leaving");
     const exit = dialog.getAnimations?.().find(animation => animation.transitionProperty === "opacity");
     if (!exit) return onClose();
     const finish = () => { if (dialog === ref.current) onClose(); };
     exit.finished.then(finish, finish);
   }
-  useImperativeHandle(dismissRef, () => dismiss);
 
   function ignoreWhileLeaving(event) {
     if (event.currentTarget.classList.contains("leaving")) {
@@ -49,6 +37,20 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children, d
       event.stopPropagation();
     }
   }
+
+  return {
+    ref, dismiss,
+    events: {
+      onCancel: event => { event.preventDefault(); dismiss(); },
+      onClickCapture: ignoreWhileLeaving,
+      onKeyDownCapture: ignoreWhileLeaving,
+    },
+  };
+}
+
+export function Modal({ label, labelledBy, role = "dialog", onClose, children, dismissRef }) {
+  const { ref, events, dismiss } = useDialog(onClose);
+  useImperativeHandle(dismissRef, () => dismiss);
 
   function keepFocus(event) {
     if (event.key === "Escape" && !ref.current.showModal) {
@@ -72,10 +74,7 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children, d
 
   return (
     <dialog ref={ref} className="overlay" aria-label={label} aria-labelledby={labelledBy} aria-modal="true" role={role}
-      onKeyDown={keepFocus}
-      onCancel={(event) => { event.preventDefault(); dismiss(); }}
-      onClickCapture={ignoreWhileLeaving}
-      onKeyDownCapture={ignoreWhileLeaving}
+      {...events} onKeyDown={keepFocus}
       onClick={(event) => { if (event.target === event.currentTarget || event.target.closest("[data-dismiss]")) dismiss(); }}>
       {children}
     </dialog>
@@ -83,13 +82,20 @@ export function Modal({ label, labelledBy, role = "dialog", onClose, children, d
 }
 
 const PATHS = {
+  clock: <><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.5 2"/></>,
+  tag: <><path d="M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.25"/></>,
   arrow: <><path d="M4 12h16m-7-7 7 7-7 7"/></>,
   chat: <><path d="M20 10.5c0 4.3-3.8 7.5-8.6 7.5a12 12 0 01-3.3-.5L3 20l1.2-5A7.3 7.3 0 013 10.5C3 6.2 6.8 3 11.5 3S20 6.2 20 10.5Z"/><path d="M8 9h7m-7 3h4"/></>,
   card: <><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 2h8m-8 8h8m-8 4h5"/></>,
   discuss: <><path d="M12 15H8l-5 3 1-5a6 6 0 01-1.5-4C2.5 5.5 6 3 10 3s7.5 2.5 7.5 6v1"/><path d="M21 16a5 4.5 0 10-5 4.5l2-.4 3.5 1.4-.9-3.5z"/></>,
   bars: <><path d="M3 9v6m4-10v14m5-17v20m5-16v12m4-9v6"/></>,
   book: <><path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15"/></>,
-  note: <><path d="M10 17V5l11-2v12M10 9l11-2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="2.8"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="2.8"/></>,
+  note: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="m3.5 6.5 7 5.5q1.5 1.2 3 0l7-5.5m-17 11 5-5m12 5-5-5" /></>,
+  moon: <path d="M20.6 14.2A9 9 0 0 1 9.8 3.4a9 9 0 1 0 10.8 10.8Z" />,
+  stop: <rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor" />,
+  search: <><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></>,
+  pen: <><path d="M14.5 5.5 18.5 9.5M4 20l4.5-1 12-12a2.9 2.9 0 0 0-4-4l-12 12L4 20ZM13 20h8" /></>,
+  enter: <path d="M20 5v8a2 2 0 0 1-2 2H4m5-5-5 5 5 5" />,
   sun: <><path d="M2 17h20m-17 4h14M6 17a6 6 0 0112 0M12 3v4M3 7l3 3m15-3-3 3"/></>,
   light: <><path d="M9 17c0-3-4-3.3-4-8a7 7 0 0114 0c0 4.7-4 5-4 8zM10 21h4M12 17v-6l-2-2m2 2 2-2"/></>,
   target: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></>,
@@ -101,6 +107,7 @@ const PATHS = {
   keyboard: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
   speaker: <><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></>,
+  muted: <path d="M11 5 6 9H3v6h3l5 4zM16 9.5l5 5m0-5-5 5" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   check: <path d="m5 12 5 5 9-10" />,
   chevron: <path d="m9 6 6 6-6 6" />,
@@ -151,18 +158,6 @@ export function ProgressDots({ total, current, tone = "ink", onSelectTurn, disab
           <button key={position} className={cls} type="button" aria-label={`Review question ${position}`} disabled={disabled} onClick={() => onSelectTurn?.(position)} />
         ) : <i key={position} className={cls} aria-hidden="true" />;
       })}
-    </div>
-  );
-}
-
-// Decorative only: shows that the mic is live. It does not measure volume.
-export function Waveform({ active }) {
-  const bars = [6, 12, 18, 10, 22, 14, 8, 16, 24, 12, 18, 9, 14, 20, 7];
-  return (
-    <div className={`wave${active ? " is-active" : ""}`} aria-hidden="true">
-      {bars.map((height, index) => (
-        <i key={index} style={{ height: `${height}px`, animationDelay: `${(index % 5) * 0.12}s` }} />
-      ))}
     </div>
   );
 }

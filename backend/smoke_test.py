@@ -596,6 +596,7 @@ def install_fake_tencent_sdk(
     class FakeTtsClient:
         def __init__(self, _credential: object, region: str) -> None:
             assert region == "ap-shanghai"
+            self.profile = types.SimpleNamespace(httpProfile=types.SimpleNamespace())
 
         def TextToVoice(self, request: object) -> object:
             assert request.Text
@@ -681,8 +682,8 @@ def assert_transcription_recovery(client: TestClient) -> None:
     unavailable.status_code = 503
     with (
         patch.object(config, "API_KEY", "test"),
-        patch.object(config, "LOCAL_WHISPER_DIR", "optional-test-model"),
-        patch.object(audio_services, "_stt_retry_at", 0),
+        patch.multiple(config, LOCAL_WHISPER_DIR="optional-test-model", STT_REMOTE_FIRST=True, STT_BASE_URL="", STT_API_KEY=""),
+        patch.multiple(audio_services, _stt_retry_at=0, _stt_failures=0),
         patch.object(audio_services, "get_client") as get_client,
         patch.object(audio_services, "transcribe_locally", return_value="local") as local,
         patch.object(audio_services.logger, "warning") as warning,
@@ -705,12 +706,17 @@ def assert_transcription_recovery(client: TestClient) -> None:
         assert upload().json()["text"] == ""
         local.side_effect = audio_routes.RecordingTooLong()
         assert upload().status_code == 413
-        assert audio_services._stt_retry_at == 0
+        assert audio_services._stt_retry_at > time.monotonic()
         with patch.object(config, "LOCAL_WHISPER_DIR", ""):
             response = upload()
-            assert response.status_code == 502
+            assert response.status_code == 503
+            assert response.headers["Retry-After"] == "2"
             assert "private provider detail" not in response.text
             assert create.call_count == 5 and local.call_count == 4
+            # An invalid upstream payload remains a gateway failure.
+            create.side_effect = [types.SimpleNamespace(text=None)]
+            response = upload()
+            assert response.status_code == 502 and "Retry-After" not in response.headers
             assert "private provider detail" not in str(warning.call_args_list)
 
 
@@ -1264,6 +1270,7 @@ def main() -> None:
             return FakeSpeechResponse()
 
         fake_openai_client = types.SimpleNamespace(
+            with_options=lambda **options: fake_openai_client,
             audio=types.SimpleNamespace(
                 speech=types.SimpleNamespace(create=fake_speech_create),
             )

@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api", tags=["health"])
 
 
 @router.get("/health")
-def health() -> dict[str, object]:
+async def health() -> dict[str, object]:
     return {
         "status": "ok",
         "app": "examiner-victoria",
@@ -35,7 +35,7 @@ def runtime_diagnostics() -> RuntimeDiagnosticsResponse:
         "environment": config.get_public_environment_name(),
         "frontend_available": config.frontend_dist_is_available(),
         "llm_configured": bool(config.API_KEY and config.MODEL),
-        "stt_configured": bool((config.API_KEY and config.TRANSCRIPTION_MODEL) or config.LOCAL_WHISPER_DIR),
+        "stt_configured": bool(config.remote_stt_configured() or config.LOCAL_WHISPER_DIR),
         "provider_base_configured": bool(config.BASE_URL),
         "transcription_model_configured": bool(config.TRANSCRIPTION_MODEL),
         "tts_enabled": tts_provider_is_configured(),

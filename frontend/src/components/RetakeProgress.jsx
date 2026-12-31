@@ -31,8 +31,8 @@ export function RetakeRecap({ progress }) {
   const pending = entries.filter(({ latest }) => latest.status === "pending").length;
   return (
     <section className="recap-block retake-summary" data-testid="retake-summary" aria-label="Retake progress">
-      <p className="kicker">Your retakes · {total} {total === 1 ? "try" : "tries"}</p>
-      <p>Only first answers count towards your assessment. Here’s how your latest retakes went.</p>
+      <h2>Your retakes <span>· {total} {total === 1 ? "try" : "tries"}</span></h2>
+      <p className="hint">Only first answers count towards your assessment.</p>
       {pending > 0 && <p className="hint" role="status">Clara is still comparing {pending === 1 ? "one answer" : pending + " answers"}…</p>}
       {highlight && (
         <div className="retake-highlight">

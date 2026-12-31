@@ -22,7 +22,7 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
 
   if (error.kind === ERROR_KINDS.REPORT) {
     title = "Couldn't make your recap";
-    body = "Your answers are saved. Try the recap again or return to your session.";
+    body = "Your answers are still here. Try again or return to your session.";
     actions = [
       { label: "Retry recap", main: true, onClick: onRetryReport },
       { label: "Back to session", onClick: onDismiss },
@@ -47,7 +47,7 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
   } else if (error.kind === ERROR_KINDS.RATE_LIMIT && (hasPending || canRetryAudio)) {
     tone = "neutral";
     title = "Please wait a moment";
-    body = hasPending ? "Your answer is saved. Try sending it again shortly."
+    body = hasPending ? "Your answer is still here. Try sending it again shortly."
       : "Your recording is still on this page. Try sending it again shortly.";
     actions = [
       { label: "Try again", main: true, onClick: hasPending ? onRetryPending : onRetryAudio },
@@ -67,8 +67,8 @@ export function ErrorCard({ error, isWeChat, playbackUrl, canRetryAudio, hasPend
     const offline = error.kind === ERROR_KINDS.OFFLINE;
     title = offline ? "You're offline" : error.kind === ERROR_KINDS.TIMEOUT ? "The request timed out" : "Can't reach Clara";
     if (hasPending) {
-      body = offline ? "Your answer is saved. We'll retry when you're back online."
-        : "Your answer is saved. You can send it again.";
+      body = offline ? "Your answer is still here. We'll retry when you're back online."
+        : "Your answer is still here. You can send it again.";
     } else if (canRetryAudio) {
       body = "Your recording is still here. Try sending it again.";
     }

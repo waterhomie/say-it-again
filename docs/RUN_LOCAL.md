@@ -73,20 +73,25 @@ The root `validate_question_bank.py` command validates the data exported by `bac
 
 The automated checks use deterministic provider stubs and must not call real LLM, STT, or TTS services.
 
-## Optional offline transcription fallback
+## Optional local transcription
 
-The server tries the configured transcription API once for each recording.
-For a CPU fallback, install `faster-whisper==1.2.1` and `av==16.1.0` in the
+Without a local model the server uses the configured transcription API.
+For CPU recognition, install `faster-whisper==1.2.1` and `av==16.1.0` in the
 local backend environment. Download the [English base model](https://huggingface.co/Systran/faster-whisper-base.en)
 to an untracked directory such as `tmp/speech/base.en`. Set `LOCAL_WHISPER_DIR`
 to the absolute model directory before starting the backend. Leave it unset
 to run without these dependencies. No model is downloaded on a request.
 
-When configured, the local model handles failed or empty transcriptions.
-After a service outage it handles new recordings for two minutes before
-the next remote attempt. It decodes up to six minutes of audio in memory.
-The server skips remote transcription when the API key is absent. The usual
-feedback and spoken playback services still use their own configuration.
+With a local model, the server transcribes up to six minutes of audio in memory
+before contacting any shared transcription service. It can try the shared API
+once if local dependencies or model loading fail. Silence, invalid recordings
+and a busy local decoder do not trigger this fallback. Feedback and spoken
+playback can still use external services.
+
+To try remote transcription first, provide a dedicated `STT_BASE_URL` and
+`STT_API_KEY` together, or set `STT_REMOTE_FIRST=true` to use the shared API
+first. The installed model covers failed or empty remote replies. During an
+outage, [retry intervals](CONCURRENCY.md) start at two minutes.
 
 ## iPhone microphone note
 
@@ -116,11 +121,10 @@ Stop both the local app and tunnel with:
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\stop_local_stack.ps1 -Ports "8010,5174"
 ```
 
-## V4 UI work without provider keys
+## UI work without provider keys
 
-For frontend work on the V4 coach UI you can run a fake backend that patches
-the model, TTS, and STT calls with deterministic local fakes (no network, no
-keys, no `.env` needed):
+For Practice, Mock and Coach, a local fake backend replaces the model,
+TTS and STT calls. You can exercise the screens without a provider account.
 
 ```bash
 python scripts/run_fake_backend.py          # FastAPI on http://127.0.0.1:8010
@@ -131,9 +135,12 @@ or build once (`pnpm build`) and open `http://127.0.0.1:8010`. The fake
 backend is for UI development only. It never changes real provider behavior
 and must not be deployed.
 
-See [feedback quality checks](FEEDBACK_QUALITY.md) for synthetic examples, optional live comparisons and recovery tests.
+See [browser checks and motion measurements](UI_MOTION.md) to test delayed
+images, interrupted replies, reading position and draft recovery. See
+[feedback quality checks](FEEDBACK_QUALITY.md) for synthetic examples,
+optional live comparisons and recovery tests.
 
-V4 focused checks:
+Focused checks
 
 ```bash
 python -m backend.answer_feedback_test

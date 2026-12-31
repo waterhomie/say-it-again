@@ -1,6 +1,6 @@
 import { compareRetake, COVERAGE_CHIPS, phraseRange } from "../../utils/feedbackView.js";
 import { Chip, Icon } from "../ui.jsx";
-import { Clara, CoachActions, Listen, Recording, Ribbons, useReviewAudio } from "../CoachLayout.jsx";
+import { Clara, CoachActions, Listen, Recording, useReviewAudio } from "../CoachLayout.jsx";
 
 const HEADLINES = {
   improved: "A stronger answer",
@@ -19,8 +19,7 @@ function Comparison({ number, retake, headline, fix, previousCoverage, onRetry }
   return (
     <section className={"result comparison" + (improved ? "" : " neutral-result")}
       data-testid="retake-comparison" aria-live="polite">
-      <Ribbons />
-      <div className="seal"><Icon name={improved ? "check" : "chat"} size={34} /></div>
+      <div className="seal"><Icon name={improved ? "check" : pending ? "clock" : "chat"} size={26} /></div>
       <div className="comparison-body" key={retake.comparisonStatus}>
         <div className="eyebrow">Attempt {number}</div>
         <h1>{result ? HEADLINES[result.change] : headline}.</h1>
@@ -36,12 +35,12 @@ function Comparison({ number, retake, headline, fix, previousCoverage, onRetry }
           </div>
           <p>{result.observation}</p>
           {result.new_error && <p className="new-fix"><strong>New fix</strong> <del>{result.new_error}</del> → <ins>{result.correction}</ins></p>}
-          {result.next_step && <p><strong>Try this</strong> {result.next_step}</p>}
+          {result.next_step && <p className="next-prompt"><Icon name="light" size={18} />{result.next_step}</p>}
         </> : <>
           {fix?.improved && <p>You said <strong>“{fix.second}”</strong>.</p>}
           {pending && <p className="comparing" role="status">Clara is comparing your answers. You can move on anytime.</p>}
-          {retry && <p>Clara’s comparison is unavailable. <button className="link" onClick={onRetry}
-            data-testid="retry-comparison">Try again</button></p>}
+          {retry && <p className="comparison-retry">Clara’s comparison is unavailable. <button className="link" onClick={onRetry}
+            data-testid="retry-comparison"><Icon name="replay" size={16} />Retry comparison</button></p>}
           {!pending && !retry && <p>Compare both versions at your own pace.</p>}
         </>}
       </div>
@@ -54,7 +53,7 @@ function Attempt({ number, text, phrase, meta, duration, clip, audio, improved }
   const range = phraseRange(text, phrase);
   const label = first ? "First answer" : number === 2 ? "Second answer" : "Latest answer";
   return (
-    <article className={"panel attempt" + (first ? "" : " second")}>
+    <article className={"panel attempt" + (first ? "" : " second") + (improved ? " improved" : "")}>
       <div className="flex">
         <h2><span className="counter">{number}</span>{label}</h2>
         <span className="meta">{meta}</span>
@@ -87,7 +86,7 @@ export function RetakeScreen({ turn, retake, controller, actions }) {
           duration={turn.duration} clip={controller.recordings.first} audio={audio} />
         <Attempt number={number} text={retake.text} meta={length.second}
           phrase={retake.comparison?.evidence || (fix?.improved ? fix.second : null)}
-          improved={retake.comparison ? retake.comparison.change === "improved" : fix?.improved}
+          improved={retake.comparison?.change === "improved"}
           duration={retake.duration} clip={controller.recordings.second} audio={audio} />
       </div>
       <div className="insight">

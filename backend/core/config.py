@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -93,7 +94,14 @@ API_KEY = get_secret("API_KEY")
 BASE_URL = get_secret("BASE_URL", "https://api.gptsapi.net/v1")
 MODEL = get_secret("MODEL", "gpt-5.4-mini")
 TRANSCRIPTION_MODEL = get_secret("TRANSCRIPTION_MODEL", "whisper-1")
+STT_BASE_URL = (get_secret("STT_BASE_URL") or "").strip()
+STT_API_KEY = (get_secret("STT_API_KEY") or "").strip()
 LOCAL_WHISPER_DIR = (get_secret("LOCAL_WHISPER_DIR") or "").strip()
+STT_REMOTE_FIRST = str(get_secret("STT_REMOTE_FIRST", "false")).strip().lower() in {"true", "1", "yes", "on"}
+# Four CPU threads per decoder. Keep smaller machines on a single decoder.
+LOCAL_WHISPER_WORKERS = min(2, get_positive_int(
+    "LOCAL_WHISPER_WORKERS", 2 if (getattr(os, "process_cpu_count", os.cpu_count)() or 1) >= 12 else 1,
+))
 TTS_CACHE_MAX_ITEMS = get_positive_int("TTS_CACHE_MAX_ITEMS", 64)
 TTS_PROVIDER = (get_secret("TTS_PROVIDER", "disabled") or "disabled").strip().lower()
 TTS_MODEL = (get_secret("TTS_MODEL", "tts-1") or "tts-1").strip()
@@ -116,6 +124,11 @@ TTS_RATE_LIMIT_PER_MINUTE = get_positive_int("TTS_RATE_LIMIT_PER_MINUTE", 3)
 TTS_QUEUE_TIMEOUT_SECONDS = get_positive_int("TTS_QUEUE_TIMEOUT_SECONDS", 3)
 MAX_AUDIO_UPLOAD_BYTES = get_max_audio_upload_bytes()
 RATE_LIMIT_PER_MINUTE = get_rate_limit_per_minute()
+# Per process. One shared budget for model calls and speech on the same API.
+AI_MAX_CONCURRENCY = get_positive_int("AI_MAX_CONCURRENCY", 10)
+AI_MAX_QUEUED = max(0, get_int("AI_MAX_QUEUED", 12))
+AI_QUEUE_TIMEOUT_SECONDS = get_positive_int("AI_QUEUE_TIMEOUT_SECONDS", 12)
+AI_INTERACTIVE_RESERVE = max(0, get_int("AI_INTERACTIVE_RESERVE", 1))
 MAX_ANSWER_CHARS = get_positive_int("MAX_ANSWER_CHARS", 4000)
 MAX_SESSION_MESSAGES = get_positive_int("MAX_SESSION_MESSAGES", 120)
 MAX_TTS_CHARS = get_positive_int("MAX_TTS_CHARS", TTS_MAX_TEXT_CHARS)
@@ -130,6 +143,25 @@ FEEDBACK_STREAMING = get_secret("FEEDBACK_STREAMING", "true").strip().lower() in
 # V4: only trust X-Forwarded-For when the app runs behind a known proxy
 # (e.g. CloudBase Run). Off by default so clients cannot spoof their IP.
 TRUST_PROXY_HEADERS = get_secret("TRUST_PROXY_HEADERS", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def remote_stt_configured() -> bool:
+    # Never forward the general provider key to an alternate speech host.
+    if STT_BASE_URL or STT_API_KEY:
+        if (not STT_API_KEY or not TRANSCRIPTION_MODEL or not STT_BASE_URL
+                or any(c.isspace() for c in STT_BASE_URL + STT_API_KEY)):
+            return False
+        try:
+            url = urlsplit(STT_BASE_URL)
+            if not url.hostname or url.username is not None or url.query or url.fragment or url.port == 0:
+                return False
+        except ValueError:
+            return False
+        return url.scheme == "https" or (
+            url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
+        )
+    return bool(API_KEY and TRANSCRIPTION_MODEL)
+
 
 def get_public_environment_name() -> str:
     raw = get_secret("APP_ENV") or get_secret("ENVIRONMENT") or get_secret("RAILWAY_ENVIRONMENT") or "development"

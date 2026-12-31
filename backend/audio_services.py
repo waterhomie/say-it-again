@@ -13,7 +13,8 @@ from uuid import uuid4
 
 from .ai_provider import TRANSCRIPTION_MODEL, TTS_CACHE_MAX_ITEMS, get_client
 from .core import config
-from .local_transcription import transcribe_locally
+from .core.scheduler import Busy, provider_jobs
+from .local_transcription import LocalModelUnavailable, transcribe_locally
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -169,7 +170,7 @@ class GttsTTSProvider(BaseTTSProvider):
         from gtts import gTTS
 
         audio_buffer = io.BytesIO()
-        gTTS(text=text, lang="en", tld="co.uk").write_to_fp(audio_buffer)
+        gTTS(text=text, lang="en", tld="co.uk", timeout=config.TTS_TIMEOUT_SECONDS).write_to_fp(audio_buffer)
         return TTSResult(
             audio=audio_buffer.getvalue(),
             content_type=self.content_type,
@@ -268,7 +269,8 @@ class OpenAICompatibleTTSProvider(BaseTTSProvider):
     def synthesize(self, text: str) -> TTSResult:
         settings = _validated_openai_compatible_tts_config()
         try:
-            response = get_client().audio.speech.create(
+            client = get_client().with_options(timeout=config.TTS_TIMEOUT_SECONDS, max_retries=0)
+            response = client.audio.speech.create(
                 model=settings.model,
                 voice=settings.voice,
                 input=text,
@@ -401,6 +403,7 @@ class TencentCloudTTSProvider(BaseTTSProvider):
         try:
             cred = credential.Credential(settings.secret_id, settings.secret_key)
             client = tts_client.TtsClient(cred, settings.region)
+            client.profile.httpProfile.reqTimeout = config.TTS_TIMEOUT_SECONDS
             request = models.TextToVoiceRequest()
             request.Text = text
             request.SessionId = str(uuid4())
@@ -495,72 +498,142 @@ def audio_filename_from_mime(mime_type: str) -> str:
     return "ielts_answer.webm"
 
 
-_stt_retry_at = 0.0
+# None until the first remote result, 0 when healthy, otherwise a cooldown deadline.
+_stt_retry_at: float | None = None
 _stt_recovery = Lock()
+_stt_state = Lock()
+_stt_failures = 0
 _STT_COOLDOWN_SECONDS = 120
+_STT_PROBE_SECONDS = 3
+
+
+def _remote_failed() -> None:
+    """Count one failure per outage window even if several uploads fail together."""
+    global _stt_retry_at, _stt_failures
+    with _stt_state:
+        now = time.monotonic()
+        if _stt_retry_at and now < _stt_retry_at:
+            return
+        delay = min(900, _STT_COOLDOWN_SECONDS * (2 ** _stt_failures))
+        _stt_failures = min(3, _stt_failures + 1)
+        _stt_retry_at = now + delay
+
+
+def _remote_ready() -> None:
+    global _stt_retry_at, _stt_failures
+    with _stt_state:
+        _stt_retry_at = 0.0
+        _stt_failures = 0
 
 
 def _remote_transcript(audio_bytes: bytes, mime_type: str) -> str:
     audio_file = io.BytesIO(audio_bytes)
     audio_file.name = audio_filename_from_mime(mime_type)
     # One attempt per recording. Only override the transcription client view.
-    timeout = 10 if config.LOCAL_WHISPER_DIR else 35
-    client = get_client().with_options(max_retries=0, timeout=timeout)
-    result = client.audio.transcriptions.create(
-        model=TRANSCRIPTION_MODEL, file=audio_file, language="en",
+    timeout = 35
+    if config.LOCAL_WHISPER_DIR:
+        # Limit the first short test of an unknown channel. A known healthy
+        # channel and longer recordings keep the normal ten-second budget.
+        timeout = _STT_PROBE_SECONDS if _stt_retry_at != 0 and len(audio_bytes) <= 256_000 else 10
+    result = provider_jobs.run(
+        "transcribe",
+        lambda remaining: get_client(transcription=True).with_options(max_retries=0, timeout=remaining).audio.transcriptions.create(
+            model=TRANSCRIPTION_MODEL, file=audio_file, language="en",
+        ),
+        timeout,
     )
     if not isinstance(getattr(result, "text", None), str):
         raise ValueError("Invalid transcription response")
     return result.text.strip()
 
 
-def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
-    global _stt_retry_at
-    directory = config.LOCAL_WHISPER_DIR
-    remote = bool(config.API_KEY and TRANSCRIPTION_MODEL)
-    started = time.monotonic()
+def _remote_admission(directory: str) -> tuple[bool, bool]:
+    """Return whether to use remote STT and whether this caller owns the probe lock."""
+    if not directory:
+        return True, False
+    if not config.remote_stt_configured() or not TRANSCRIPTION_MODEL:
+        return False, False
     retry_at = _stt_retry_at
-    ready = not directory or (remote and started >= retry_at)
-    # Let only one recording probe recovery. Other recordings use the local
-    # model without waiting. Healthy and remote-only operation stay concurrent.
-    probing = bool(directory and retry_at)
-    if ready and (not probing or _stt_recovery.acquire(blocking=False)):
+    if retry_at == 0:
+        return True, False
+    if retry_at and time.monotonic() < retry_at:
+        return False, False
+    # Other learners can start local inference while a single cold or
+    # recovering request tests the remote channel.
+    if not _stt_recovery.acquire(blocking=False):
+        return False, False
+    retry_at = _stt_retry_at
+    if retry_at == 0 or (retry_at and time.monotonic() < retry_at):
+        _stt_recovery.release()
+        return retry_at == 0, False
+    return True, True
+
+
+def _local_transcript(audio_bytes: bytes, directory: str) -> str:
+    started = time.monotonic()
+    text = transcribe_locally(audio_bytes, directory)
+    logger.info("STT local completed speech_detected=%s duration_ms=%d",
+                bool(text), (time.monotonic() - started) * 1000)
+    return text
+
+
+def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
+    directory = config.LOCAL_WHISPER_DIR
+    local_first = bool(directory) and not (config.STT_REMOTE_FIRST or config.STT_BASE_URL or config.STT_API_KEY)
+    if local_first:
+        try:
+            return _local_transcript(audio_bytes, directory)
+        except LocalModelUnavailable:
+            # Only a broken installation can fall through. Silence, invalid
+            # recordings, and a full local queue never trigger an upload.
+            logger.warning("STT local model unavailable")
+
+    can_fallback = bool(directory) and not local_first
+    ready, probing = _remote_admission(directory)
+    if ready:
+        started = time.monotonic()
         try:
             text = _remote_transcript(audio_bytes, mime_type)
+        except Busy as exc:
+            # Local queue pressure must not put the STT provider into cooldown.
+            if directory and exc.reason == "upstream_timeout":
+                _remote_failed()
+            if not can_fallback:
+                raise
+            logger.info("STT using local model reason=%s", exc.reason)
         except Exception as exc:
             status = getattr(exc, "status_code", None)
             logger.warning("STT remote failure status=%s error_type=%s fallback=%s duration_ms=%d",
-                           status, type(exc).__name__, bool(directory), (time.monotonic() - started) * 1000)
-            if not directory:
-                raise
+                           status, type(exc).__name__, can_fallback, (time.monotonic() - started) * 1000)
             # A bad recording must not disable a working provider for other users.
-            if status is None or status in {401, 403, 404, 408, 429} or status >= 500:
-                _stt_retry_at = time.monotonic() + _STT_COOLDOWN_SECONDS
+            if directory and (status is None or status in {401, 403, 404, 408, 429} or status >= 500):
+                _remote_failed()
             elif probing:
-                _stt_retry_at = 0.0
+                _remote_ready()
+            if not can_fallback:
+                busy = Busy.from_provider(exc)
+                if busy is not None:
+                    raise busy from None
+                raise
         else:
-            _stt_retry_at = 0.0
+            # An older in-flight success must not undo a newer 503. Only the
+            # designated probe can reopen a failed channel for other callers.
+            if probing:
+                _remote_ready()
             logger.info("STT remote completed speech_detected=%s duration_ms=%d",
                         bool(text), (time.monotonic() - started) * 1000)
-            if text or not directory:
+            if text or not can_fallback:
                 return text
         finally:
             if probing:
                 _stt_recovery.release()
 
-    started = time.monotonic()
+    if not can_fallback:
+        raise Busy("transcription_unavailable")
     try:
-        text = transcribe_locally(audio_bytes, directory)
-    except TimeoutError:
-        # Contention for local inference says nothing about remote recovery.
-        raise
-    except Exception:
-        # A missing model or broken decoder must not pin future attempts to it.
-        _stt_retry_at = 0.0
-        raise
-    logger.info("STT local completed speech_detected=%s duration_ms=%d",
-                bool(text), (time.monotonic() - started) * 1000)
-    return text
+        return _local_transcript(audio_bytes, directory)
+    except LocalModelUnavailable:
+        raise Busy("transcription_unavailable") from None
 
 
 def clean_tts_text(text: str) -> str:
@@ -596,17 +669,28 @@ def prepare_tts_text(text: str) -> str:
     return clean_text
 
 
-def synthesize_speech(text: str) -> TTSResult:
+def cached_speech(key: tuple[str, str]) -> TTSResult | None:
+    with TTS_CACHE_LOCK:
+        result = TTS_CACHE.get(key)
+        if result is not None:
+            TTS_CACHE.move_to_end(key)
+        return result
+
+
+def synthesize_speech(text: str, *, prefetch: bool = False) -> TTSResult:
     provider = get_tts_provider()
     clean_text = prepare_tts_text(text)
     cache_key = (provider.name, clean_text)
-    with TTS_CACHE_LOCK:
-        cached_result = TTS_CACHE.get(cache_key)
-        if cached_result is not None:
-            TTS_CACHE.move_to_end(cache_key)
-            return cached_result
-
-    result = provider.synthesize(clean_text)
+    cached = cached_speech(cache_key)
+    if cached is not None:
+        return cached
+    if provider.name == "openai_compatible":
+        result = provider_jobs.run(
+            "prefetch" if prefetch else "tts", lambda _: provider.synthesize(clean_text),
+            config.TTS_TIMEOUT_SECONDS,
+        )
+    else:
+        result = provider.synthesize(clean_text)
     if not result.audio:
         raise TTSProviderError("No audio returned", error_code="TTS_EMPTY_AUDIO")
     # Some gateways wrap errors in HTTP 200. Match only explicit document
