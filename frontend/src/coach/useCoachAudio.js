@@ -67,6 +67,7 @@ export function useCoachAudio({ chat, sheet, screen, setChat, setSheet, setWarni
   }, [freshReply]);
 
   const recorder = useAnswerRecording({
+    draftOnly: true,
     session: chat.session_id,
     onTranscribed(text) {
       if (text.length + chat.draft.length + (chat.draft ? 1 : 0) > 4000) {

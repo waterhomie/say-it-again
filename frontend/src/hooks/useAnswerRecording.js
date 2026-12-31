@@ -4,14 +4,18 @@ import { createBrowserSpeechTranscriber } from "../browserSpeechTranscriber.js";
 import { createAnswerRecorder, transcriptionBlob, WavRecorder } from "../recorder.js";
 import { recordingIsClearlySilent } from "../utils/audioSilence.js";
 import { transcriptionRecovery } from "../utils/errors.js";
+import {
+  countTranscriptWords, recordingActivity, shouldCheckServerTranscript, shouldTrustBrowserTranscript,
+} from "../utils/transcriptCompleteness.js";
 import { usePagehideCleanup, useRecordingTimer } from "./useBrowserEffects.js";
+
+export { shouldTrustBrowserTranscript };
 
 // Recording pipeline (kept from V3, proven on iOS / Android / WeChat):
 //   recorder (MediaRecorder → WAV fallback)
 //   + browser SpeechRecognition fast path (not on iOS)
 //   → silence check → trust check → server transcription fallback.
-// V4 changes: no "review before send" step, live caption callback,
-// auto-stop at `maxSeconds`, and the last recording can be played back.
+// Only ask before marking if the full recording still appears incomplete.
 
 function recordTranscriptionDiagnostic(details) {
   if (typeof window === "undefined") return;
@@ -19,18 +23,6 @@ function recordTranscriptionDiagnostic(details) {
   window.__victoriaLastTranscription = diagnostic;
   window.__victoriaTranscriptionHistory = [...(window.__victoriaTranscriptionHistory || []), diagnostic].slice(-10);
   sendTelemetryEvent("transcription", diagnostic);
-}
-
-function countTranscriptWords(text) {
-  return (text.match(/[A-Za-z']+/g) || []).length;
-}
-
-export function shouldTrustBrowserTranscript(text, duration) {
-  const words = countTranscriptWords(text);
-  if (!text.trim() || words === 0) return false;
-  if (duration >= 2.5 && words < 3) return false;
-  if (duration >= 5 && words < 5) return false;
-  return true;
 }
 
 async function startPreferredRecorder(attempt) {
@@ -49,13 +41,23 @@ async function startPreferredRecorder(attempt) {
   }
 }
 
-async function serverTranscribe(result, source, signal) {
+async function serverTranscribe(attempt, source) {
+  const { result, controller: { signal } } = attempt;
   const started = Date.now();
   const upload = result.uploadBlob || result.blob;
   const transcription = await transcribeAudio(upload, signal);
   if (signal.aborted) return "";
   if (typeof transcription?.text !== "string") throw new Error("Incomplete transcription response.");
   const text = transcription.text.trim();
+  const words = countTranscriptWords(text);
+  // Coach inserts into an editable draft. Exam answers would go directly
+  // to marking, so check every server result, including a manual retry.
+  if (!attempt.draftOnly && shouldCheckServerTranscript(words, result)) {
+    if (attempt.practice && words) attempt.candidateText = text;
+    const error = new Error("The recording may only be partly transcribed.");
+    error.name = "IncompleteTranscriptError";
+    throw error;
+  }
   if (!text) throw new Error("No clear speech was detected.");
   recordTranscriptionDiagnostic({
     stage: "transcription-completed", source, serverTotalMs: Date.now() - started,
@@ -65,11 +67,12 @@ async function serverTranscribe(result, source, signal) {
   return text;
 }
 
-export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onError, maxSeconds = 0 }) {
+export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onError, maxSeconds = 0, draftOnly = false }) {
   const [phase, setPhase] = useState("idle");
   const [elapsed, setElapsed] = useState(0);
   const [liveCaption, setLiveCaption] = useState("");
   const [canRetry, setCanRetry] = useState(false);
+  const [candidateText, setCandidateText] = useState("");
   const [lastRecordingUrl, setLastRecordingUrl] = useState("");
   const active = useRef(null);
   const playbackUrl = useRef("");
@@ -93,6 +96,7 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     discard();
     setLastRecordingUrl("");
     setCanRetry(false);
+    setCandidateText("");
     setPhase("idle");
     setElapsed(0);
     setLiveCaption("");
@@ -115,13 +119,17 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     const retry = Boolean(attempt.result?.blob && recovery.retryAudio);
     attempt.phase = retry ? "retryable" : "idle";
     setCanRetry(retry);
+    setCandidateText(retry ? attempt.candidateText || "" : "");
     onError({ ...recovery, canRetry: retry });
   };
 
   async function start() {
     if (!session || (active.current && !["idle", "retryable"].includes(active.current.phase))) return false;
     resetRecording();
-    const attempt = { controller: new AbortController(), phase: "starting", deliver: onTranscribed };
+    const attempt = {
+      controller: new AbortController(), phase: "starting", deliver: onTranscribed,
+      draftOnly, practice: session.practice_mode === true, progress: [],
+    };
     const { signal } = attempt.controller;
     active.current = attempt;
     setPhase("starting");
@@ -132,7 +140,16 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
         return false;
       }
       attempt.speech = createBrowserSpeechTranscriber({
-        language: "en-US", onUpdate: (text) => { if (!signal.aborted) setLiveCaption(text); },
+        language: "en-US",
+        onUpdate(text) {
+          if (signal.aborted) return;
+          setLiveCaption(text);
+          const words = countTranscriptWords(text);
+          // A repeated caption becoming final at stop adds no new words.
+          if (words > (attempt.progress.at(-1)?.words || 0)) {
+            attempt.progress.push({ words, seconds: (Date.now() - attempt.recorder.startedAt) / 1000 });
+          }
+        },
       });
       let speechStatus = "unsupported";
       if (attempt.speech) {
@@ -162,6 +179,8 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     // Once we have text, only the answer request may retry. Never upload
     // the same recording again while that request is still pending.
     attempt.phase = "submitting";
+    attempt.candidateText = "";
+    setCandidateText("");
     setPhase("idle");
     setCanRetry(false);
     try {
@@ -195,10 +214,17 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
       playbackUrl.current = URL.createObjectURL(result.blob);
       setLastRecordingUrl(playbackUrl.current);
       const fastText = (browserText || "").trim();
-      const useBrowser = shouldTrustBrowserTranscript(fastText, result.duration);
+      result.browserWords = countTranscriptWords(fastText);
+      // A later interim tail can disappear on stop. Find when the retained
+      // prefix first appeared, not when the tail disappeared.
+      const lastWordAt = attempt.progress.find(step => step.words >= result.browserWords)?.seconds;
+      let useBrowser = shouldTrustBrowserTranscript(fastText, result.duration, null, lastWordAt);
       const silent = await recordingIsClearlySilent(result.blob, decoded => {
-        if (!useBrowser && !signal.aborted) result.uploadBlob = transcriptionBlob(result.blob, decoded);
-      });
+        if (signal.aborted) return;
+        result.activity = recordingActivity(decoded, lastWordAt);
+        if (result.activity) useBrowser = shouldTrustBrowserTranscript(fastText, result.duration, result.activity);
+        if (!useBrowser) result.uploadBlob = transcriptionBlob(result.blob, decoded);
+      }, result.duration);
       if (signal.aborted) return;
       if (silent) {
         recordTranscriptionDiagnostic({ stage: "recording-clearly-silent", duration: result.duration });
@@ -212,9 +238,9 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
         await deliver(attempt, fastText);
       } else {
         if (fastText) recordTranscriptionDiagnostic({
-          stage: "browser-transcript-rejected", browserWords: countTranscriptWords(fastText), duration: result.duration,
+          stage: "browser-transcript-rejected", browserWords: result.browserWords, duration: result.duration,
         });
-        await deliver(attempt, await serverTranscribe(result, "server", signal));
+        await deliver(attempt, await serverTranscribe(attempt, "server"));
       }
     } catch (error) {
       fail(attempt, error, "server");
@@ -225,19 +251,28 @@ export function useAnswerRecording({ session, retakeTurnId, onTranscribed, onErr
     const attempt = active.current;
     if (!attempt?.result || attempt.phase !== "retryable") return;
     attempt.phase = "transcribing";
+    attempt.candidateText = "";
+    setCandidateText("");
     setCanRetry(false);
     setPhase("transcribing");
     try {
-      await deliver(attempt, await serverTranscribe(attempt.result, "server-retry", attempt.controller.signal));
+      await deliver(attempt, await serverTranscribe(attempt, "server-retry"));
     } catch (error) {
       fail(attempt, error, "server-retry");
     }
+  }
+
+  async function confirmTranscript() {
+    const attempt = active.current;
+    if (attempt?.phase !== "retryable" || !attempt.candidateText) return;
+    await deliver(attempt, attempt.candidateText);
   }
 
   useEffect(() => {
     if (recording && maxSeconds > 0 && elapsed >= maxSeconds) void stop();
   });
 
-  return { getRecording: () => active.current?.result?.blob, canRetry, elapsed, lastRecordingUrl, liveCaption, recording, resetRecording,
+  return { getRecording: () => active.current?.result?.blob, canRetry, candidateText, confirmTranscript,
+    elapsed, lastRecordingUrl, liveCaption, recording, resetRecording,
     starting: phase === "starting", transcribing: phase === "transcribing", start, stop, retryLast };
 }

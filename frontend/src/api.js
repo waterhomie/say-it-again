@@ -37,40 +37,37 @@ async function request(path, options = {}) {
         ...(fetchOptions.headers || {}),
       },
     });
-    // Headers can arrive long before the last byte of a report or error body.
-    if (response.ok && readSuccess) return await readSuccess(response);
-    if (!response.ok) {
-      try {
-        detail = (await response.json())?.detail;
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        // Some endpoints return plain text or binary.
-      }
+    // Await the body here so finally keeps both the deadline and cancellation
+    // active after headers arrive, including for the default JSON reader.
+    if (response.ok) return await (readSuccess ? readSuccess(response) : response.json());
+    try {
+      detail = (await response.json())?.detail;
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      // Some endpoints return plain text or binary.
     }
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (error?.name === "AbortError") {
+    if (controller.signal.aborted || error?.name === "AbortError") {
       const timeoutError = new Error(timeoutMessage || "Request timed out. Please try again.");
       timeoutError.name = "TimeoutError";
       throw timeoutError;
     }
+    // Plain JSON callers previously received decoding errors directly.
+    if (response?.ok && !readSuccess) throw error;
     throw new Error("Clara's server is not reachable. Please check the backend service and VITE_API_BASE.");
   } finally {
     signal?.removeEventListener("abort", cancel);
     window.clearTimeout(timeoutId);
   }
 
-  if (!response.ok) {
-    let message = `${response.status} ${response.statusText}`;
-    if (detail) message = typeof detail === "string" ? detail : JSON.stringify(detail);
-    const error = new Error(message);
-    error.status = response.status;
-    const retrySeconds = Number(response.headers?.get?.("Retry-After"));
-    if (retrySeconds > 0 && retrySeconds <= 60) error.retryAfterMs = retrySeconds * 1000;
-    throw error;
-  }
-
-  return response;
+  let message = `${response.status} ${response.statusText}`;
+  if (detail) message = typeof detail === "string" ? detail : JSON.stringify(detail);
+  const error = new Error(message);
+  error.status = response.status;
+  const retrySeconds = Number(response.headers?.get?.("Retry-After"));
+  if (retrySeconds > 0 && retrySeconds <= 60) error.retryAfterMs = retrySeconds * 1000;
+  throw error;
 }
 
 export function requestCoach(action, body, signal) {
@@ -81,27 +78,24 @@ export function requestCoach(action, body, signal) {
   });
 }
 
-export async function healthCheck() {
-  const response = await request("/api/health", { timeoutMs: 8000 });
-  return response.json();
+export function healthCheck(signal) {
+  return request("/api/health", { timeoutMs: 8000, signal });
 }
 
-export async function fetchPracticeOptions() {
-  const response = await request("/api/practice-options", { timeoutMs: 8000 });
-  return response.json();
+export function fetchPracticeOptions(signal) {
+  return request("/api/practice-options", { timeoutMs: 8000, signal });
 }
 
-
-export async function fetchRuntimeDiagnostics() {
-  const response = await request("/api/diagnostics/runtime", { timeoutMs: 8000 });
-  return response.json();
+export function fetchRuntimeDiagnostics(signal) {
+  return request("/api/diagnostics/runtime", { timeoutMs: 8000, signal });
 }
-export async function startSession(settings) {
-  const response = await request("/api/sessions", {
+
+export async function startSession(settings, signal) {
+  return request("/api/sessions", {
     method: "POST",
+    signal,
     body: JSON.stringify(settings),
   });
-  return response.json();
 }
 
 async function readAnswer(response, onReview) {
@@ -165,10 +159,9 @@ export async function sendAnswer({ session, answer, source, duration }, onReview
 }
 
 export async function compareAnswers(payload, signal) {
-  const response = await request("/api/retake", {
+  return request("/api/retake", {
     method: "POST", timeoutMs: 55000, signal, body: JSON.stringify(payload),
   });
-  return response.json();
 }
 
 export async function transcribeAudio(blob, signal) {
@@ -204,7 +197,7 @@ export async function buildReport(session) {
     body: JSON.stringify({ session }),
     readSuccess: response => response.json(),
     timeoutMs: REPORT_TIMEOUT_MS,
-    timeoutMessage: "Your recap took longer than expected. Your answers are saved. Please try again.",
+    timeoutMessage: "Your recap took longer than expected. Your answers are still on this page. Please try again.",
   });
   if (typeof data?.report !== "string" || !data.report.trim()) throw new Error("Empty recap.");
   return data;

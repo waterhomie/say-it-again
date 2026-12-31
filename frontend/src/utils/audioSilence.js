@@ -45,7 +45,7 @@ export function previewLevels(samples, bars = 96) {
 // for uploading the original recording.
 const DECODE_TIMEOUT_MS = 2500;
 
-export async function recordingIsClearlySilent(blob, onDecoded) {
+export async function recordingIsClearlySilent(blob, onDecoded, expectedDuration) {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass || !blob?.arrayBuffer) return false;
   let context, timer;
@@ -56,6 +56,13 @@ export async function recordingIsClearlySilent(blob, onDecoded) {
     context = new AudioContextClass();
     const decoded = await Promise.race([context.decodeAudioData(bytes), deadline]);
     if (!decoded) return false;
+    // A streaming file may decode only its first segment. It cannot tell
+    // us whether the rest was silent or safely replace the original upload.
+    if (Number.isFinite(expectedDuration)) {
+      const seconds = decoded.length / decoded.sampleRate;
+      const tolerance = Math.max(1, expectedDuration * 0.02); // padding and clock drift
+      if (!Number.isFinite(seconds) || seconds <= 0 || Math.abs(seconds - expectedDuration) > tolerance) return false;
+    }
     const silent = isClearlySilentAudio(decoded);
     if (!silent && decoded.numberOfChannels) {
       previews.set(blob, previewLevels(decoded.getChannelData(0)));

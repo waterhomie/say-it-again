@@ -26,6 +26,33 @@
 .overlay .toggle-row input:disabled + .toggle-track { opacity: .65; }
 .error-actions { flex-wrap: wrap; }
 .error-actions .btn { flex-basis: 104px; }
+.error-card audio { display: block; width: 100%; min-height: 44px; }
+.error-card .transcript-preview {
+  flex: none; max-height: min(20dvh, 9rem); overflow-y: auto; white-space: pre-wrap;
+  padding: 12px; border-radius: 12px; background: var(--brand-paper);
+  font: 430 17px/1.5 var(--brand-display); color: var(--brand-ink);
+}
+.check-transcript { display: grid; grid-template-columns: 1fr 1fr; }
+.check-transcript .btn { min-width: 0; padding: 10px; font-size: 14px; }
+.check-transcript .btn.main, .check-transcript .btn:nth-last-child(3) { grid-column: 1 / -1; }
+.save-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px;
+  flex: none; width: 100%; grid-column: 1 / -1;
+  padding: 8px 12px; border-radius: 14px;
+  color: #754000; background: var(--ev-amber-soft); font: 520 14px/1.4 var(--ev-sans);
+}
+.save-notice[data-issue="fork"] { color: var(--brand-ink); background: #eeedff; }
+.save-notice span { flex: 1 1 190px; }
+.app .save-notice button {
+  min-height: 42px; padding: 4px 3px; font: 720 14px/1.3 var(--ev-sans); color: inherit;
+  text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;
+}
+.app .save-notice :focus-visible { outline-color: var(--brand-ink); }
+.home-nav > .save-notice { max-width: 780px; margin: 8px auto; }
+.exam-body > .save-notice, .coach .save-notice { margin-bottom: 12px; }
+@media (max-width: 520px) {
+  .save-notice:has(button + button) span { flex-basis: 100%; }
+}
 @media (max-width: 599px) {
   .app:not(.is-desktop) .overlay:not(:has(.history-review)) { padding: env(safe-area-inset-top) 0 0; }
   .overlay > :is(.bottom-sheet:not(.history-review), .error-card) {

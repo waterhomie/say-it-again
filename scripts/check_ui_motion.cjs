@@ -7,6 +7,7 @@ const { createServer } = require("node:net");
 const { resolve } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { chromium } = require("playwright");
+const { checkRecovery } = require("./check_practice_recovery.cjs");
 
 const root = resolve(__dirname, "..");
 
@@ -241,6 +242,8 @@ withLocalApp(async origin => {
     await check(browser, origin, 1440, 900, false);
     await check(browser, origin, 393, 852, false);
     await check(browser, origin, 375, 667, true);
+    await checkRecovery(browser, origin, 1440, 900);
+    await checkRecovery(browser, origin, 393, 852);
   } finally {
     await browser.close();
   }

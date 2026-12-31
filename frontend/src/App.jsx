@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { DESKTOP_QUERY, MEMO_KEY, PART2_MAX_SECONDS, STORAGE_KEY } from "./config/appConfig.js";
+import { DESKTOP_QUERY, MEMO_KEY, PART2_MAX_SECONDS } from "./config/appConfig.js";
 import { useAnswerRecording } from "./hooks/useAnswerRecording.js";
 import {
   useFrontendErrorTelemetry,
@@ -18,6 +18,7 @@ import { cueCardShown, patch, restored, setError } from "./state/actions.js";
 import { appReducer } from "./state/appReducer.js";
 import { initialState, SCREENS } from "./state/initialState.js";
 import { ErrorCard, VoiceBanner } from "./components/ErrorCard.jsx";
+import { SaveNotice } from "./components/SaveNotice.jsx";
 import { EndSheet, SettingsSheet, TypeSheet } from "./components/Sheets.jsx";
 import { CallScreen } from "./components/screens/CallScreen.jsx";
 import { ExamScreen } from "./components/screens/ExamScreen.jsx";
@@ -30,7 +31,7 @@ import { loadMemo } from "./utils/memo.js";
 import { parseReport } from "./utils/reportView.js";
 import { getPageEnvironment } from "./utils/runtimeDiagnostics.js";
 import { ERROR_KINDS } from "./utils/errors.js";
-import { buildSessionSnapshot, clearSavedSession, hasSavedWork, saveSessionSnapshot } from "./utils/sessionStorage.js";
+import { buildSessionSnapshot, hasSavedWork } from "./utils/sessionStorage.js";
 import { displayQuestion, isSessionComplete } from "./utils/sessionView.js";
 import { endSessionPlan } from "./utils/endSession.js";
 
@@ -39,7 +40,7 @@ const SESSION_SCREENS = new Set([SCREENS.EXAM, SCREENS.MARKING, SCREENS.REVIEW, 
 export default function App() {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const [memo, setMemo] = useState(() => loadMemo(MEMO_KEY));
-  const [resume, setResume] = useSessionSnapshot(state);
+  const [resume, setResume, storage] = useSessionSnapshot(state);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const online = useOnlineStatus();
   const environment = useMemo(() => getPageEnvironment(), []);
@@ -158,25 +159,24 @@ export default function App() {
     if (state.session && (!state.report || parseReport(state.report).statisticsOnly)) {
       setResume(buildSessionSnapshot(state));
     } else {
-      clearSavedSession(STORAGE_KEY);
-      setResume(null);
+      storage.discard();
     }
     controller.resetSession(state.reportStatus === "loading" ? (report) => {
       setResume(saved => saved?.session === state.session ? { ...saved, report: report || saved.report } : saved);
     } : null);
-  }, [controller, state]);
+  }, [controller, state, setResume, storage]);
 
   const confirmEnd = useCallback((options) => {
     if (controller.endSession(options) === "home") {
       const keep = !endPlan.answerCount && hasSavedWork(resume) ? resume.previous || resume : null;
-      if (keep) saveSessionSnapshot(STORAGE_KEY, keep);
-      else clearSavedSession(STORAGE_KEY);
-      setResume(keep);
+      storage.discard(keep);
     }
-  }, [controller, endPlan.answerCount, resume]);
+  }, [controller, endPlan.answerCount, resume, storage]);
 
+  const notice = storage.issue && <SaveNotice storage={storage} snapshot={state.session ? state : resume} />;
   const typeEditor = state.sheet === "type" ? (
     <TypeSheet
+      notice={notice}
       question={retakeTurn && !state.retake?.text ? retakeTurn.question : displayQuestion(state.session)}
       text={state.draftText}
       onTextChange={(draftText) => dispatch(patch({ draftText }))}
@@ -188,7 +188,10 @@ export default function App() {
     />
   ) : null;
   const voiceNotice = (
-    <VoiceBanner message={state.voiceIssue} onRetry={controller.retrySpeech} onDismiss={controller.dismissVoiceIssue} />
+    <>
+      {!typeEditor && notice}
+      <VoiceBanner message={state.voiceIssue} onRetry={controller.retrySpeech} onDismiss={controller.dismissVoiceIssue} />
+    </>
   );
   const exam = (
     <ExamScreen
@@ -227,6 +230,7 @@ export default function App() {
     content = (
       <HomeHub
         coach={coach}
+        notice={notice}
         state={state}
         memo={memo}
         resume={resume}
@@ -280,6 +284,8 @@ export default function App() {
   }
 
   const showErrorCard = Boolean(state.error) && state.screen !== SCREENS.CALL && state.screen !== SCREENS.RECAP;
+  const incomplete = state.error?.kind === ERROR_KINDS.INCOMPLETE_TRANSCRIPT;
+  const previewText = mock ? "" : incomplete ? recorder.candidateText : state.pendingAnswer?.answer;
 
   return (
     <div className={`app${desktop ? " is-desktop" : ""}`}>
@@ -294,10 +300,18 @@ export default function App() {
           isWeChat={environment.isWeChat}
           playbackUrl={recorder.lastRecordingUrl}
           canRetryAudio={recorder.canRetry}
+          previewText={previewText}
+          onConfirmTranscript={() => {
+            clearError();
+            void recorder.confirmTranscript();
+          }}
           hasPending={Boolean(state.pendingAnswer)}
           onRecordAgain={() => void startMic()}
           onType={() => {
             clearError();
+            if (incomplete && !state.draftText && previewText) {
+              dispatch(patch({ draftText: previewText }));
+            }
             openSheet("type");
           }}
           onRetryAudio={() => {

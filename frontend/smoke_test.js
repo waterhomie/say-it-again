@@ -40,7 +40,7 @@ import { parseReport } from "./src/utils/reportView.js";
 import { attemptsFor, retakeProgress } from "./src/utils/retakeProgress.js";
 import { answerFacts, reviewNotice } from "./src/utils/feedbackView.js";
 import { buildPracticeRecordText } from "./src/utils/downloads.js";
-import { buildSessionSnapshot, loadSavedSession, saveSessionSnapshot, snapshotForStorage } from "./src/utils/sessionStorage.js";
+import { buildSessionSnapshot, readSessionRecord, snapshotForStorage, writeSessionRecord } from "./src/utils/sessionStorage.js";
 import { analyzeUserAgent, buildDiagnosticCopyText } from "./src/utils/runtimeDiagnostics.js";
 import { reviewDragOffset, reviewSwipeStep, reviewWheelStep } from "./src/hooks/useReviewSwipe.js";
 import { daylight, displayQuestion, greeting, greetingIcon, parseCueCard, reviewHistoryFor, progressFor, progressReviewDisabled, questionsFor, reviewableTurnsForProgress, speakableText, stripMarkdown } from "./src/utils/sessionView.js";
@@ -522,14 +522,13 @@ function assertReducerFlow() {
 function assertRefreshRecovery() {
   installWindow();
   const values = new Map();
-  window.localStorage = {
+  const storage = {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
-    removeItem: (key) => values.delete(key),
   };
   const reload = (state) => {
-    saveSessionSnapshot(STORAGE_KEY, buildSessionSnapshot(state));
-    return appReducer(initialState, restored(loadSavedSession(STORAGE_KEY)));
+    writeSessionRecord(storage, "test-slot", buildSessionSnapshot(state));
+    return appReducer(initialState, restored(readSessionRecord(storage, "test-slot").snapshot));
   };
   const started = appReducer(initialState, sessionStarted(session()));
   const previousSession = buildSessionSnapshot({ ...started, turns: [{ phase: "part1" }], draftText: "My second answer" });
@@ -909,4 +908,7 @@ assertEarlyEndPlans();
 assertBrowserGuards();
 
 await import("./answer_recovery_test.js");
+await import("./api_timeout_test.js");
+await import("./transcript_completeness_test.js");
+await import("./session_storage_test.js");
 console.log("Frontend smoke test passed");

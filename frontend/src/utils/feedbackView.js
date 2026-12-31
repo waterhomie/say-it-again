@@ -164,7 +164,7 @@ export function hasMarks(feedback) {
 export function reviewNotice(feedback) {
   if (feedback?.coaching === false) return null;
   if (!feedback?.available || feedback.natural_status === "unavailable") {
-    return "Feedback isn’t available for this answer. Your answer was saved.";
+    return "Feedback isn’t available for this answer. You can still review your answer here.";
   }
   if (feedback.natural_version?.trim()) return null;
   switch (feedback.natural_status) {
